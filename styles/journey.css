@@ -511,14 +511,14 @@ html.motion-paused {
   opacity: 0.92;
 }
 
-/* Global Sumi Watercolor Ink-Bleed Cursor + Interactive Ink-Wake Typography */
+/* Scene-Adaptive Cursor Canvas (strictly below top docks & modals, zero text occlusion) */
 .ink-cursor-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 45;
+  z-index: 18;
 }
 
 .ink-interactive-heading {
@@ -534,29 +534,45 @@ html.motion-paused {
   display: inline-block;
   will-change: transform;
   transform-origin: center 72%;
-  transition: color 0.28s ease, text-shadow 0.28s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease;
 }
 
-.ink-interactive-heading.is-light-ink .ink-glyph.is-wet {
+/* Ch 1 (ink): Deep glossy wet pine-soot ink soak on warm Xuan paper */
+.ink-interactive-heading[data-ink-scene='ink'].is-light-ink .ink-glyph.is-wet {
   color: #09140e;
-  text-shadow:
-    0 0 calc(var(--ink-wet, 0) * 11px) rgba(20, 32, 25, calc(var(--ink-wet, 0) * 0.44)),
-    0 3px calc(var(--ink-wet, 0) * 22px) rgba(42, 58, 48, calc(var(--ink-wet, 0) * 0.28));
+  text-shadow: 0 2px 10px rgba(24, 36, 28, 0.28);
 }
 
-.ink-interactive-heading.is-dark-ink .ink-glyph.is-wet {
-  color: #f8e4ab;
-  text-shadow:
-    0 0 calc(var(--ink-wet, 0) * 15px) rgba(236, 212, 146, calc(var(--ink-wet, 0) * 0.56)),
-    0 2px calc(var(--ink-wet, 0) * 28px) rgba(132, 184, 170, calc(var(--ink-wet, 0) * 0.36));
+/* Ch 2 (study): Warm sepia archival tone on paper folio / crisp ivory-amber on dark header */
+.ink-interactive-heading[data-ink-scene='study'].is-light-ink .ink-glyph.is-wet {
+  color: #4f3820;
+  text-shadow: 0 1px 8px rgba(124, 92, 54, 0.22);
+}
+.ink-interactive-heading[data-ink-scene='study'].is-dark-ink .ink-glyph.is-wet {
+  color: #f6e6be;
+  text-shadow: 0 0 12px rgba(232, 206, 148, 0.34);
+}
+
+/* Ch 3 (prism): Optical cyan-gold refraction sheen echoing WebGL2 specimen */
+.ink-interactive-heading[data-ink-scene='prism'] .ink-glyph.is-wet {
+  color: #dff5f0;
+  text-shadow: -1px 0 8px rgba(138, 212, 208, 0.42), 1px 0 8px rgba(238, 212, 148, 0.36);
+}
+
+/* Ch 4 (topo): Precision brass survey contour highlight */
+.ink-interactive-heading[data-ink-scene='topo'] .ink-glyph.is-wet {
+  color: #f4dc9e;
+  text-shadow: 0 2px 12px rgba(230, 204, 132, 0.36);
+}
+
+/* Ch 5 (dusk): Warm amber tea-house lantern glow */
+.ink-interactive-heading[data-ink-scene='dusk'] .ink-glyph.is-wet {
+  color: #fbdca4;
+  text-shadow: 0 0 14px rgba(242, 186, 108, 0.42);
 }
 
 .hero-brush-img {
-  will-change: transform, filter;
-  filter:
-    drop-shadow(0 4px 16px rgba(8, 14, 10, 0.45))
-    drop-shadow(0 16px 36px rgba(6, 12, 8, 0.35))
-    drop-shadow(0 0 calc(var(--brush-glow, 0) * 24px) rgba(238, 218, 162, calc(var(--brush-glow, 0) * 0.44)));
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {

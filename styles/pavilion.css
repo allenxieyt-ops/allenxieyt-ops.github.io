@@ -384,14 +384,14 @@ body.orbit-mode .pav-chapters {
   }
 }
 
-/* Global Sumi Ink-Bleed Cursor & Reactive Pavilion Chapter Headings */
+/* Scene & Season-Adaptive Pavilion Cursor (strictly above 3D canvas z:0, strictly below ALL cards z:10 & UI z:25..32) */
 .ink-cursor-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 45;
+  z-index: 5;
 }
 
 .ink-interactive-heading {
@@ -403,12 +403,22 @@ body.orbit-mode .pav-chapters {
   display: inline-block;
   will-change: transform;
   transform-origin: center 72%;
-  transition: color 0.28s ease, text-shadow 0.28s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease;
 }
 
-.ink-interactive-heading.is-dark-ink .ink-glyph.is-wet {
-  color: #f8e4ab;
-  text-shadow:
-    0 0 calc(var(--ink-wet, 0) * 14px) rgba(236, 212, 146, calc(var(--ink-wet, 0) * 0.54)),
-    0 2px calc(var(--ink-wet, 0) * 26px) rgba(132, 184, 170, calc(var(--ink-wet, 0) * 0.34));
+.ink-interactive-heading[data-ink-scene='spring'] .ink-glyph.is-wet {
+  color: #fce0ea;
+  text-shadow: 0 0 12px rgba(244, 182, 206, 0.44);
+}
+.ink-interactive-heading[data-ink-scene='forest'] .ink-glyph.is-wet {
+  color: #dff4e4;
+  text-shadow: 0 0 12px rgba(154, 214, 176, 0.38);
+}
+.ink-interactive-heading[data-ink-scene='dusk'] .ink-glyph.is-wet {
+  color: #fbe0a6;
+  text-shadow: 0 0 14px rgba(240, 182, 104, 0.42);
+}
+.ink-interactive-heading[data-ink-scene='winter'] .ink-glyph.is-wet {
+  color: #e4f2ff;
+  text-shadow: 0 0 12px rgba(188, 220, 248, 0.44);
 }
