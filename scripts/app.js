@@ -127,9 +127,12 @@
       const item = cfg.about.cards[activeTab];
       if (!item) return;
       const cls = animate && !isMotionBlocked() ? 'anim-enter' : '';
+      const noteLine = item.detailSummary && item.detailBody
+        ? `<p class="ink-note ${cls}" style="--enter-delay:65ms">${escapeHTML(item.detailSummary)} · ${escapeHTML(item.detailBody)}</p>`
+        : '';
       aboutProseEl.innerHTML = `
         <p class="${cls}" style="--enter-delay:0ms">${escapeHTML(item.body)}</p>
-        <p class="ink-note ${cls}" style="--enter-delay:65ms">${escapeHTML(item.detailSummary)} · ${escapeHTML(item.detailBody)}</p>
+        ${noteLine}
       `;
     }
 

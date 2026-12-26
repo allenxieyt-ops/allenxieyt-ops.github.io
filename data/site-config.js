@@ -4,14 +4,14 @@
  */
 window.SITE_CONFIG = {
   meta: {
-    siteTitle: '静谧花园 · 林澈的数字花园',
+    siteTitle: '静谧花园 · xingsu 的数字花园',
     brandCode: 'GARDEN // 07',
-    ownerName: '林澈',
-    ownerHandle: 'Lin Che',
+    ownerName: 'xingsu',
+    ownerHandle: 'xingsu',
     role: '独立创作者 · 界面与工具研究者',
     location: '上海 · 31.23°N 121.47°E',
-    statusText: '正在打磨本地优先笔记工具与 WebGL 交互实验',
-    email: 'hello@linche.garden',
+    statusText: '',
+    email: 'hello@xingsu.garden',
     year: '2026',
   },
 
@@ -50,8 +50,6 @@ window.SITE_CONFIG = {
         tab: '自述',
         title: '游走于界面工艺与系统工程之间',
         body: '过去几年一直在探索“让数字界面拥有真实材质与呼吸感”的表达方式——从古籍版心、水墨留白到原生 WebGL2 光学着色器。我相信克制的结构与诚实的细节，比喧闹的特效更能经得起反复打开。',
-        detailSummary: '当下研究方向',
-        detailBody: '本地优先（Local-First）写作工具、原生浏览器物理微交互、以及面向独立创作者的零依赖静态站点。',
       },
       {
         tab: '此刻 · 2026 冬',
@@ -251,9 +249,9 @@ window.SITE_CONFIG = {
     title: '写一封慢信，或在别处相遇',
     lead: '如果你也在搭建自己的数字花园、打磨小而美的独立工具，或者对这里某篇手稿有不同看法，随时欢迎来信交流。',
     links: [
-      { label: 'GitHub', handle: '@linche-garden', href: 'https://github.com/' },
-      { label: 'X / Twitter', handle: '@linche_notes', href: 'https://x.com/' },
-      { label: '即刻 / Jike', handle: '林澈的造物笔记', href: 'https://web.okjike.com/' },
+      { label: 'GitHub', handle: '@allenxieyt-ops', href: 'https://github.com/allenxieyt-ops' },
+      { label: 'X / Twitter', handle: '@xingsu886', href: 'https://x.com/xingsu886' },
+      { label: '抖音', handle: 'xingsu886', href: 'https://www.douyin.com/search/xingsu886' },
       { label: '京都茶阁 3D', handle: 'pavilion.html · 实时交互展馆', href: './pavilion.html' },
     ],
     skillsCredit: [
