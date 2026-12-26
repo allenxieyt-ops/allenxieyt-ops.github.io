@@ -379,4 +379,36 @@ body.orbit-mode .pav-chapters {
   * {
     transition: none !important;
   }
+  .ink-cursor-canvas {
+    display: none;
+  }
+}
+
+/* Global Sumi Ink-Bleed Cursor & Reactive Pavilion Chapter Headings */
+.ink-cursor-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+.ink-interactive-heading {
+  transform: translate3d(var(--head-x, 0px), var(--head-y, 0px), 0);
+  will-change: transform;
+}
+
+.ink-glyph {
+  display: inline-block;
+  will-change: transform;
+  transform-origin: center 72%;
+  transition: color 0.28s ease, text-shadow 0.28s ease;
+}
+
+.ink-interactive-heading.is-dark-ink .ink-glyph.is-wet {
+  color: #f8e4ab;
+  text-shadow:
+    0 0 calc(var(--ink-wet, 0) * 14px) rgba(236, 212, 146, calc(var(--ink-wet, 0) * 0.54)),
+    0 2px calc(var(--ink-wet, 0) * 26px) rgba(132, 184, 170, calc(var(--ink-wet, 0) * 0.34));
 }

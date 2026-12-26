@@ -524,6 +524,7 @@
       if (window.GardenParticlesControl) window.GardenParticlesControl.start();
     }
     if (window.GardenFallingLeavesSync) window.GardenFallingLeavesSync();
+      if (window.GardenInkCursorSync) window.GardenInkCursorSync();
     if (window.GardenWaxSealSync) window.GardenWaxSealSync();
     if (window.GardenLab3DSync) window.GardenLab3DSync();
     if (window.GardenLabOpticalSync) window.GardenLabOpticalSync();
@@ -1048,6 +1049,7 @@
         else window.GardenParticlesControl.start();
       }
       if (window.GardenFallingLeavesSync) window.GardenFallingLeavesSync();
+      if (window.GardenInkCursorSync) window.GardenInkCursorSync();
       if (window.GardenWaxSealSync) window.GardenWaxSealSync();
       if (window.GardenLab3DSync) window.GardenLab3DSync();
       if (window.GardenLabOpticalSync) window.GardenLabOpticalSync();

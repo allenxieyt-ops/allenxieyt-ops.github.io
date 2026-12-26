@@ -511,6 +511,65 @@ html.motion-paused {
   opacity: 0.92;
 }
 
+/* Global Sumi Watercolor Ink-Bleed Cursor + Interactive Ink-Wake Typography */
+.ink-cursor-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+.ink-interactive-heading {
+  transform: translate3d(var(--head-x, 0px), var(--head-y, 0px), 0);
+  will-change: transform;
+}
+
+.ink-interactive-heading.ink-unclipped .word-mask {
+  overflow: visible;
+}
+
+.ink-glyph {
+  display: inline-block;
+  will-change: transform;
+  transform-origin: center 72%;
+  transition: color 0.28s ease, text-shadow 0.28s ease;
+}
+
+.ink-interactive-heading.is-light-ink .ink-glyph.is-wet {
+  color: #09140e;
+  text-shadow:
+    0 0 calc(var(--ink-wet, 0) * 11px) rgba(20, 32, 25, calc(var(--ink-wet, 0) * 0.44)),
+    0 3px calc(var(--ink-wet, 0) * 22px) rgba(42, 58, 48, calc(var(--ink-wet, 0) * 0.28));
+}
+
+.ink-interactive-heading.is-dark-ink .ink-glyph.is-wet {
+  color: #f8e4ab;
+  text-shadow:
+    0 0 calc(var(--ink-wet, 0) * 15px) rgba(236, 212, 146, calc(var(--ink-wet, 0) * 0.56)),
+    0 2px calc(var(--ink-wet, 0) * 28px) rgba(132, 184, 170, calc(var(--ink-wet, 0) * 0.36));
+}
+
+.hero-brush-img {
+  will-change: transform, filter;
+  filter:
+    drop-shadow(0 4px 16px rgba(8, 14, 10, 0.45))
+    drop-shadow(0 16px 36px rgba(6, 12, 8, 0.35))
+    drop-shadow(0 0 calc(var(--brush-glow, 0) * 24px) rgba(238, 218, 162, calc(var(--brush-glow, 0) * 0.44)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-cursor-canvas {
+    display: none;
+  }
+  .ink-interactive-heading,
+  .ink-glyph,
+  .hero-brush-img {
+    transform: none !important;
+  }
+}
+
 .book-3d-shell {
   display: flex;
   flex-direction: column;

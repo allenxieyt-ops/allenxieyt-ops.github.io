@@ -41,7 +41,7 @@
 
     if (isMotionBlocked()) {
       targets.forEach((el) => {
-        el.classList.add('is-split', 'is-revealed');
+        el.classList.add('is-split', 'is-revealed', 'ink-unclipped');
       });
       return;
     }
@@ -71,8 +71,10 @@
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
-            io.unobserve(entry.target);
+            const target = entry.target;
+            target.classList.add('is-revealed');
+            setTimeout(() => target.classList.add('ink-unclipped'), 920);
+            io.unobserve(target);
           }
         }
       },
