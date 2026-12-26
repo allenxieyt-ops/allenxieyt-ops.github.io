@@ -811,7 +811,7 @@
   const toolsGridEl = document.getElementById('tools-grid');
   const craftPlateCodeEl = document.getElementById('craft-plate-code');
   const craftDetailEl = document.getElementById('craft-detail-strip');
-  const SPECIMEN_LABELS = ['水波标本', '圆角折射放大镜', '深度重打光', '宣纸水墨', '3D 器物·消融', '3D 楮皮和纸', '3D 蕨与蝶'];
+  const SPECIMEN_LABELS = ['水波标本', '圆角折射放大镜', '深度重打光', '宣纸水墨', '3D 器物·消融', '3D 楮皮和纸', '3D 秋英凤蝶'];
   if (toolsTabsEl && toolsGridEl && cfg.tools.groups?.length) {
     let activeGroup = 0;
     let activeItemIdx = 0;

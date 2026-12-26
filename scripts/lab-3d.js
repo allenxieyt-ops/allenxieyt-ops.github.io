@@ -3,7 +3,7 @@
  * Hosts three high-craft 3D exhibits inside .lab-stage without duplicating WebGL contexts:
  *   - 'inspect' : 3D Orbit & Inspect (Kibori lift-to-hand) + Hover Particle Dissolve (Saltmere 14k grains)
  *   - 'paper'   : 3D Kyoto Kozo Washi Paper (4-layer thickness, torn deckle fray, backlit bamboo shadow)
- *   - 'flora'   : 3D Forest-Floor Botanical Fern Specimen + Perching/Startled 3D Butterfly
+ *   - 'flora'   : 3D Cosmos & Blue Swallowtail Specimen (scripts/flora-specimen.js)
  */
 (function () {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -644,273 +644,27 @@
     };
   }
 
-  // ── Exhibit 3: 3D Botanical Fern Specimen + Perching/Startled 3D Butterfly ──
+  // ── Exhibit 3: 秋英凤蝶标本 (Cosmos bouquet + moss mound + blue swallowtail) ──
+  // Built in the standalone module scripts/flora-specimen.js (window.GardenFloraSpecimen),
+  // which follows the same exhibit contract (root / cameraPos / update / onPointer* / setParam / play / reset).
   function buildFloraExhibit(T) {
+    if (window.GardenFloraSpecimen && typeof window.GardenFloraSpecimen.build === 'function') {
+      return window.GardenFloraSpecimen.build(T);
+    }
+    // Minimal fallback so the lab stays usable if the specimen module failed to load
     const root = new T.Group();
-    const specimen = new T.Group();
-    specimen.position.y = -0.35;
-    root.add(specimen);
-
-    // Sculpted soil mound + moss cushions + grounded basalt stones
-    const moundGeo = new T.SphereGeometry(0.95, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    const mp = moundGeo.attributes.position;
-    for (let i = 0; i < mp.count; i++) {
-      const x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i);
-      const bump = 1 + 0.12 * Math.sin(x * 5 + z * 4) * Math.cos(z * 6 - x * 3);
-      mp.setXYZ(i, x * bump, y * 0.46 * bump, z * bump);
-    }
-    moundGeo.computeVertexNormals();
-    const soilMat = new T.MeshStandardMaterial({ color: 0x26211b, roughness: 0.95 });
-    specimen.add(new T.Mesh(moundGeo, soilMat));
-
-    const mossMat = new T.MeshStandardMaterial({ color: 0x456638, roughness: 0.92 });
-    const stoneMat = new T.MeshStandardMaterial({ color: 0x3b423f, roughness: 0.78, metalness: 0.08 });
-    for (const [mx, my, mz, r] of [[-0.25, 0.34, 0.18, 0.44], [0.28, 0.31, -0.14, 0.4], [0.02, 0.39, -0.02, 0.48]]) {
-      const c = new T.Mesh(new T.SphereGeometry(r, 18, 12), mossMat);
-      c.scale.set(1.15, 0.42, 1.05);
-      c.position.set(mx, my, mz);
-      specimen.add(c);
-    }
-    for (const [sx, sy, sz, rs] of [[-0.48, 0.24, 0.32, 0.24], [0.46, 0.22, 0.28, 0.19], [0.16, 0.28, 0.44, 0.14]]) {
-      const st = new T.Mesh(new T.DodecahedronGeometry(rs, 1), stoneMat);
-      st.scale.set(1.2, 0.72, 0.95);
-      st.position.set(sx, sy, sz);
-      st.rotation.set(sx * 2, sz * 3, 0.2);
-      specimen.add(st);
-    }
-
-    // 7 arching fern fronds with paired folded pinnae
-    const frondMat = new T.MeshStandardMaterial({
-      color: 0x5c8444,
-      roughness: 0.66,
-      side: T.DoubleSide,
-    });
-    const stemMat = new T.MeshStandardMaterial({ color: 0x3c582d, roughness: 0.75 });
-    const fronds = [];
-    let perchTargetFrond = null;
-
-    for (let f = 0; f < 7; f++) {
-      const ang = (f / 7) * Math.PI * 2 + 0.35;
-      const len = 0.85 + (f % 3) * 0.22;
-      const frondGrp = new T.Group();
-      frondGrp.position.set(Math.cos(ang) * 0.14, 0.4, Math.sin(ang) * 0.14);
-      frondGrp.rotation.y = ang;
-
-      const curvePts = [];
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10;
-        curvePts.push(new T.Vector3(t * len * 0.88, Math.sin(t * Math.PI * 0.78) * len * 0.72, 0));
-      }
-      const curve = new T.CatmullRomCurve3(curvePts);
-      const rachis = new T.Mesh(new T.TubeGeometry(curve, 14, 0.014, 5, false), stemMat);
-      frondGrp.add(rachis);
-
-      // Paired tapered pinnae along rachis
-      for (let p = 2; p <= 9; p++) {
-        const t = p / 10;
-        const pt = curve.getPoint(t);
-        const tang = curve.getTangent(t);
-        const spread = Math.sin(t * Math.PI) * 0.22;
-        for (const side of [-1, 1]) {
-          const pinna = new T.Mesh(new T.ConeGeometry(spread * 0.32, spread * 1.15, 3), frondMat);
-          pinna.scale.set(1, 1, 0.22);
-          pinna.position.copy(pt);
-          pinna.rotation.set(side * 1.25, side * 0.28, Math.atan2(tang.y, tang.x) - Math.PI * 0.5);
-          pinna.position.z += side * spread * 0.42;
-          frondGrp.add(pinna);
-        }
-      }
-
-      specimen.add(frondGrp);
-      const entry = { grp: frondGrp, baseRotZ: -0.06, phase: f * 0.9, perchLocal: curve.getPoint(0.58) };
-      fronds.push(entry);
-      if (f === 1) perchTargetFrond = entry;
-    }
-
-    // 3D Hinged Swallowtail Butterfly (forewings + delayed hindwings)
-    const bfly = new T.Group();
-    root.add(bfly);
-    const body = new T.Mesh(
-      new T.CapsuleGeometry(0.018, 0.11, 4, 8),
-      new T.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.7 })
+    const fallback = new T.Mesh(
+      new T.SphereGeometry(0.5, 16, 12),
+      new T.MeshStandardMaterial({ color: 0x6f8f3f, roughness: 0.9 })
     );
-    body.rotation.x = Math.PI * 0.5;
-    bfly.add(body);
-
-    function makeWingShape(isFore) {
-      const sh = new T.Shape();
-      if (isFore) {
-        sh.moveTo(0, 0);
-        sh.bezierCurveTo(0.08, 0.12, 0.24, 0.18, 0.26, 0.06);
-        sh.bezierCurveTo(0.24, -0.04, 0.12, -0.05, 0, -0.02);
-      } else {
-        sh.moveTo(0, -0.01);
-        sh.bezierCurveTo(0.11, -0.02, 0.19, -0.1, 0.14, -0.19);
-        sh.bezierCurveTo(0.08, -0.22, 0.02, -0.14, 0, -0.06);
-      }
-      return new T.ShapeGeometry(sh, 10);
-    }
-    const wingMat = new T.MeshPhysicalMaterial({
-      color: 0xe9cf8d,
-      emissive: 0x3b2c12,
-      emissiveIntensity: 0.25,
-      roughness: 0.45,
-      sheen: 0.6,
-      side: T.DoubleSide,
-    });
-    const foreGeo = makeWingShape(true);
-    const hindGeo = makeWingShape(false);
-
-    const wings = [];
-    for (const side of [1, -1]) {
-      const fPivot = new T.Group();
-      const fMesh = new T.Mesh(foreGeo, wingMat);
-      fMesh.scale.x = side;
-      fMesh.rotation.x = -Math.PI * 0.5;
-      fPivot.add(fMesh);
-      bfly.add(fPivot);
-
-      const hPivot = new T.Group();
-      const hMesh = new T.Mesh(hindGeo, wingMat);
-      hMesh.scale.x = side;
-      hMesh.rotation.x = -Math.PI * 0.5;
-      hPivot.add(hMesh);
-      bfly.add(hPivot);
-      wings.push({ side, fPivot, hPivot });
-    }
-
-    let state = 'perched'; // 'perched' | 'takeoff' | 'cruise' | 'approach'
-    let stateT = 0;
-    let windStrength = 0.55;
-    let aimX = 0, aimY = 0;
-    let bPos = new T.Vector3(0.4, 0.45, 0.2);
-    let bVel = new T.Vector3();
-    let orbitAngle = 0;
-    let cooldown = 0;
-    const perchWorld = new T.Vector3();
-
-    function startTakeoff() {
-      if (state === 'cruise' || state === 'takeoff') return;
-      state = 'takeoff';
-      stateT = 0;
-      cooldown = 1.6;
-      bVel.set(0.35, 0.95, 0.25);
-    }
-
+    root.add(fallback);
     return {
       root,
       cameraPos: [0, 0.62, 3.25],
-      update(dt, clock, camera, blocked) {
-        // Wind-driven botanical frond sway
-        for (const f of fronds) {
-          const gust = blocked ? 0 : Math.sin(clock * 1.45 + f.phase) * 0.075 * windStrength;
-          f.grp.rotation.z = f.baseRotZ + gust;
-        }
-        specimen.rotation.y = (blocked ? 0.2 : clock * 0.12) + aimX * 0.45;
-        specimen.updateMatrixWorld(true);
-
-        // Exact world-space perch point on real moving fern frond
-        perchWorld.copy(perchTargetFrond.perchLocal).applyMatrix4(perchTargetFrond.grp.matrixWorld);
-        perchWorld.y += 0.06;
-
-        if (blocked) {
-          bPos.copy(perchWorld);
-          bfly.position.copy(bPos);
-          bfly.rotation.set(0.2, 0.6, 0);
-          for (const w of wings) {
-            w.fPivot.rotation.z = w.side * 0.55;
-            w.hPivot.rotation.z = w.side * 0.48;
-          }
-          return true;
-        }
-
-        cooldown = Math.max(0, cooldown - dt);
-        stateT += dt;
-        let flapFreq = 2.4, flapAmp = 0.35;
-
-        if (state === 'perched') {
-          bPos.copy(perchWorld);
-          bfly.rotation.y += (specimen.rotation.y + 0.6 - bfly.rotation.y) * Math.min(1, dt * 6);
-          bfly.rotation.z *= 0.9;
-          bfly.rotation.x += (0.15 - bfly.rotation.x) * Math.min(1, dt * 6);
-          if (stateT > 5.5) startTakeoff();
-        } else if (state === 'takeoff') {
-          flapFreq = 16; flapAmp = 1.05;
-          bPos.addScaledVector(bVel, dt);
-          bVel.y -= 0.45 * dt;
-          bfly.rotation.x = -0.35;
-          if (stateT > 0.65) {
-            state = 'cruise';
-            stateT = 0;
-            orbitAngle = Math.atan2(bPos.z, bPos.x);
-          }
-        } else if (state === 'cruise') {
-          flapFreq = 13.5; flapAmp = 0.95;
-          orbitAngle += dt * 1.35;
-          const tx = Math.cos(orbitAngle) * 0.85;
-          const tz = Math.sin(orbitAngle) * 0.72;
-          const ty = 0.68 + Math.sin(orbitAngle * 2.1) * 0.22;
-          const dx = tx - bPos.x, dy = ty - bPos.y, dz = tz - bPos.z;
-          bPos.x += dx * Math.min(1, dt * 3.8);
-          bPos.y += dy * Math.min(1, dt * 3.8);
-          bPos.z += dz * Math.min(1, dt * 3.8);
-          bfly.rotation.y = Math.atan2(dx, dz);
-          bfly.rotation.z = -0.34; // banked turn
-          bfly.rotation.x = -dy * 0.4;
-          if (stateT > 3.2) {
-            state = 'approach';
-            stateT = 0;
-          }
-        } else if (state === 'approach') {
-          flapFreq = 10; flapAmp = 0.72;
-          const d = perchWorld.clone().sub(bPos);
-          const dist = d.length();
-          bPos.addScaledVector(d, Math.min(1, dt * 3.4));
-          if (dist > 0.04) bfly.rotation.y = Math.atan2(d.x, d.z);
-          bfly.rotation.z *= 0.88;
-          bfly.rotation.x = 0.1;
-          if (dist < 0.035 || stateT > 2.2) {
-            state = 'perched';
-            stateT = 0;
-          }
-        }
-
-        bfly.position.copy(bPos);
-        const foreFlap = Math.sin(clock * flapFreq) * flapAmp + 0.42;
-        const hindFlap = Math.sin(clock * flapFreq - 0.32) * (flapAmp * 0.88) + 0.36;
-        for (const w of wings) {
-          w.fPivot.rotation.z = w.side * foreFlap;
-          w.hPivot.rotation.z = w.side * hindFlap;
-        }
-        return true;
-      },
-      onPointerMove(nx, ny) {
-        aimX = (nx - 0.5) * 1.4;
-        aimY = (ny - 0.5);
-        // Disturb butterfly when pointer moves near center-top perch area
-        if (state === 'perched' && cooldown <= 0 && Math.hypot(nx - 0.5, ny - 0.45) < 0.28) {
-          startTakeoff();
-        }
-      },
-      onPointerDown() {
-        startTakeoff();
-      },
-      onPointerUp() {},
-      onPointerLeave() {
-        aimX = 0; aimY = 0;
-      },
-      setParam(val) {
-        windStrength = 0.15 + (val / 100) * 1.4;
-      },
-      play() {
-        startTakeoff();
-        return '惊起凤蝶';
-      },
-      reset() {
-        windStrength = 0.55;
-        state = 'perched';
-        stateT = 0;
-      },
+      update() { return true; },
+      setParam() {},
+      play() { return '惊起蓝闪蝶'; },
+      reset() {},
     };
   }
 

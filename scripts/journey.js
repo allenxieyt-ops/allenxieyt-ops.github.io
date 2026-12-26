@@ -101,10 +101,10 @@
     {
       id: 'flora',
       kind: '3d-flora',
-      name: '蕨与蝶',
+      name: '秋英与蝶',
       param: '微风',
-      play: '惊起凤蝶',
-      tip: '指针靠近蕨叶，惊起停落的 3D 凤蝶',
+      play: '惊起蓝闪蝶',
+      tip: '指针靠近花瓣，惊起停落的蓝青燕尾凤蝶',
       note: 'silence-in-interfaces',
     },
   ];
@@ -158,7 +158,8 @@
   async function ensureLab3D() {
     if (lab3dCtrl) return lab3dCtrl;
     if (!lab3dLoading) {
-      lab3dLoading = window.GardenLoadScript('./scripts/lab-3d.js')
+      lab3dLoading = window.GardenLoadScript('./scripts/flora-specimen.js')
+        .then(() => window.GardenLoadScript('./scripts/lab-3d.js'))
         .then(() => window.GardenLab3D?.mount(threeCanvas))
         .then((ctrl) => {
           lab3dCtrl = ctrl;
