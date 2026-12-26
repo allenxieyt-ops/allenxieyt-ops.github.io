@@ -11,7 +11,7 @@ window.SITE_CONFIG = {
     role: '独立创作者 · 界面与工具研究者',
     location: '上海 · 31.23°N 121.47°E',
     statusText: '',
-    email: 'hello@xingsu.garden',
+    email: 'allenxieyt@gmail.com',
     year: '2026',
   },
 
