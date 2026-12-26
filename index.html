@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="静谧花园 · 个人数字花园与创作者主页 — 京都晨雾松林、滚动湿墨松桥画卷、茶室展开手稿、烧杉木光学标本展厅与全幅山谷等高线测绘。">
+  <title>静谧花园 · 林澈的数字花园</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316241c'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='%23ebd39c'%3E%E2%9C%B3%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600&display=swap" media="print" onload="this.media='all'" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <link rel="stylesheet" href="./styles/journey.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳至主要内容</a>
+
+  <!-- Stepped Progressive Blur Top Canopy (MengTo/Skills: progressive-blur) -->
+  <div class="gradient-blur" aria-hidden="true">
+    <div></div><div></div><div></div><div></div><div></div><div></div>
+  </div>
+
+  <!-- Fixed Segmented Field Dock (MengTo/Skills: segmented-field-menu) -->
+  <header class="floating-dock-bar">
+    <div class="dock-shell">
+      <a class="dock-brand" href="#top" aria-label="返回顶部">
+        <span class="brand-glyph" aria-hidden="true">✳</span>
+        <span class="brand-name" data-bind="meta.ownerName">林澈</span>
+      </a>
+      <nav class="field-dock" aria-label="主导航">
+        <a href="#top" aria-current="location">林境</a>
+        <a href="#about">水墨</a>
+        <a href="#notes">手稿</a>
+        <a href="#tools">器物</a>
+        <a href="#atlas">测绘</a>
+        <a href="#connect">联结</a>
+        <a href="./pavilion.html" class="dock-pavilion-link" title="步入独立京都茶阁 3D 展馆">茶阁3D</a>
+        <button id="find-open" class="dock-motion-btn" aria-label="搜索全站" title="搜索全站 (Ctrl / ⌘ + K)" aria-haspopup="dialog">
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18"/></svg>
+        </button>
+        <button type="button" class="dock-motion-btn glass-press" id="motion-toggle" aria-label="暂停背景与交互动效">
+          <strong data-ink="静">静</strong>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Global Scroll Progress Rail (Left vertical on desktop, top hairline on mobile) -->
+  <div class="global-scroll-thread" aria-hidden="true">
+    <span class="global-scroll-fill" id="global-scroll-fill"></span>
+  </div>
+
+  <!-- Subtle Chapter Progress Pill (shown gently when smart nav auto-hides) -->
+  <button type="button" class="chapter-pill" id="chapter-pill" aria-label="展开顶部导航">
+    <span class="chapter-pill-dot" aria-hidden="true"></span>
+    <span class="chapter-pill-num" id="chapter-pill-num">00 / 05</span>
+    <span class="chapter-pill-name" id="chapter-pill-name">林境</span>
+  </button>
+
+  <main id="main-content">
+    <!-- ================================================================
+         CHAPTER 0 · FULL-BLEED KYOTO MORNING CEDAR HERO
+         (compose-a-woodland-landing-page + ink-brush-heading +
+          moss-glass-controls + black-liquid-glass + ambient-section-particles)
+         ================================================================ -->
+    <div class="reel opening">
+    <section id="top" class="chapter stage hero-stage" aria-labelledby="hero-heading">
+      <div class="scene-backdrop" aria-hidden="true">
+        <img
+          class="scene-img"
+          src="./assets/hero-woodland.webp"
+          alt=""
+          width="1344"
+          height="756"
+          fetchpriority="high"
+          decoding="async"
+        >
+        <div class="scene-scrim hero-scrim"></div>
+      </div>
+
+      <div class="hero-sunbeams" aria-hidden="true"></div>
+      <div class="hero-mist hero-mist-far" aria-hidden="true"></div>
+      <div class="hero-mist hero-mist-near" aria-hidden="true"></div>
+      <canvas id="hero-particles" class="ambient-particles" aria-hidden="true"></canvas>
+
+      <div class="shell hero-shell">
+        <div class="hero-spacer" aria-hidden="true"></div>
+
+        <div class="hero-content">
+          <p class="chapter-kicker on-dark">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            <span data-bind="meta.role">独立创作者 · 界面与工具研究者</span>
+          </p>
+
+          <h1 id="hero-heading" class="hero-brush-title">
+            <img
+              class="hero-brush-img"
+              src="./assets/hero-brush-title.webp"
+              alt="Quiet Garden — 静谧数字花园"
+              width="656"
+              height="460"
+              fetchpriority="high"
+              decoding="async"
+            >
+            <span class="sr-only">Quiet Garden — 静谧数字花园</span>
+          </h1>
+
+          <p class="hero-subtitle" data-bind="hero.subtitle">
+            一座持续生长的私人思想与造物档案。这里收录尚未定稿的思考随笔、界面手艺实验、每日顺手的器物清单，以及与世界保持温和连接的名片。
+          </p>
+
+          <div class="hero-actions">
+            <div class="liquid-cta-wrap">
+              <canvas id="rim-ink-canvas" class="rim-ink-canvas" aria-hidden="true"></canvas>
+              <a href="#notes" id="liquid-primary-cta" class="moss-rim-btn glass-press">
+                <span class="btn-wave-layer" aria-hidden="true"></span>
+                <strong data-ink="翻阅案头手稿">翻阅案头手稿</strong>
+                <span class="btn-well" aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <a href="#about" class="quiet-link on-dark">步入水墨卷首</a>
+          </div>
+        </div>
+
+        <div class="folio-bar on-dark">
+          <span data-bind="meta.location">上海 · 31.23°N 121.47°E</span>
+          <span class="folio-status" data-bind="meta.statusText">正在打磨本地优先笔记工具与 WebGL 交互实验</span>
+          <span class="folio-num">00 / 05</span>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <!-- ================================================================
+         CHAPTER 1 · PAINT INK ON SCROLL — ABOUT & NOW
+         (Directly adapted from MengTo/Skills: paint-ink-on-scroll)
+         Textured washi paper + full-spread sumi-e pine & bridge painting
+         that draws itself wet-to-dry on scroll!
+         ================================================================ -->
+    <section id="about" class="chapter ink-scroll-chapter" aria-labelledby="about-heading">
+      <div class="washi-grain" aria-hidden="true"></div>
+      <div class="chapter-guides" aria-hidden="true">
+        <span class="guide-sq tl"></span>
+        <span class="guide-sq tr"></span>
+      </div>
+      <div class="ink-drawing" aria-hidden="true">
+        <img
+          src="./assets/kyoto-ink-scroll.webp"
+          alt=""
+          width="835"
+          height="700"
+          decoding="async"
+        >
+        <div class="ink-hover-glow"></div>
+      </div>
+      <div class="ink-paper-wash" aria-hidden="true"></div>
+
+      <div class="shell ink-shell">
+        <div class="chapter-bar">
+          <span class="chapter-kicker">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            卷一 · 湿墨松桥与自述
+          </span>
+          <span class="folio-num">01 / 05</span>
+        </div>
+
+        <div class="ink-editorial">
+          <p class="ink-eyebrow">
+            <span class="ink-rule" aria-hidden="true"></span>
+            <span>关于林澈 · 2026 冬</span>
+          </p>
+
+          <h2 id="about-heading" class="ink-headline masked-reveal" data-masked-reveal data-bind="about.title">
+            把想法种在时间里，而不是困在信息流里。
+          </h2>
+
+          <div class="ink-tabs" id="about-tabs" role="tablist" aria-label="关于我章节切换"></div>
+
+          <div class="ink-prose" id="about-prose" aria-live="polite"></div>
+
+          <div class="ink-controls">
+            <button type="button" id="ink-replay-btn" class="sumi-btn glass-press">
+              <span class="btn-wave-layer" aria-hidden="true"></span>
+              <span class="sumi-dot" aria-hidden="true"></span>
+              <strong data-ink="重绘水墨松桥">重绘水墨松桥</strong>
+            </button>
+            <span class="ink-seal" aria-label="印记：墨境">墨境</span>
+          </div>
+        </div>
+
+        <div class="folio-bar on-paper">
+          <span>手绘湿墨到达算法 · Paint Ink on Scroll</span>
+          <span>右幅松桥随视口进入逐笔洇染</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         CHAPTER 2 · KYOTO STUDY & OPEN ARCHIVAL MANUSCRIPT (ESSAYS)
+         (Directly adapted from MengTo/Skills: design-neoclassical-pages
+          + book-serif-index)
+         Full-bleed Kyoto tea-house veranda photo behind a live open
+         two-panel manuscript spread (left smoked-cedar catalog + right
+         textured washi reading folio).
+         ================================================================ -->
+    <section id="notes" class="chapter stage study-stage" aria-labelledby="notes-heading">
+      <div class="scene-backdrop" aria-hidden="true">
+        <img
+          class="scene-img study-img"
+          src="./assets/kyoto-study-scene.webp"
+          alt=""
+          width="1344"
+          height="756"
+          loading="lazy"
+          decoding="async"
+        >
+        <div class="scene-scrim study-scrim"></div>
+        <div class="study-exit-veil" aria-hidden="true"></div>
+      </div>
+
+      <div class="shell study-shell">
+        <div class="chapter-bar on-dark">
+          <span class="chapter-kicker on-dark">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            卷二 · 案头手稿与思考随笔
+          </span>
+          <span class="folio-num">02 / 05</span>
+        </div>
+
+        <header class="study-header">
+          <h2 id="notes-heading" class="editorial-h2 on-dark masked-reveal" data-masked-reveal data-bind="notes.title">
+            案头思考手稿
+          </h2>
+          <p class="study-lead" data-bind="notes.lead">
+            在障子门与庭院微光之间展开的私人笔记簿。左侧按生长阶段检索条目，右侧即刻翻页细读。
+          </p>
+        </header>
+
+        <!-- Tactile Open Manuscript Spread (Neoclassical Ledger + Book Serif Index) -->
+        <div class="manuscript-spread">
+          <!-- Left Smoked-Cedar Catalog Column -->
+          <aside class="manuscript-catalog" aria-label="随笔目录索引">
+            <div class="catalog-top">
+              <span class="catalog-label">手稿索引 · 成熟度筛选</span>
+              <div class="filter-bar" id="notes-filters" role="group" aria-label="按随笔成熟度筛选"></div>
+            </div>
+            <ul class="catalog-list" id="notes-grid"></ul>
+          </aside>
+
+          <!-- Right Warm Washi Open Reading Folio -->
+          <article class="manuscript-folio" id="manuscript-folio" aria-live="polite">
+            <div class="folio-spine-shadow" aria-hidden="true"></div>
+            <div class="folio-paper-grain" aria-hidden="true"></div>
+
+            <div class="folio-meta-row">
+              <div class="folio-meta-left">
+                <span class="stage-pill" id="folio-stage"></span>
+                <span class="meta-mono" id="folio-date"></span>
+                <span class="meta-mono" id="folio-readtime"></span>
+              </div>
+              <div class="folio-meta-actions">
+                <button type="button" id="folio-book3d-btn" class="folio-expand-btn glass-press">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="3D 翻书 ↗">3D 翻书 ↗</strong>
+                </button>
+                <button type="button" id="folio-expand-btn" class="folio-expand-btn glass-press">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="全屏静读 ↗">全屏静读 ↗</strong>
+                </button>
+              </div>
+            </div>
+
+            <h3 class="folio-title" id="folio-title"></h3>
+            <div class="folio-tags" id="folio-tags"></div>
+            <div class="folio-body" id="folio-body"></div>
+
+            <div class="folio-bottom-note">
+              <span id="folio-count-note"></span>
+              <div class="folio-nav-controls" aria-label="手稿前后翻页">
+                <button type="button" id="folio-prev-btn" class="folio-step-btn glass-press">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="← 上一篇">← 上一篇</strong>
+                </button>
+                <button type="button" id="folio-next-btn" class="folio-step-btn glass-press">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="下一篇 →">下一篇 →</strong>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         CHAPTER 3 · YAKISUGI GALLERY — OPTICAL SPECIMEN & CURATED CRAFT
+         (Directly adapted from MengTo/Skills: create-photo-grid-ripples
+          + editorial-portfolio-chapters)
+         Full-bleed charred cedar & basalt plinth backdrop; frameless
+         WebGL2 optical bonsai specimen on the left; curated exhibition
+         object switcher on the right (ZERO resume tables!).
+         ================================================================ -->
+    <section id="tools" class="chapter stage gallery-stage" aria-labelledby="tools-heading">
+      <div class="chapter-guides on-dark" aria-hidden="true">
+        <span class="guide-sq tl"></span>
+        <span class="guide-sq tr"></span>
+      </div>
+      <div class="scene-backdrop" aria-hidden="true">
+        <img
+          class="scene-img gallery-img"
+          src="./assets/kyoto-craft-gallery.webp"
+          alt=""
+          width="1344"
+          height="756"
+          loading="lazy"
+          decoding="async"
+        >
+        <div class="scene-scrim gallery-scrim"></div>
+        <div class="gallery-sidelight" aria-hidden="true"></div>
+      </div>
+
+      <div class="shell gallery-shell">
+        <div class="chapter-bar on-dark">
+          <span class="chapter-kicker on-dark">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            卷三 · 烧杉展厅与器物志
+          </span>
+          <span class="folio-num">03 / 05</span>
+        </div>
+
+        <div class="gallery-exhibit-grid">
+          <!-- Frameless Interactive WebGL2 Photo Grid Ripples Specimen -->
+          <figure class="specimen-exhibit" id="specimen-stage">
+            <div class="lab-head"><span>造物实验室</span><div id="lab-modes" role="group" aria-label="选择实验"></div></div>
+            <div class="lab-stage" id="lab-stage">
+              <div class="specimen-viewport" id="specimen-viewport">
+                <img
+                  loading="lazy" class="specimen-fallback"
+                  src="./assets/garden-specimen.webp"
+                  alt="暗调光学玻璃棱镜、黑松苔藓盆景与钛金属镜头构成的静物标本"
+                  width="960"
+                  height="960"
+                  decoding="async"
+                >
+                <canvas class="ripple-gl" aria-hidden="true"></canvas>
+                <canvas class="ripple-sparks" aria-hidden="true"></canvas>
+              </div>
+              <div id="lab-surface" hidden><div id="lens"></div><canvas id="brush" aria-label="水墨画布"></canvas></div>
+              <canvas id="lab-optical" class="lab-optical" hidden aria-label="光学折射与深度重打光画布"></canvas>
+              <canvas id="lab-3d" class="lab-3d" hidden aria-label="三维器物、和纸与蕨蝶展品画布"></canvas>
+              <canvas id="lab-transition" class="lab-transition" aria-hidden="true"></canvas>
+            </div>
+            <figcaption id="lab-caption">
+              <div class="tuning"><label for="power" id="power-name">波幅</label><input id="power" type="range" min="1" max="100" value="50"><output for="power" id="power-value">50</output><button id="lab-reset">重置</button></div>
+              <div class="lab-actions"><button id="lab-play"><strong data-ink="释放水波">释放水波</strong></button><span id="lab-tip"></span><button id="lab-read">读手稿 ↗</button></div>
+            </figcaption>
+          </figure>
+
+          <!-- Right Curated Objects & Craft Exhibition Plate -->
+          <div class="craft-exhibit-copy">
+            <h2 id="tools-heading" class="editorial-h2 on-dark masked-reveal" data-masked-reveal data-bind="tools.title">
+              日用器物与造物手艺
+            </h2>
+            <p class="gallery-lead" data-bind="tools.lead">
+              少而精的日常陪伴：从纸笔与静电容键盘，到零依赖原生代码与光学着色器，每一件器物都为了降低思考与表达之间的摩擦。
+            </p>
+
+            <div class="craft-tabs" id="tools-tabs" role="tablist" aria-label="器物分类切换"></div>
+            <div class="craft-showcase-ledger">
+              <div class="craft-plate-head">
+                <span class="meta-mono" id="craft-plate-code">PLATE III-A · DESK OBJECTS</span>
+                <span class="meta-mono craft-plate-tick">FIELD GUIDE · 03</span>
+              </div>
+              <ul class="craft-plate-list" id="tools-grid"></ul>
+              <div class="craft-detail-strip" id="craft-detail-strip" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         CHAPTER 4 · FULL-BLEED TOPOGRAPHIC OBSERVATORY (CHRONICLE)
+         (Directly adapted from MengTo/Skills: interactive-topography
+          + design-neoclassical-pages floating field ledger)
+         Zero fake AI 4-step process — full-bleed wide contour canvas
+         with floating moss-glass observatory panel for 2022–2026!
+         ================================================================ -->
+    <div class="reel night">
+    <section id="atlas" class="chapter stage observatory-stage" aria-labelledby="atlas-heading">
+      <!-- Full-bleed Interactive Contour & Relief Canvas -->
+      <canvas id="topography-canvas" class="observatory-canvas" role="img" aria-label="全幅宽屏个人数字花园演进等高线与高程浮雕地形图"></canvas>
+      <div class="starlight" aria-hidden="true"></div>
+      <div class="observatory-vignette" aria-hidden="true"></div>
+
+      <div class="shell observatory-shell">
+        <div class="chapter-bar on-dark">
+          <span class="chapter-kicker on-dark">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            卷四 · 山谷等高线与演进坐标
+          </span>
+          <button id="sky-toggle" aria-pressed="false" aria-controls="sky"><strong data-ink="✧ 知识星图">✧ 知识星图</strong></button>
+        </div>
+
+        <div id="sky" hidden>
+          <div class="sky-index"><p class="meta-mono">04 / 05　·　CONSTELLATION</p><h3>手稿星图</h3><p>沿着连线探索手稿，选择星点阅读。</p><div id="sky-list"></div></div>
+          <div id="sky-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        </div>
+        <div class="observatory-stage-body">
+          <!-- Floating Moss-Glass Field Observatory Ledger (over full-bleed contours) -->
+          <div class="observatory-ledger flashlight-card">
+            <span class="lamp" aria-hidden="true"></span>
+
+            <div class="ledger-header-row">
+              <span class="meta-mono">CONTOUR OBSERVATORY · 2M</span>
+              <div class="topo-mode-tabs" role="group" aria-label="等高线视图切换">
+                <button type="button" class="pill-toggle sm glass-press" data-topo-mode="0" aria-pressed="true">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="平面脉络">平面脉络</strong>
+                </button>
+                <button type="button" class="pill-toggle sm glass-press" data-topo-mode="1" aria-pressed="false">
+                  <span class="btn-wave-layer" aria-hidden="true"></span>
+                  <strong data-ink="高程浮雕">高程浮雕</strong>
+                </button>
+              </div>
+            </div>
+
+            <h2 id="atlas-heading" class="observatory-title masked-reveal" data-masked-reveal data-bind="atlas.title">
+              花园脉络与演进坐标
+            </h2>
+
+            <p class="topo-hint" id="topo-hint" aria-live="polite">
+              移动指针照亮山谷等高线，或切换年份查看 2022–2026 的花园轨迹。
+            </p>
+
+            <div class="observatory-controls">
+              <div class="topo-years" id="topo-years" role="group" aria-label="选择创作年份节点"></div>
+              <button type="button" id="topo-pulse-btn" class="moss-rim-btn sm glass-press" hidden>
+                <span class="btn-wave-layer" aria-hidden="true"></span>
+                <strong data-ink="释放地震波">释放地震波</strong>
+                <span class="btn-well" aria-hidden="true">◌</span>
+              </button>
+            </div>
+
+            <div class="observatory-readout" id="topo-readout" aria-live="polite"></div>
+
+            <!-- Compact Horizontal Progress Track across the 3 real years -->
+            <div class="year-progress-track" aria-hidden="true">
+              <span class="year-progress-fill" id="year-progress-fill"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="folio-bar on-dark">
+          <span>在「高程浮雕」视图中点击任意山谷位置，释放穿透 1650 颗微粒的地震波</span>
+          <span id="atlas-coord-tag">NODE 01 · 2022</span>
+        </div>
+      </div>
+    </section>
+
+    </div>
+    <!-- ================================================================
+         CHAPTER 5 · FULL-BLEED DUSK GROVE FINALE & CALLING CARD
+         ================================================================ -->
+    <section id="connect" class="chapter stage dusk-stage" aria-labelledby="connect-heading">
+      <div class="scene-backdrop" aria-hidden="true">
+        <img
+          class="scene-img dusk-img"
+          src="./assets/footer-dusk-grove.webp"
+          alt=""
+          width="1344"
+          height="756"
+          loading="lazy"
+          decoding="async"
+        >
+        <div class="scene-scrim dusk-scrim"></div>
+      </div>
+
+      <div class="shell dusk-shell">
+        <div class="chapter-bar on-dark">
+          <span class="chapter-kicker on-dark">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            卷五 · 暮色茶室与联结
+          </span>
+          <span class="folio-num">05 / 05</span>
+        </div>
+
+        <div class="dusk-body">
+          <div class="dusk-copy">
+            <h2 id="connect-heading" class="dusk-headline masked-reveal" data-masked-reveal data-bind="connect.title">
+              写一封慢信，或在别处相遇。
+            </h2>
+            <p class="dusk-lead" data-bind="connect.lead">
+              如果你也在搭建自己的数字花园、打磨小而美的独立工具，或者对这里某篇随笔有不同看法，随时欢迎来信交流。
+            </p>
+
+            <div class="dusk-actions">
+              <button type="button" id="copy-email-btn" class="moss-rim-btn glass-press">
+                <span class="btn-wave-layer" aria-hidden="true"></span>
+                <strong data-ink="复制邮箱">复制邮箱</strong>
+                <span class="btn-sub-email" data-bind="meta.email">hello@linche.garden</span>
+                <span class="btn-well" aria-hidden="true">⧉</span>
+              </button>
+              <a id="mailto-link" href="mailto:hello@linche.garden" class="quiet-link on-dark">打开邮件客户端 ↗</a>
+              <a href="./pavilion.html" class="quiet-link on-dark">步入京都茶阁 3D 展馆 ↗</a>
+            </div>
+            <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></p>
+          </div>
+
+          <ul class="social-ledger" id="social-grid" aria-label="社交与外部链接"></ul>
+        </div>
+
+        <footer class="dusk-footer">
+          <div class="footer-row">
+            <p class="footer-copy">
+              © <span data-bind="meta.year">2026</span> <span data-bind="meta.ownerName">林澈</span> · 静谧数字花园 · 原生静态构建，光学与空间交互灵感参考 MengTo/Skills
+            </p>
+            <a href="#top" class="quiet-link on-dark">回到晨雾林境 ↑</a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- Warm Archival Paper Full-Screen Focus Essay Reader (Modern Web Guidance) -->
+  <dialog id="note-dialog" class="note-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-progress-track" aria-hidden="true">
+        <span class="dialog-progress-fill" id="dialog-progress-fill"></span>
+      </div>
+      <header class="dialog-header">
+        <div class="dialog-meta">
+          <span class="stage-pill" id="dialog-stage"></span>
+          <span class="meta-mono" id="dialog-date"></span>
+          <span class="meta-mono" id="dialog-readtime"></span>
+        </div>
+        <button type="button" class="dialog-close glass-press" id="dialog-close-btn" aria-label="关闭随笔阅读窗口">
+          <span class="btn-wave-layer" aria-hidden="true"></span>
+          <strong data-ink="关闭 · ESC">关闭 · ESC</strong>
+        </button>
+      </header>
+      <div class="dialog-book-stage" id="dialog-book-stage">
+        <div class="dialog-book-spine" aria-hidden="true"></div>
+        <div class="dialog-paper-grain" aria-hidden="true"></div>
+        <article class="dialog-article" id="dialog-article">
+          <h1 id="dialog-title"></h1>
+          <div class="dialog-tags" id="dialog-tags"></div>
+          <div class="dialog-body" id="dialog-body"></div>
+        </article>
+        <div class="dialog-turn-light" id="dialog-turn-light" aria-hidden="true"></div>
+      </div>
+      <nav class="dialog-footer-nav" aria-label="连续阅读切换">
+        <button type="button" id="dialog-prev-btn" class="folio-step-btn glass-press">
+          <span class="btn-wave-layer" aria-hidden="true"></span>
+          <strong data-ink="← 上一篇">← 上一篇</strong>
+        </button>
+        <span class="meta-mono" id="dialog-counter" aria-live="polite"></span>
+        <button type="button" id="dialog-next-btn" class="folio-step-btn glass-press">
+          <span class="btn-wave-layer" aria-hidden="true"></span>
+          <strong data-ink="下一篇 →">下一篇 →</strong>
+        </button>
+      </nav>
+    </div>
+  </dialog>
+
+  <dialog id="book-3d-dialog" class="book-3d-dialog" closedby="any" aria-labelledby="book-3d-title">
+    <div class="book-3d-shell">
+      <header class="book-3d-header">
+        <div>
+          <span class="meta-mono">3D ARCHIVAL BOOK · 40-SEGMENT LEAF</span>
+          <h1 id="book-3d-title">案头手稿</h1>
+        </div>
+        <div class="book-3d-head-actions">
+          <button type="button" id="book-3d-text-btn" class="dialog-close glass-press">
+            <span class="btn-wave-layer" aria-hidden="true"></span>
+            <strong data-ink="切换平铺静读">切换平铺静读</strong>
+          </button>
+          <button type="button" id="book-3d-close" class="dialog-close glass-press" aria-label="关闭 3D 翻书窗口">
+            <span class="btn-wave-layer" aria-hidden="true"></span>
+            <strong data-ink="合书 · ESC">合书 · ESC</strong>
+          </button>
+        </div>
+      </header>
+      <div id="book-3d-stage" class="book-3d-stage"></div>
+      <footer class="book-3d-footer">
+        <button type="button" id="book-3d-prev" class="folio-step-btn glass-press">
+          <span class="btn-wave-layer" aria-hidden="true"></span>
+          <strong data-ink="← 上一页">← 上一页</strong>
+        </button>
+        <div class="book-3d-mid">
+          <span class="meta-mono" id="book-3d-counter" aria-live="polite">01 / 06</span>
+          <span class="book-3d-status" id="book-3d-status" role="status"></span>
+        </div>
+        <button type="button" id="book-3d-next" class="folio-step-btn glass-press">
+          <span class="btn-wave-layer" aria-hidden="true"></span>
+          <strong data-ink="下一页 →">下一页 →</strong>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="finder" aria-label="搜索全站">
+    <div class="find-row"><input autofocus type="search" id="query" aria-label="搜索手稿、作品与器物" placeholder="搜索手稿、作品与器物" autocomplete="off"><button id="find-close">关闭</button></div>
+    <p id="find-status" role="status"></p><div id="hits"></div>
+  </dialog>
+  <script defer src="./scripts/vendor/garden.js"></script>
+  <script defer src="./data/site-config.js"></script>
+  <script defer src="./scripts/flashlight.js"></script>
+  <script defer src="./scripts/liquid-glass.js"></script>
+  <script defer src="./scripts/paint-ink.js"></script>
+  <script defer src="./scripts/paper-cinder.js"></script>
+  <script defer src="./scripts/photo-ripples.js"></script>
+  <script defer src="./scripts/lab-optical.js"></script>
+  <script defer src="./scripts/topography.js"></script>
+  <script defer src="./scripts/particles.js"></script>
+  <script defer src="./scripts/falling-leaves.js"></script>
+  <script defer src="./scripts/scroll-timeline.js"></script>
+  <script defer src="./scripts/app.js"></script>
+  <script defer src="./scripts/journey.js"></script>
+</body>
+</html>

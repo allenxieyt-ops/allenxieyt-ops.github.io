@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="京都茶阁 3D 展馆 — 1:1 归档建筑平面图湿墨洇染、折纸立起黏土与钢笔排线、金墨材质波前与 5 章节原生滚轮 3D 漫游。">
+  <title>京都茶阁 3D 展馆 · 静谧花园</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316241c'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='%23ebd39c'%3E%E2%9C%B3%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/pavilion.css">
+</head>
+<body>
+  <canvas id="pavilion-canvas" class="pavilion-canvas" aria-label="京都茶阁实时三维交互建筑展馆"></canvas>
+
+  <!-- Fixed Minimal Top Bar -->
+  <header class="pav-bar">
+    <a class="pav-back" href="./index.html">← 返回静谧花园</a>
+    <div class="pav-controls" role="toolbar" aria-label="茶阁控制栏">
+      <div class="pav-moods" id="pav-moods" role="group" aria-label="时辰天光">
+        <button type="button" data-mood="auto" aria-pressed="true">随滚</button>
+        <button type="button" data-mood="0" aria-pressed="false">晨</button>
+        <button type="button" data-mood="1" aria-pressed="false">午</button>
+        <button type="button" data-mood="2" aria-pressed="false">暮</button>
+        <button type="button" data-mood="3" aria-pressed="false">夜</button>
+      </div>
+      <div class="pav-moods pav-seasons" id="pav-seasons" role="group" aria-label="四季景致">
+        <button type="button" data-season="spring" aria-pressed="false">春樱</button>
+        <button type="button" data-season="summer" aria-pressed="false">夏翠</button>
+        <button type="button" data-season="fall" aria-pressed="true">秋枫</button>
+        <button type="button" data-season="winter" aria-pressed="false">冬雪</button>
+      </div>
+      <button type="button" id="pav-res" class="pav-btn" aria-pressed="true" title="切换固定 200% Retina 渲染与自动分辨率">200%</button>
+      <button type="button" id="pav-replay" class="pav-btn">重播折纸</button>
+      <button type="button" id="pav-orbit" class="pav-btn" aria-pressed="false">自由环视</button>
+      <button type="button" id="pav-motion" class="pav-btn" aria-label="暂停或恢复 3D 动效">静</button>
+    </div>
+  </header>
+
+  <!-- Act 1–4 Intro Progress Pill -->
+  <div class="intro-pill" id="intro-pill" role="status" aria-live="polite">
+    <span class="intro-phase" id="intro-phase">01 · 归档平面图</span>
+    <span class="intro-track"><span class="intro-fill" id="intro-fill"></span></span>
+    <button type="button" id="intro-skip" class="intro-skip">跳过</button>
+  </div>
+
+  <!-- Vertical Chapter Rail -->
+  <nav class="pav-rail" id="pav-rail" aria-label="展馆章节导航">
+    <button type="button" data-ch="0" aria-current="step">01 缘侧</button>
+    <button type="button" data-ch="1">02 障子</button>
+    <button type="button" data-ch="2">03 茶案</button>
+    <button type="button" data-ch="3">04 苔庭</button>
+    <button type="button" data-ch="4">05 月夜</button>
+  </nav>
+
+  <!-- Free Orbit Hint Bar -->
+  <div class="orbit-banner" id="orbit-banner" hidden>
+    <span>自由环视模式 · 拖拽旋转视角，滚轮缩放，边界自动限位</span>
+    <button type="button" id="orbit-exit" class="pav-btn">返回滚轮导览</button>
+  </div>
+
+  <!-- 5-Chapter Native Scroll Tour Overlay -->
+  <main class="pav-chapters" id="pav-chapters">
+    <section class="pav-chapter align-bl" data-ch="0">
+      <article class="pav-card">
+        <p class="pav-kicker">01 / 05 · KYOTO MACHIYA TEA-LOFT</p>
+        <h1>从一纸平面图折起的静谧茶阁</h1>
+        <p>以 1:1 建筑平面图湿墨起笔，墙体、障子、榻榻米与茶案沿真实底边铰链折纸立起，再经金墨波前化为真实木石器物。向下滚动，穿行晨雾、午后、暮金与月夜。</p>
+      </article>
+    </section>
+
+    <section class="pav-chapter align-br" data-ch="1">
+      <article class="pav-card">
+        <p class="pav-kicker">02 / 05 · TOKONOMA &amp; SHOJI LIGHT</p>
+        <h2>床之间水墨挂轴与细组子障子</h2>
+        <p>午后斜阳穿过细密桧木组子与楮皮雪见障子，把柔和暖意铺满六叠蔺草榻榻米。凹进的床之间悬起水墨松桥挂轴，一侧违棚陈列器物额装画与青铜香炉。</p>
+      </article>
+    </section>
+
+    <section class="pav-chapter align-tl" data-ch="2">
+      <article class="pav-card">
+        <p class="pav-kicker">03 / 05 · CHABUDAI TEA CRAFT</p>
+        <h2>案头霰纹铁瓶与乐烧茶碗</h2>
+        <p>焦段渐收至低矮榉木茶案：南部霰纹铁瓶袅袅升起微烟，乐烧抹茶碗、竹茶筅、黑漆枣与摊开的手稿卷册错落静置，角落行灯透出温润烛光。</p>
+      </article>
+    </section>
+
+    <section class="pav-chapter align-br" data-ch="3">
+      <article class="pav-card">
+        <p class="pav-kicker">04 / 05 · ROJI MOSS COURTYARD</p>
+        <h2>苔庭黑松、蹲踞鹿威与石灯</h2>
+        <p>步出架空缘侧与飞石，枯山水白砂纹环绕着春日石灯笼与竹制鹿威蹲踞；建仁寺竹垣前，渐细屈曲的黑松舒展云片松针，五裂枫叶徐徐飘落。</p>
+      </article>
+    </section>
+
+    <section class="pav-chapter align-bl" data-ch="4">
+      <article class="pav-card">
+        <p class="pav-kicker">05 / 05 · MOONLIT FINALE</p>
+        <h2>月夜茶阁 · 自由漫游</h2>
+        <p>夜幕低垂时，冷青月光与障子门内透出的暖灯形成东方建筑最动人的冷暖呼应。你可以点击右上角「自由环视」亲手转动茶阁，或随时重播折纸开场。</p>
+        <div class="pav-card-actions">
+          <button type="button" id="pav-enter-orbit" class="pav-btn accent">开启自由环视</button>
+          <a href="./index.html" class="pav-btn">返回静谧花园 ↗</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script defer src="./scripts/vendor/three.min.js"></script>
+  <script defer src="./scripts/pavilion-textures.js"></script>
+  <script defer src="./scripts/pavilion-3d.js"></script>
+</body>
+</html>

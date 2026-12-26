@@ -1,0 +1,972 @@
+/* Scroll distance belongs to the reel, never to a reading surface. */
+.dialog-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.turning-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 84% 72% at 18% 12%, #fbf6ea, transparent 62%),
+    #f6f0e2;
+  box-shadow: 10px 0 32px rgba(48, 34, 16, 0.2);
+  backface-visibility: hidden;
+}
+
+.turning-sheet.turn-prev {
+  box-shadow: -10px 0 32px rgba(48, 34, 16, 0.2);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html.motion-paused {
+  scroll-behavior: auto;
+}
+
+.hero-content,
+.hero-shell .folio-bar {
+  text-shadow: 0 1px 8px rgba(7, 20, 14, 0.85);
+}
+
+#lab-play:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+
+#tools-grid li:focus {
+  outline: 1px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+#tools-grid li.is-located {
+  border-color: rgba(230, 211, 156, 0.55);
+  background: rgba(230, 211, 156, 0.08);
+}
+
+/* Observatory Reel — Hero stays naturally in place without sticky blank travel */
+.reel {
+  position: relative;
+  background: #102017;
+}
+
+.opening {
+  background: #0e1913;
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
+  html.js:not(.motion-paused) .night.reel {
+    display: flow-root;
+  }
+  html.js:not(.motion-paused) .night.reel > .chapter {
+    position: sticky;
+    top: 0;
+  }
+  html.js:not(.motion-paused) .night.reel::after {
+    content: '';
+    display: block;
+    height: var(--travel, 26svh);
+  }
+  .night {
+    --travel: 26svh;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Cinematic Woodland Hero: Volumetric Sunbeams & Two-Depth Morning Mist
+   (Zero triangle prism, zero ink overlay on hero; mist merges into #f3eee1)
+   -------------------------------------------------------------------------- */
+.hero-sunbeams,
+.hero-mist,
+.starlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hero-sunbeams {
+  z-index: 1;
+  opacity: 0.84;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 18%,
+      rgba(246, 232, 184, 0.14) 26%,
+      rgba(255, 248, 218, 0.04) 31%,
+      transparent 38%,
+      rgba(210, 236, 216, 0.12) 48%,
+      rgba(255, 246, 212, 0.18) 56%,
+      transparent 66%,
+      rgba(242, 228, 178, 0.1) 76%,
+      transparent 86%
+    ),
+    radial-gradient(ellipse 46% 62% at 74% 18%, rgba(255, 244, 206, 0.22), transparent 68%);
+  transform-origin: 72% 10%;
+  will-change: transform, opacity;
+}
+
+.hero-mist-far {
+  z-index: 1;
+  opacity: 0.28;
+  background:
+    radial-gradient(ellipse 76% 42% at 78% 72%, rgba(232, 236, 224, 0.32), transparent 68%),
+    radial-gradient(ellipse 68% 38% at 32% 88%, rgba(226, 232, 218, 0.24), transparent 72%);
+  will-change: transform, opacity;
+}
+
+/* Subtle bottom-edge mist seam behind hero text — never covers or blanks the homepage */
+.hero-mist-near {
+  z-index: 2;
+  inset: auto 0 0;
+  height: clamp(64px, 11vh, 120px);
+  opacity: 0.72;
+  background: linear-gradient(180deg, rgba(243, 238, 225, 0) 0%, rgba(243, 238, 225, 0.24) 68%, rgba(243, 238, 225, 0.62) 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-paused) .hero-sunbeams {
+    animation: canopy-breathe 13s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes canopy-breathe {
+  from {
+    filter: brightness(0.96);
+  }
+  to {
+    filter: brightness(1.1);
+  }
+}
+
+/* Smooth seam between Chapter 0 mist and Chapter 1 washi paper */
+.ink-scroll-chapter::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(48px, 8vh, 88px);
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, #f3eee1 0%, rgba(243, 238, 225, 0) 100%);
+}
+
+/* Subtle paper warmth bridging Chapter 1 bottom into Chapter 2 Kyoto study */
+.ink-scroll-chapter::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(32px, 5vh, 56px);
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(243, 238, 225, 0) 0%, rgba(226, 218, 198, 0.42) 100%);
+}
+
+/* Specimen emergence contrast modulation on Chapter 3 entry */
+#specimen-stage {
+  opacity: var(--specimen-reveal, 1);
+  transition: opacity 0.25s ease;
+}
+
+/* --------------------------------------------------------------------------
+   Chapter 4 Starlight & 3D Ascent Constellation Stage
+   -------------------------------------------------------------------------- */
+.starlight {
+  opacity: var(--starlight, 0.42);
+  background:
+    radial-gradient(ellipse at 70% 22%, #31546966, transparent 67%),
+    linear-gradient(170deg, #071324bb, transparent);
+  transition: opacity 0.36s ease;
+}
+
+.starlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1.5px circle at 34% 42%, #ffe6b6, transparent) 0 0 / 127px 143px,
+    radial-gradient(1px circle at 70% 24%, #bfdeff, transparent) 0 0 / 71px 97px,
+    radial-gradient(1px circle at 5% 74%, white, transparent) 0 0 / 97px 131px;
+}
+
+#atlas {
+  min-height: 100svh;
+  --ascent: 0;
+  --sky-reveal: 0;
+  --valley-vis: 1;
+}
+
+#find-open {
+  padding-inline: 8px;
+}
+
+#finder {
+  margin: auto;
+  padding: 22px;
+  width: min(92vw, 580px);
+  border: 1px solid #c6cdab52;
+  border-radius: 14px;
+  color: #f4efdb;
+  background: #13221cf7;
+  box-shadow: 0 24px 80px #0008;
+}
+
+#finder::backdrop {
+  background: #07140fd1;
+  backdrop-filter: blur(8px);
+}
+
+.find-row,
+.lab-head,
+.lab-actions,
+.tuning,
+#lab-modes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#query {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  background: none;
+  color: inherit;
+  font: 20px var(--font-serif);
+  padding: 10px;
+  border: none;
+  border-bottom: 1px solid #c4c8aa66;
+}
+
+#query::placeholder {
+  color: #bbc7b6;
+}
+
+#find-close,
+#lab-reset,
+#lab-read,
+#find-status,
+#hits span {
+  color: #e2cb96;
+  font-size: 13px;
+}
+
+#find-status {
+  margin: 16px 0;
+}
+
+#hits {
+  max-height: 50dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#hits button,
+#sky-list button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+  border-bottom: 1px solid #cfdab928;
+  padding: 12px 8px;
+}
+
+#hits span {
+  margin-right: 18px;
+}
+
+#hits button:is(:focus, :hover),
+#sky-list button:is(:focus, :hover) {
+  background: #b1cfb522;
+  color: #fff5c4;
+  outline-offset: -2px;
+}
+
+.related {
+  display: flex;
+  gap: 6px 22px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--paper-rule-strong);
+  padding-top: 14px;
+  margin-top: 6px;
+}
+
+.related button {
+  color: #405640;
+  font: 14px/2 var(--font-sans);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: #576c4b66;
+}
+
+.related button:hover {
+  color: #853f2c;
+}
+
+/* --------------------------------------------------------------------------
+   Creative Lab: Fixed Frame & Optical Center-Out Transition Overlay
+   -------------------------------------------------------------------------- */
+.lab-head,
+.lab-actions,
+.tuning {
+  justify-content: space-between;
+}
+
+.lab-head {
+  border-bottom: 1px solid #efeaca40;
+  padding-bottom: 10px;
+  font: clamp(17px, 1.7vw, 24px) var(--font-serif);
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+#lab-modes {
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#lab-modes button,
+#lab-play,
+#sky-toggle {
+  font: 13px var(--font-sans);
+  padding: 7px 11px;
+  border-radius: 7px;
+  min-height: 36px;
+  color: #f2efda;
+}
+
+#lab-modes button:hover {
+  background: #ffffff16;
+}
+
+#lab-modes [aria-pressed='true'],
+#lab-play,
+#sky-toggle {
+  color: #213026;
+  background: #ecebd8;
+}
+
+#lab-play.has-glass-surface,
+#sky-toggle.has-glass-surface,
+#lab-modes button.has-glass-surface[aria-pressed='true'] {
+  background: transparent;
+}
+
+#lab-play.has-glass-surface .btn-wave-layer,
+#sky-toggle.has-glass-surface .btn-wave-layer,
+#lab-modes button.has-glass-surface[aria-pressed='true'] .btn-wave-layer {
+  background:
+    radial-gradient(
+      circle 64px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(255, 255, 255, calc(var(--glint-a, 0) * 0.45)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 22px),
+      rgba(154, 199, 213, calc(var(--wave-alpha, 0) * 0.45)) calc(100% - 8px),
+      transparent 100%
+    ),
+    linear-gradient(155deg, #f4f2e2, #e4e2cc);
+  border: 1px solid rgba(255, 252, 238, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 18px rgba(8, 16, 12, 0.24);
+}
+
+#sky-toggle {
+  pointer-events: auto;
+}
+
+.lab-stage {
+  position: relative;
+  width: 100%;
+  max-width: 445px;
+  aspect-ratio: 1;
+  margin: auto;
+}
+
+.lab-stage > #specimen-viewport,
+.lab-stage > #lab-surface,
+.lab-stage > .lab-optical,
+.lab-stage > .lab-3d,
+.lab-stage > .lab-transition {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.lab-optical,
+.lab-3d {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
+}
+
+.lab-optical:active,
+.lab-3d:active {
+  cursor: grabbing;
+}
+
+.lab-3d {
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 42%, rgba(30, 48, 38, 0.42), rgba(9, 15, 11, 0.24) 72%, transparent 100%);
+}
+
+/* 2D Physics Falling Leaves overlay */
+.falling-leaves-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.falling-leaves-canvas.over-content {
+  z-index: 5;
+}
+
+/* Chapter 1: Interactive 3D Vermilion Wax Seal */
+.ink-seal.has-3d-seal {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  overflow: visible;
+  display: inline-grid;
+  place-items: center;
+}
+
+.wax-seal-canvas {
+  position: absolute;
+  inset: -7px;
+  width: 92px;
+  height: 92px;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 16px rgba(62, 22, 12, 0.28));
+}
+
+/* Chapter 2: Folio Action Pair & 3D Archival Book Dialog */
+.folio-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dock-pavilion-link {
+  color: var(--accent-gold) !important;
+  border: 1px solid rgba(230, 211, 156, 0.26);
+}
+
+.book-3d-dialog {
+  width: min(1040px, calc(100vw - 24px));
+  height: min(88svh, 760px);
+  max-height: 92svh;
+  padding: 0;
+  border: 1px solid rgba(224, 212, 178, 0.26);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 35%, #203127, #0e1913 78%);
+  color: #f4efe0;
+  box-shadow: 0 36px 110px rgba(4, 10, 7, 0.72);
+  overflow: hidden;
+}
+
+.book-3d-dialog::backdrop {
+  background: rgba(7, 15, 11, 0.82);
+  backdrop-filter: blur(10px);
+}
+
+.cinder-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+  border-radius: inherit;
+  display: none;
+}
+
+#lab-optical:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: -4px;
+}
+
+#ink-replay-btn[data-painting='true'] {
+  opacity: 0.92;
+}
+
+.book-3d-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.book-3d-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px clamp(16px, 2.8vw, 30px);
+  border-bottom: 1px solid rgba(226, 232, 212, 0.16);
+  background: rgba(12, 22, 16, 0.72);
+}
+
+.book-3d-header h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 500;
+  margin-top: 2px;
+  color: #f7f2e4;
+}
+
+.book-3d-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.book-3d-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.book-3d-stage:active {
+  cursor: grabbing;
+}
+
+.book-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.book-3d-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(16px, 2.8vw, 30px) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(226, 232, 212, 0.16);
+  background: rgba(12, 22, 16, 0.86);
+}
+
+.book-3d-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.book-3d-status {
+  font-size: 12px;
+  color: rgba(214, 224, 206, 0.76);
+}
+
+@media (max-width: 720px) {
+  .book-3d-dialog {
+    width: calc(100vw - 10px);
+    height: calc(100dvh - 14px - env(safe-area-inset-top, 0px));
+    max-height: calc(100dvh - 14px);
+    border-radius: 10px;
+  }
+  .book-3d-status {
+    display: none;
+  }
+}
+
+.lab-transition {
+  z-index: 6;
+  pointer-events: none;
+}
+
+#lab-surface {
+  background: url(../assets/hero-woodland.webp) center / cover;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-radius: 50%;
+  box-shadow: inset 0 0 35px #07181399;
+}
+
+#lab-surface.paper {
+  background:
+    linear-gradient(#f5f0dfce, #f1eadbd9),
+    url(../assets/kyoto-ink-scroll.webp) center / cover;
+  touch-action: none;
+}
+
+#lens {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: url(../assets/hero-woodland.webp) no-repeat;
+  box-shadow:
+    inset 3px 4px 4px #fff9,
+    inset -5px -7px 18px #b0d9ce73,
+    0 12px 24px #071813a6;
+  pointer-events: none;
+}
+
+#brush {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#lab-caption {
+  border-top: 1px solid #efeaca40;
+  padding-top: 10px;
+  font: 14px var(--font-sans);
+}
+
+#power {
+  min-width: 40px;
+  flex: 1;
+  accent-color: #dfcf9e;
+}
+
+#power-value {
+  min-width: 4ch;
+  font-family: var(--font-mono);
+}
+
+.lab-actions {
+  margin-top: 12px;
+}
+
+#lab-tip {
+  color: #ced4c7;
+  font-size: 13px;
+}
+
+#lab-read,
+#lab-reset {
+  min-height: 36px;
+}
+
+/* --------------------------------------------------------------------------
+   Chapter 4 Shared Stage: Valley Topography <-> 3D Ascended Constellation
+   -------------------------------------------------------------------------- */
+#sky {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: center;
+  gap: 5%;
+  padding-block: 36px;
+}
+
+#atlas .observatory-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  align-content: start;
+}
+
+#atlas .chapter-bar {
+  margin-bottom: 0;
+}
+
+#atlas .folio-bar {
+  grid-row: 3;
+}
+
+#sky,
+.observatory-stage-body {
+  grid-area: 2 / 1;
+  align-self: start;
+  padding-block: clamp(30px, 6vh, 72px);
+}
+
+/* Synchronized directly to the 3D ascent altitude progress */
+#sky {
+  opacity: var(--sky-reveal, 0);
+  transform: translate3d(0, calc((1 - var(--sky-reveal, 0)) * -22px), 0)
+    scale(calc(0.97 + var(--sky-reveal, 0) * 0.03));
+  visibility: visible;
+}
+
+#atlas:not(.star-view):not(.is-ascending) #sky {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#atlas .observatory-stage-body,
+#atlas .folio-bar {
+  opacity: var(--valley-vis, 1);
+  transform: translate3d(0, calc((1 - var(--valley-vis, 1)) * 28px), 0);
+}
+
+#atlas.star-view:not(.is-ascending) :is(.observatory-stage-body, .folio-bar) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.observatory-canvas {
+  opacity: var(--terrain, 1);
+  transition: opacity 0.36s ease;
+}
+
+.observatory-canvas.is-morphing {
+  opacity: 0.22;
+  transition-duration: 0.22s;
+}
+
+#atlas.star-view .observatory-canvas,
+#atlas.is-ascending .observatory-canvas {
+  opacity: 1;
+}
+
+#atlas.star-view .observatory-canvas {
+  pointer-events: none;
+}
+
+#atlas.star-view .starlight {
+  opacity: 1;
+}
+
+#atlas.is-ascending .starlight {
+  opacity: calc(0.28 + var(--ascent, 0) * 0.72);
+  transform: scale(calc(1.16 - var(--ascent, 0) * 0.16));
+}
+
+.star-view #sky-map line {
+  animation: trace-path 0.72s ease-out both;
+}
+
+@keyframes trace-path {
+  from {
+    stroke-dashoffset: 12;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* Continuous dark bridge from Chapter 3 gallery -> Chapter 4 valley -> Chapter 5 dusk */
+#tools .gallery-scrim::after,
+#atlas::before,
+#atlas::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(90px, 16vh, 180px);
+  pointer-events: none;
+  background: linear-gradient(transparent, #0d1812);
+}
+
+#atlas::before {
+  z-index: 2;
+  inset: 0 0 auto;
+  background: linear-gradient(#0d1812, transparent);
+}
+
+#atlas::after {
+  z-index: 2;
+  height: clamp(64px, 12vh, 132px);
+  background: linear-gradient(transparent, #0b1610);
+}
+
+@media (max-width: 980px) {
+  #atlas:not(.star-view):not(.is-ascending) #sky,
+  #atlas.star-view:not(.is-ascending) .observatory-stage-body {
+    position: absolute;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #atlas *,
+  .hero-sunbeams {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.motion-paused #atlas *,
+.motion-paused .hero-sunbeams {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Preserve specimen reflection sheen on non-WebGL / fallback devices */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-paused):not(:has(dialog[open])) .specimen-viewport.no-gl::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-mask: url(../assets/garden-specimen.webp) center / contain no-repeat;
+    mask: url(../assets/garden-specimen.webp) center / contain no-repeat;
+    background: linear-gradient(108deg, transparent 41%, #ffeec444 50%, transparent 59%) 0 0 / 250% 100%;
+    animation: specimen-light 5s linear infinite;
+  }
+}
+
+@keyframes specimen-light {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.sky-index h3 {
+  font: 36px/1.6 var(--font-serif);
+}
+
+.sky-index > p {
+  color: #c8d3bd;
+  font-size: 14px;
+}
+
+#sky-list {
+  margin-top: 16px;
+}
+
+#sky-map {
+  position: relative;
+  aspect-ratio: 1.28;
+  width: 100%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(ellipse, #bdd6c619 0 1px, transparent 1.5px 14%);
+}
+
+#sky-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #dcc89b99;
+  stroke-width: 0.23;
+  stroke-dasharray: 1 0.62;
+}
+
+#sky-map button {
+  position: absolute;
+  transform: translate(-50%, -12px);
+  font: 16px var(--font-serif);
+  color: #f8eac4;
+  text-shadow: 0 2px 4px #04110b;
+  white-space: nowrap;
+  padding: 6px;
+}
+
+#sky-map button::before {
+  display: block;
+  content: '';
+  margin: 0 auto 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff1c4;
+  box-shadow:
+    0 0 0 7px #ffe4971a,
+    0 0 18px 4px #f6cd6e99;
+}
+
+#sky-map button.lit::before {
+  box-shadow:
+    0 0 0 10px #ffd77b44,
+    0 0 28px 8px #ffd77bcc;
+}
+
+@media (max-width: 980px) {
+  #sky {
+    grid-template-columns: 100%;
+    gap: 18px;
+  }
+  #sky-map {
+    grid-row: 1;
+    max-width: 540px;
+    margin: auto;
+  }
+  #sky-map button {
+    font-size: 13px;
+  }
+  .lab-stage {
+    max-width: 365px;
+  }
+}
+
+@media (max-width: 720px) {
+  .chapter .shell {
+    padding-top: 94px;
+  }
+  .dock-shell {
+    gap: 4px;
+    justify-content: center;
+    padding-inline: 6px;
+  }
+  .dock-brand {
+    display: none;
+  }
+  .field-dock {
+    gap: 0;
+    max-width: 100%;
+  }
+  .field-dock a,
+  .field-dock .dock-motion-btn {
+    padding-inline: clamp(5px, 2.1vw, 12px);
+    font-size: 12px;
+  }
+  #lab-modes button,
+  #lab-play {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .lab-head,
+  .lab-actions {
+    gap: 5px;
+  }
+  #lab-tip {
+    font-size: 11px;
+    text-align: center;
+    flex: 1;
+  }
+  #sky-toggle {
+    padding: 6px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #finder {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 365px) {
+  .field-dock a,
+  .field-dock .dock-motion-btn {
+    padding-inline: 5px;
+  }
+  #lab-modes button {
+    padding-inline: 5px;
+  }
+}

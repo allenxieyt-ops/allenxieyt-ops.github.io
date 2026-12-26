@@ -1,0 +1,791 @@
+/**
+ * Interactive Topography (Plan View Atlas + Raised Relief + Seismic Wave)
+ * Adapted from MengTo/Skills: agent-skills/3d/interactive-topography/demo/index.html
+ */
+(function () {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function isMotionBlocked() {
+    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
+  }
+
+  function init(atlasConfig) {
+    const canvas = document.getElementById('topography-canvas');
+    const yearsWrap = document.getElementById('topo-years');
+    const pulseBtn = document.getElementById('topo-pulse-btn');
+    const hintEl = document.getElementById('topo-hint');
+    const readoutEl = document.getElementById('topo-readout');
+    const modeTabs = [...document.querySelectorAll('[data-topo-mode]')];
+    if (!canvas || !atlasConfig?.stations?.length) return;
+
+    const ctx = canvas.getContext('2d');
+    const stations = atlasConfig.stations;
+    const cols = 96;
+    const rows = 58;
+
+    // Deterministic topographic height field
+    function height(x, y) {
+      const ridge = (cx, cy, sx, sy, amp) =>
+        amp * Math.exp(-(((x - cx) ** 2) / sx + ((y - cy) ** 2) / sy));
+      const u = x + 0.045 * Math.sin(8 * y + 2 * x);
+      const v = y + 0.035 * Math.sin(10 * x - 3 * y);
+      return (
+        ridge(0.61, 0.38, 0.055, 0.064, 0.95) +
+        ridge(0.31, 0.66, 0.064, 0.044, 0.7) -
+        ridge(0.45, 0.31, 0.025, 0.035, 0.36) +
+        0.12 * Math.sin(10 * u + 4 * v) +
+        0.06 * Math.cos(16 * v - 4 * u) +
+        0.038 * Math.sin(26 * u + 11 * v)
+      );
+    }
+
+    const vertices = Array.from({ length: (cols + 1) * (rows + 1) }, (_, i) => {
+      const x = (i % (cols + 1)) / cols;
+      const y = Math.floor(i / (cols + 1)) / rows;
+      return [x, y, height(x, y)];
+    });
+
+    const levels = new Map();
+    function slice(a, b, c) {
+      const tri = [a, b, c];
+      const step = 0.045;
+      const low = Math.ceil(Math.min(a[2], b[2], c[2]) / step);
+      const high = Math.floor(Math.max(a[2], b[2], c[2]) / step);
+      for (let k = low; k <= high; k++) {
+        const h = k * step;
+        const pts = [];
+        for (let i = 0; i < 3; i++) {
+          const v = tri[i];
+          const wv = tri[(i + 1) % 3];
+          if ((v[2] < h) === (wv[2] < h)) continue;
+          const t = (h - v[2]) / (wv[2] - v[2]);
+          pts.push([v[0] + t * (wv[0] - v[0]), v[1] + t * (wv[1] - v[1]), h]);
+        }
+        if (pts.length === 2) {
+          if (!levels.has(k)) levels.set(k, []);
+          levels.get(k).push(pts);
+        }
+      }
+    }
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * (cols + 1) + x;
+        const a = vertices[i];
+        const b = vertices[i + 1];
+        const c = vertices[i + cols + 1];
+        const d = vertices[i + cols + 2];
+        slice(a, b, d);
+        slice(a, d, c);
+      }
+    }
+
+    let seed = 8703;
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    const dust = Array.from({ length: 1650 }, () => [random(), random(), random()]);
+
+    let mode = 0;
+    let selected = 0;
+    let w = 1, h = 1;
+    let aim = null;
+    let wave = null;
+    let frame = 0;
+    let visible = true;
+    const alreadyStarView = document.getElementById('atlas')?.classList.contains('star-view');
+    let ascent = alreadyStarView ? 1 : 0;
+    let ascentTarget = ascent;
+    let ascentStart = 0;
+    let ascentFrom = ascent;
+    let ascentOnProgress = null;
+    let ascentOnDone = null;
+    const ASCENT_DURATION = 960;
+
+    function clamp01(v) {
+      return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+    function easeAscent(t) {
+      return t * t * (3 - 2 * t);
+    }
+
+    const base = document.createElement('canvas');
+
+    // Render keyboard-accessible year buttons
+    yearsWrap.innerHTML = '';
+    const yearButtons = stations.map((st, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pill-toggle topo-year-btn glass-press';
+      btn.setAttribute('aria-pressed', String(idx === 0));
+      btn.innerHTML = `<span class="btn-wave-layer" aria-hidden="true"></span><strong data-ink="${st.year}">${st.year}</strong>`;
+      btn.addEventListener('click', () => select(idx, true));
+      btn.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch' && selected !== idx) select(idx, true);
+      });
+      yearsWrap.appendChild(btn);
+      if (window.GardenLiquidGlass) window.GardenLiquidGlass.bindGlassPress(btn);
+      return btn;
+    });
+
+    const modeWrap = document.querySelector('.topo-mode-tabs');
+    let lastSelected = 0;
+    let readoutSeq = 0;
+
+    function syncPillGlider(container, activeBtn) {
+      if (!container || !activeBtn) return;
+      container.classList.add('has-pill-glider');
+      let glider = container.querySelector('.pill-glider');
+      if (!glider) {
+        glider = document.createElement('span');
+        glider.className = 'pill-glider';
+        glider.setAttribute('aria-hidden', 'true');
+        container.prepend(glider);
+      }
+      const x = activeBtn.offsetLeft;
+      const y = activeBtn.offsetTop;
+      const bw = activeBtn.offsetWidth;
+      const bh = activeBtn.offsetHeight;
+      if (!bw || !bh) {
+        glider.style.opacity = '0';
+        return;
+      }
+      glider.style.opacity = '1';
+      glider.style.width = bw + 'px';
+      glider.style.height = bh + 'px';
+      glider.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+
+    function updateReadout(animate) {
+      const st = stations[selected];
+      if (!readoutEl || !st) return;
+
+      const fill = document.getElementById('year-progress-fill');
+      if (fill) {
+        fill.style.transform = `scaleX(${((selected + 1) / stations.length).toFixed(3)})`;
+      }
+      const tag = document.getElementById('atlas-coord-tag');
+      if (tag) {
+        tag.textContent = `NODE 0${selected + 1} · ${st.year}`;
+      }
+
+      const paintContent = () => {
+        readoutEl.innerHTML = `<strong>${st.year} · ${st.title}</strong><span>${st.summary}</span>`;
+      };
+
+      if (!animate || isMotionBlocked()) {
+        readoutEl.classList.remove('is-exiting', 'is-entering');
+        paintContent();
+        return;
+      }
+
+      const token = ++readoutSeq;
+      readoutEl.style.setProperty('--shift-dir', selected >= lastSelected ? '-8px' : '8px');
+      readoutEl.classList.remove('is-entering');
+      readoutEl.classList.add('is-exiting');
+      setTimeout(() => {
+        if (token !== readoutSeq) return;
+        paintContent();
+        readoutEl.classList.remove('is-exiting');
+        void readoutEl.offsetWidth;
+        readoutEl.classList.add('is-entering');
+      }, 115);
+    }
+
+    function schedule() {
+      if (!frame && !document.hidden && (visible || ascent !== ascentTarget)) {
+        frame = requestAnimationFrame(draw);
+      }
+    }
+
+    function project(p, raised) {
+      if (!raised) return [p[0] * w, p[1] * h];
+      const offsetX = w >= 900 ? 0.25 : 0.10;
+      const spanX = w >= 900 ? 0.60 : 0.72;
+      return [
+        (offsetX + spanX * p[0] + 0.13 * p[1]) * w,
+        (0.47 - 0.18 * p[0] + 0.43 * p[1] - 0.30 * p[2]) * h,
+      ];
+    }
+
+    // 3D ascending perspective projection using the existing heightfield (x, y, z).
+    // Near foreground ridges (larger y) accelerate downward and exit first;
+    // distant valleys (smaller y) recede into mountain mist.
+    function projectAscent(pt, p) {
+      const rest = project(pt, mode === 1);
+      if (p <= 0.0005) return [rest[0], rest[1], 1];
+
+      const wx = (pt[0] - 0.5) * (w >= 900 ? 2.25 : 1.75);
+      const wy = (pt[1] - 0.52) * 2.05;
+      const wz = pt[2] * 0.62;
+
+      const camY = 1.72 - p * 0.18;
+      const camZ = 0.68 + p * 3.25;
+      const pitch = 0.36 + p * 0.68;
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+
+      const dy = camY - wy;
+      const dz = wz - camZ;
+      const forward = dy * cosP - dz * sinP;
+      const up = dy * sinP + dz * cosP;
+      const safeF = Math.max(0.18, forward);
+      const focal = Math.min(w, h) * (0.94 + p * 0.16);
+
+      const sx = w * 0.5 + (wx / safeF) * focal;
+      const sy = h * (0.48 + p * 0.42) - (up / safeF) * focal + Math.max(0, 0.26 - forward) * h * 1.4;
+
+      const blend = Math.min(1, p * 2.15);
+      const k = blend * blend * (3 - 2 * blend);
+      const x = rest[0] + (sx - rest[0]) * k;
+      const y = rest[1] + (sy - rest[1]) * k;
+      // Distant valleys fade gently into mist earlier; near ridges stay crisp until exiting bottom.
+      const depthFade = clamp01(1 - Math.max(0, 0.62 - pt[1]) * p * 1.15);
+      return [x, y, depthFade];
+    }
+
+    function drawAscendingFrame(p) {
+      // Shift sky tint subtly from deep cedar valley toward starry night
+      const r0 = Math.round(15 - p * 5);
+      const g0 = Math.round(27 - p * 3);
+      const b0 = Math.round(21 + p * 9);
+      ctx.fillStyle = `rgb(${r0}, ${g0}, ${b0})`;
+      ctx.fillRect(0, 0, w, h);
+
+      const terrainVis = clamp01(1 - Math.pow(p, 1.35) * 1.06);
+      if (terrainVis > 0.01) {
+        if (mode === 1 && p < 0.78) {
+          const polyAlpha = clamp01((0.78 - p) / 0.78) * 0.85;
+          ctx.save();
+          ctx.globalAlpha = polyAlpha;
+          for (let y = 0; y < rows; y += 2) {
+            for (let x = cols - 2; x >= 0; x -= 2) {
+              const i = y * (cols + 1) + x;
+              const a = vertices[i];
+              const b = vertices[i + 2] || vertices[i + 1];
+              const c = vertices[Math.min(vertices.length - 1, i + (cols + 1) * 2)];
+              const d = vertices[Math.min(vertices.length - 1, i + (cols + 1) * 2 + 2)];
+              const pa = projectAscent(a, p);
+              const pb = projectAscent(b, p);
+              const pd = projectAscent(d, p);
+              const pc = projectAscent(c, p);
+              if (pa[1] > h + 80 && pb[1] > h + 80 && pc[1] > h + 80 && pd[1] > h + 80) continue;
+              const shade = Math.round(
+                22 + 24 * a[2] + Math.max(-12, Math.min(18, 175 * (b[2] - a[2]) - 125 * (c[2] - a[2])))
+              );
+              ctx.fillStyle = `rgb(${shade}, ${shade + 16}, ${shade + 10})`;
+              ctx.beginPath();
+              ctx.moveTo(pa[0], pa[1]);
+              ctx.lineTo(pb[0], pb[1]);
+              ctx.lineTo(pd[0], pd[1]);
+              ctx.lineTo(pc[0], pc[1]);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+
+        ctx.lineJoin = 'round';
+        for (const [k, segments] of levels) {
+          const isIndex = k % 5 === 0;
+          const baseAlpha = (mode === 1 ? (isIndex ? 0.86 : 0.54) : isIndex ? 0.7 : 0.46) * terrainVis;
+          if (baseAlpha < 0.015) continue;
+          ctx.strokeStyle = isIndex
+            ? `rgba(232, 214, 160, ${baseAlpha.toFixed(3)})`
+            : `rgba(138, 178, 156, ${baseAlpha.toFixed(3)})`;
+          ctx.lineWidth = isIndex ? 1.0 : 0.58;
+          ctx.beginPath();
+          for (const [a, b] of segments) {
+            const pa = projectAscent(a, p);
+            const pb = projectAscent(b, p);
+            if ((pa[1] > h + 60 && pb[1] > h + 60) || (pa[1] < -60 && pb[1] < -60)) continue;
+            ctx.moveTo(pa[0], pa[1]);
+            ctx.lineTo(pb[0], pb[1]);
+          }
+          ctx.stroke();
+        }
+
+        // Valley station markers descending cleanly with the terrain in plan mode
+        if (mode === 0 && p < 0.65) {
+          const stAlpha = clamp01(1 - p / 0.62);
+          stations.forEach((st, i) => {
+            const [cx, cy] = stationCoord(st);
+            const sp = projectAscent([cx, cy, height(cx, cy)], p);
+            if (sp[1] > h + 40) return;
+            const active = i === selected;
+            ctx.fillStyle = active
+              ? `rgba(235, 214, 156, ${stAlpha.toFixed(3)})`
+              : `rgba(167, 190, 174, ${(stAlpha * 0.8).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sp[0], sp[1], active ? 4.8 : 3.1, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+      }
+
+      // Layered highland mist passing the camera as we ascend through the cloud ceiling
+      const mistWave = Math.sin(clamp01((p - 0.06) / 0.82) * Math.PI);
+      if (mistWave > 0.01) {
+        const bandY = h * (0.28 + p * 0.58);
+        const mistGrad = ctx.createLinearGradient(0, bandY - h * 0.45, 0, bandY + h * 0.45);
+        mistGrad.addColorStop(0, 'rgba(182, 206, 198, 0)');
+        mistGrad.addColorStop(0.45, `rgba(174, 202, 194, ${(mistWave * 0.22).toFixed(3)})`);
+        mistGrad.addColorStop(0.62, `rgba(218, 224, 208, ${(mistWave * 0.16).toFixed(3)})`);
+        mistGrad.addColorStop(1, 'rgba(12, 24, 26, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft drifting cloud veil flecks passing downward
+        ctx.fillStyle = `rgba(226, 234, 220, ${(mistWave * 0.26).toFixed(3)})`;
+        for (let i = 0; i < 90; i++) {
+          const [du, dv, ds] = dust[i];
+          const mx = du * w;
+          const my = ((dv + p * (0.65 + ds * 0.85)) % 1.15 - 0.08) * h;
+          ctx.fillRect(mx, my, 1.4 + ds * 2.2, 1.4 + ds * 1.4);
+        }
+      }
+
+      // Emerging crisp starlight flecks as camera rises above the mountain mist
+      const starReveal = clamp01((p - 0.42) / 0.52);
+      if (starReveal > 0.01) {
+        for (let i = 100; i < 210; i++) {
+          const [su, sv, ss] = dust[i];
+          const sy = (sv - (1 - starReveal) * 0.08) * h;
+          const sa = starReveal * (0.22 + ss * 0.58);
+          ctx.fillStyle = ss > 0.65
+            ? `rgba(248, 232, 186, ${sa.toFixed(3)})`
+            : `rgba(196, 226, 246, ${sa.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(su * w, sy, 0.7 + ss * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function stationCoord(st) {
+      if (w >= 900) return st.coords;
+      return [0.18 + (st.coords[0] - 0.5) * 1.65, st.coords[1]];
+    }
+
+    function lineLayer(raised, muted) {
+      ctx.lineJoin = 'round';
+      for (const [k, segments] of levels) {
+        const isIndex = k % 5 === 0;
+        ctx.strokeStyle = raised
+          ? isIndex ? 'rgba(232, 214, 160, 0.88)' : 'rgba(138, 178, 156, 0.56)'
+          : muted
+          ? isIndex ? 'rgba(84, 108, 92, 0.48)' : 'rgba(54, 74, 62, 0.36)'
+          : isIndex ? 'rgba(182, 198, 162, 0.68)' : 'rgba(92, 122, 104, 0.46)';
+        ctx.lineWidth = isIndex ? 0.95 : 0.55;
+        ctx.beginPath();
+        for (const [a, b] of segments) {
+          const p = project(a, raised);
+          const q = project(b, raised);
+          ctx.moveTo(p[0], p[1]);
+          ctx.lineTo(q[0], q[1]);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function buildBase() {
+      ctx.fillStyle = '#0f1b15';
+      ctx.fillRect(0, 0, w, h);
+      lineLayer(false, mode === 1);
+
+      if (mode === 1) {
+        const perimeter = [
+          [0, 0, 0],
+          [1, 0, 0],
+          [1, 1, 0],
+          [0, 1, 0],
+        ].map((p) => project(p, true));
+        ctx.beginPath();
+        perimeter.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = '#16261d';
+        ctx.fill();
+
+        for (let y = 0; y < rows; y++) {
+          for (let x = cols - 1; x >= 0; x--) {
+            const i = y * (cols + 1) + x;
+            const a = vertices[i];
+            const b = vertices[i + 1];
+            const c = vertices[i + cols + 1];
+            const d = vertices[i + cols + 2];
+            const shade = Math.round(
+              24 + 24 * a[2] + Math.max(-12, Math.min(18, 175 * (b[2] - a[2]) - 125 * (c[2] - a[2])))
+            );
+            ctx.fillStyle = `rgb(${shade}, ${shade + 16}, ${shade + 9})`;
+            ctx.beginPath();
+            [a, b, d, c].forEach((pt, idx) => {
+              const pr = project(pt, true);
+              if (idx === 0) ctx.moveTo(pr[0], pr[1]);
+              else ctx.lineTo(pr[0], pr[1]);
+            });
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        lineLayer(true, false);
+
+        // Softly feather the raised relief edges into the surrounding valley floor
+        const cx = (w >= 900 ? 0.62 : 0.5) * w;
+        const cy = 0.54 * h;
+        const innerR = Math.min(w, h) * 0.28;
+        const outerR = Math.max(w, h) * (w >= 900 ? 0.44 : 0.62);
+        const edgeFade = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+        edgeFade.addColorStop(0, 'rgba(15, 27, 21, 0)');
+        edgeFade.addColorStop(0.75, 'rgba(15, 27, 21, 0.28)');
+        edgeFade.addColorStop(1, 'rgba(15, 27, 21, 0.84)');
+        ctx.fillStyle = edgeFade;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      base.width = canvas.width;
+      base.height = canvas.height;
+      base.getContext('2d').drawImage(canvas, 0, 0);
+    }
+
+    function draw(now) {
+      frame = 0;
+      if (w <= 1 || h <= 1) return;
+
+      // Advance 3D valley ascent / descent when switching between topography and constellation
+      if (ascent !== ascentTarget) {
+        if (isMotionBlocked()) {
+          ascent = ascentTarget;
+        } else {
+          const elapsed = Math.max(0, (now || performance.now()) - ascentStart);
+          const span = Math.max(220, ASCENT_DURATION * Math.abs(ascentTarget - ascentFrom));
+          const rawT = clamp01(elapsed / span);
+          ascent = ascentFrom + (ascentTarget - ascentFrom) * easeAscent(rawT);
+          if (rawT >= 1) ascent = ascentTarget;
+        }
+        if (ascentOnProgress) ascentOnProgress(ascent);
+        if (ascent === ascentTarget) {
+          const doneCb = ascentOnDone;
+          ascentOnDone = null;
+          if (doneCb) doneCb(ascentTarget === 1);
+          if (ascent === 0) {
+            requestAnimationFrame(() => {
+              syncPillGlider(modeWrap, modeTabs[mode]);
+              if (!yearsWrap.hidden) syncPillGlider(yearsWrap, yearButtons[selected]);
+            });
+          }
+        }
+      }
+
+      if (ascent !== ascentTarget) schedule();
+
+      if (ascent > 0.0005) {
+        drawAscendingFrame(ascent);
+        return;
+      }
+
+      ctx.drawImage(base, 0, 0, w, h);
+
+      if (aim && !isMotionBlocked()) {
+        ctx.save();
+        const glowR = Math.min(w, h) * 0.22;
+        ctx.beginPath();
+        ctx.arc(aim.x, aim.y, glowR, 0, Math.PI * 2);
+        ctx.clip();
+        const glow = ctx.createRadialGradient(aim.x, aim.y, 0, aim.x, aim.y, glowR);
+        glow.addColorStop(0, 'rgba(235, 214, 156, 0.92)');
+        glow.addColorStop(1, 'rgba(235, 214, 156, 0)');
+        ctx.beginPath();
+        for (const seg of levels.values()) {
+          for (const [a, b] of seg) {
+            const p = project(a, mode === 1);
+            const q = project(b, mode === 1);
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(q[0], q[1]);
+          }
+        }
+        ctx.strokeStyle = glow;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (mode === 0) {
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        stations.forEach((st, i) => {
+          const [cx, cy] = stationCoord(st);
+          const sx = cx * w;
+          const sy = cy * h;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.strokeStyle = 'rgba(218, 212, 180, 0.58)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        stations.forEach((st, i) => {
+          const [cx, cy] = stationCoord(st);
+          const sx = cx * w;
+          const sy = cy * h;
+          const active = i === selected;
+
+          if (active) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(230, 211, 156, 0.18)';
+            ctx.fill();
+          }
+
+          ctx.fillStyle = active ? '#ebd69c' : '#a7beae';
+          ctx.beginPath();
+          ctx.arc(sx, sy, active ? 5.2 : 3.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = `${active ? '500' : '400'} ${Math.max(16, Math.min(26, w * 0.022))}px "JetBrains Mono", monospace`;
+          ctx.fillStyle = active ? '#f8f2de' : '#a1b4a6';
+          ctx.fillText(st.year, sx - 20, sy - 15);
+        });
+      }
+
+      if (wave) {
+        const wx = wave.u * w;
+        const wy = wave.v * h;
+        const reach = Math.hypot(Math.max(wx, w - wx), Math.max(wy, h - wy));
+        const progress = (now - wave.start) / 1550;
+        if (progress >= 1 || isMotionBlocked()) {
+          wave = null;
+          return;
+        }
+        const r = (reach + 70) * progress;
+        ctx.strokeStyle = `rgba(230, 211, 156, ${(0.42 * (1 - progress)).toFixed(3)})`;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(wx, wy, Math.max(r, 0), 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (const [u, v, s] of dust) {
+          const dx = u * w - wx;
+          const dy = v * h - wy;
+          const d = Math.hypot(dx, dy);
+          const lag = r - d;
+          if (lag < -25 || lag > 75) continue;
+          const crest = Math.exp(-((lag / 19) ** 2));
+          const wake = Math.exp(-(((lag - 31) / 26) ** 2));
+          const shift = (crest * (10 + s * 20) - wake * 5) / Math.max(d, 1);
+          ctx.globalAlpha = (crest + 0.27 * wake) * (0.4 + 0.6 * s);
+          ctx.fillStyle = s > 0.62 ? '#ebd69c' : '#a8d4c2';
+          ctx.fillRect(wx + dx * (1 + shift), wy + dy * (1 + shift), 1.15 + s, 1.15 + s);
+        }
+        ctx.globalAlpha = 1;
+        schedule();
+      }
+    }
+
+    function send(u, v) {
+      if (isMotionBlocked()) return;
+      wave = { u, v, start: performance.now() };
+      schedule();
+    }
+
+    function select(idx, echo) {
+      const changed = idx !== selected;
+      lastSelected = selected;
+      selected = idx;
+      yearButtons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === idx)));
+      syncPillGlider(yearsWrap, yearButtons[idx]);
+      updateReadout(changed);
+      const [cx, cy] = stationCoord(stations[idx]);
+      if (echo) send(cx, cy);
+      schedule();
+    }
+
+    let morphTimer;
+    modeTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = Number(btn.dataset.topoMode) || 0;
+        const changed = nextMode !== mode;
+        if (!changed) return;
+        clearTimeout(morphTimer);
+        mode = nextMode;
+        wave = null;
+        aim = null;
+        modeTabs.forEach((t) => t.setAttribute('aria-pressed', String(Number(t.dataset.topoMode) === mode)));
+        syncPillGlider(modeWrap, btn);
+        if (pulseBtn) pulseBtn.hidden = mode === 0;
+        yearsWrap.hidden = mode === 1;
+        if (mode === 0) {
+          requestAnimationFrame(() => syncPillGlider(yearsWrap, yearButtons[selected]));
+        }
+        if (hintEl) {
+          hintEl.textContent = mode === 1
+            ? '点击高程浮雕任意位置，释放一道穿透 1650 颗地形微粒的地震波。'
+            : '移动指针照亮等高线，或选择年份查看花园阶段坐标。';
+        }
+        canvas.setAttribute(
+          'aria-label',
+          mode === 1 ? '带有点击地震粒子波的高程浮雕地形图' : '标注个人花园年份节点的平面等高线脉络图'
+        );
+        if (!isMotionBlocked()) {
+          canvas.classList.add('is-morphing');
+          morphTimer = setTimeout(() => {
+            buildBase();
+            schedule();
+            canvas.classList.remove('is-morphing');
+            if (mode === 1) send(w >= 900 ? 0.66 : 0.5, 0.5);
+          }, 230);
+        } else {
+          canvas.classList.remove('is-morphing');
+          buildBase();
+          schedule();
+        }
+      });
+    });
+
+    function getPointer(e) {
+      const b = canvas.getBoundingClientRect();
+      return { x: e.clientX - b.left, y: e.clientY - b.top };
+    }
+
+    function stationAt(p) {
+      return stations.findIndex((st) => {
+        const [cx, cy] = stationCoord(st);
+        return (
+          p.x >= cx * w - 28 &&
+          p.x <= cx * w + 64 &&
+          p.y >= cy * h - 48 &&
+          p.y <= cy * h + 16
+        );
+      });
+    }
+
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType === 'touch') return;
+        aim = getPointer(e);
+        const idx = mode === 0 ? stationAt(aim) : -1;
+        if (idx >= 0 && idx !== selected) select(idx, true);
+        schedule();
+      },
+      { passive: true }
+    );
+
+    canvas.addEventListener('pointerleave', () => {
+      aim = null;
+      schedule();
+    });
+    canvas.addEventListener('pointercancel', () => {
+      aim = null;
+      schedule();
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      const p = getPointer(e);
+      if (mode === 1) {
+        send(p.x / Math.max(1, w), p.y / Math.max(1, h));
+      } else {
+        const idx = stationAt(p);
+        if (idx >= 0) select(idx, true);
+        else send(p.x / Math.max(1, w), p.y / Math.max(1, h));
+      }
+    });
+
+    if (pulseBtn) {
+      pulseBtn.addEventListener('click', () => send(w >= 900 ? 0.68 : 0.5, 0.5));
+    }
+
+    function syncMotion() {
+      if (pulseBtn) pulseBtn.disabled = isMotionBlocked();
+      if (isMotionBlocked()) {
+        wave = null;
+        if (ascent !== ascentTarget) {
+          ascent = ascentTarget;
+          if (ascentOnProgress) ascentOnProgress(ascent);
+          const doneCb = ascentOnDone;
+          ascentOnDone = null;
+          if (doneCb) doneCb(ascentTarget === 1);
+        }
+      }
+      schedule();
+    }
+
+    function ascendToSky(toSky, onProgress, onDone) {
+      wave = null;
+      aim = null;
+      ascentTarget = toSky ? 1 : 0;
+      ascentOnProgress = onProgress || null;
+      ascentOnDone = onDone || null;
+      if (isMotionBlocked()) {
+        ascent = ascentTarget;
+        if (ascentOnProgress) ascentOnProgress(ascent);
+        if (ascent === 0) {
+          buildBase();
+          draw(performance.now());
+          requestAnimationFrame(() => {
+            syncPillGlider(modeWrap, modeTabs[mode]);
+            if (!yearsWrap.hidden) syncPillGlider(yearsWrap, yearButtons[selected]);
+          });
+        } else {
+          drawAscendingFrame(1);
+        }
+        const cb = ascentOnDone;
+        ascentOnDone = null;
+        if (cb) cb(toSky);
+        return;
+      }
+      ascentFrom = ascent;
+      ascentStart = performance.now();
+      visible = true;
+      schedule();
+    }
+
+    reducedMotion.addEventListener('change', syncMotion);
+    window.GardenTopographySync = syncMotion;
+    window.GardenTopographyAscend = ascendToSky;
+    window.GardenTopographyState = () => ({ mode, selected, ascent });
+
+    new ResizeObserver(() => {
+      w = Math.max(1, canvas.clientWidth);
+      h = Math.max(1, canvas.clientHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildBase();
+      schedule();
+    }).observe(canvas);
+
+    new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (!visible) {
+          wave = null;
+          aim = null;
+        }
+        schedule();
+      },
+      { threshold: 0.04 }
+    ).observe(canvas);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) wave = null;
+      else schedule();
+    });
+
+    updateReadout(false);
+    syncMotion();
+    requestAnimationFrame(() => {
+      syncPillGlider(modeWrap, modeTabs[0]);
+      syncPillGlider(yearsWrap, yearButtons[0]);
+    });
+    window.addEventListener('resize', () => {
+      syncPillGlider(modeWrap, modeTabs[mode]);
+      if (!yearsWrap.hidden) syncPillGlider(yearsWrap, yearButtons[selected]);
+    });
+  }
+
+  window.GardenTopography = { init };
+})();

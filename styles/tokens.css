@@ -1,0 +1,91 @@
+/* ==========================================================================
+   Design Tokens — Kyoto Woodland & Warm Archival Paper System
+   Synthesizing MengTo/Skills:
+     compose-a-woodland-landing-page · sylva-field-guide-layout ·
+     moss-glass-controls · segmented-field-menu · ink-brush-heading ·
+     black-liquid-glass · shade-glass-button-press · progressive-blur
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Warm Archival Paper Surfaces (Light Chapters) */
+  --paper-base: #f2f0e6;
+  --paper-stone: #eae7db;
+  --paper-elevated: #f8f6ee;
+  --paper-ink: #223127;
+  --paper-secondary: #516154;
+  --paper-muted: #768475;
+  --paper-rule: rgba(64, 82, 66, 0.16);
+  --paper-rule-strong: rgba(64, 82, 66, 0.28);
+
+  /* Deep Cedar & Moss Forest Ink (Dark & Scene Chapters) */
+  --forest-base: #15231b;
+  --forest-deep: #0e1913;
+  --forest-surface: #1c2d23;
+  --forest-ink: #f1efe2;
+  --forest-secondary: #bcc7b7;
+  --forest-muted: #8b9a8a;
+  --forest-rule: rgba(226, 232, 212, 0.16);
+  --forest-rule-strong: rgba(226, 232, 212, 0.28);
+
+  /* Restrained Botanical & Optical Accents */
+  --accent-moss: #6d8559;
+  --accent-celadon: #8fc4b8;
+  --accent-gold: #e6d39c;
+  --accent-amber: #b38644;
+  --accent-ivory: #eef0dc;
+
+  /* Moss Glass Control Surfaces */
+  --moss-glass-bg: linear-gradient(155deg, rgba(56, 71, 54, 0.86), rgba(29, 43, 34, 0.92));
+  --moss-glass-border: rgba(224, 234, 206, 0.22);
+
+  /* Flashlight Interaction Radius */
+  --flashlight-radius: 260px;
+
+  /* Typography — Editorial Serif + Calm Humanist Sans + Tabular Mono */
+  --font-serif: 'Newsreader', 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+
+  /* Continuous Sylva Field-Guide Shell */
+  --shell-max: 1420px;
+  --shell-pad: clamp(24px, 5vw, 84px);
+  --rail-inset: clamp(12px, 3.4vw, 56px);
+
+  /* Radii (Nested, restrained — never card soup) */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --scroll-progress: 0;
+
+  /* Native Scrollbar & Accent */
+  --scrollbar-track: #142119;
+  --scrollbar-thumb: #4b5d4e;
+  accent-color: var(--accent-moss);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid var(--scrollbar-track);
+  }
+}
