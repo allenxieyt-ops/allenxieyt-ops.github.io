@@ -134,16 +134,26 @@
     glCtx.getParameter(glCtx.MAX_RENDERBUFFER_SIZE) || 4096,
     glCtx.getParameter(glCtx.MAX_TEXTURE_SIZE) || 4096
   );
-  let resMode = 'fixed200'; // 'fixed200' (explicit 200% Retina) | 'auto'
-  let effectiveRatio = 2;
+  const isCompactDevice = window.innerWidth <= 820
+    || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  let resMode = isCompactDevice ? 'auto' : 'fixed200'; // Desktop: 200% Retina; Mobile: auto capped at 1.5x
+  let effectiveRatio = isCompactDevice ? Math.min(window.devicePixelRatio || 1, 1.5) : 2;
   let cssWidth = 0;
   let cssHeight = 0;
 
-  renderer.setPixelRatio(2);
+  renderer.setPixelRatio(effectiveRatio);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+
+  const fireLoader = window.GardenFireLoader?.current?.() || null;
+  fireLoader?.step(0.32);
+
+  const craft = window.PavilionCraft || null;
+  const woodNoise = craft ? craft.bakeWoodNoiseField(T, renderer) : null;
+  const studioEnv = craft ? craft.buildStudioEnv(T, renderer) : null;
+  fireLoader?.step(0.55);
 
   const scene = new T.Scene();
   scene.background = new T.Color(0xf3eee1);
@@ -161,7 +171,7 @@
     uWinter: { value: 0.0 },
   };
 
-  function patchIntroMat(mat, snowExpose = 0.0) {
+  function patchIntroMat(mat, snowExpose = 0.0, surfacePatch = null) {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uIntroPaper = introUniforms.uIntroPaper;
       shader.uniforms.uIntroWave = introUniforms.uIntroWave;
@@ -182,10 +192,12 @@
            vIntroPos = (modelMatrix * introWorld).xyz;
            vWorldNormal = normalize(mat3(modelMatrix) * wNorm);`
         );
+      /* Apply Intro + Snow overrides FIRST so surfacePatch (run second) injects BEFORE them in each chunk */
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
+           #define KYOTO_INTRO_CLAY 1
            uniform float uIntroPaper;
            uniform float uIntroWave;
            uniform float uIntroWaveGlow;
@@ -246,8 +258,10 @@
            }
            #include <dithering_fragment>`
         );
+      if (surfacePatch && surfacePatch.apply) surfacePatch.apply(shader);
     };
-    mat.customProgramCacheKey = () => 'kyotoClayIntroV3';
+    const cacheTag = surfacePatch && surfacePatch.key ? `kyotoIntroV4-${surfacePatch.key}` : 'kyotoClayIntroV4';
+    mat.customProgramCacheKey = () => cacheTag;
     return mat;
   }
 
@@ -422,22 +436,23 @@
   bpFloorPlane.position.y = -0.004;
   scene.add(bpFloorPlane);
 
-  // ── Lights (2048px soft PCF shadows + Interior & Courtyard Warm Lamps) ──
-  const sunLight = new T.DirectionalLight(0xfff0d4, 2.25);
+  // ── Lights (Calibrated Shadow Map + Interior & Courtyard Warm Lamps) ──
+  const shadowRes = isCompactDevice ? 1024 : 2048;
+  const sunLight = new T.DirectionalLight(0xfff0d4, 2.35);
   sunLight.position.set(6.5, 9.5, 5.8);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 28;
   sunLight.shadow.camera.left = -8.5;
   sunLight.shadow.camera.right = 8.5;
   sunLight.shadow.camera.top = 8.5;
   sunLight.shadow.camera.bottom = -8.5;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.02;
+  sunLight.shadow.bias = -0.00025;
+  sunLight.shadow.normalBias = isCompactDevice ? 0.014 : 0.0085;
   scene.add(sunLight);
 
-  const hemiLight = new T.HemisphereLight(0xdcece2, 0x1c2a21, 0.9);
+  const hemiLight = new T.HemisphereLight(0xdcece2, 0x18221b, 0.72);
   scene.add(hemiLight);
 
   // Ceiling warm ambient + Tokonoma alcove accent + Andon floor lamp + Stone Lantern flame
@@ -457,25 +472,47 @@
   gardenLanternLight.position.set(-3.1, 1.12, 2.2);
   scene.add(gardenLanternLight);
 
-  // ── Textures & Patched Architectural PBR Materials ──
+  // ── Textures & Patched Architectural PBR Materials (Procedural Wood + True-Conductor Metal + HDR PMREM) ──
   const tex = window.PavilionTextures.create(T);
+  const envTex = studioEnv ? studioEnv.texture : null;
 
-  const cedarDarkMat = patchIntroMat(new T.MeshStandardMaterial({
-    map: tex.yakisugi.map, bumpMap: tex.yakisugi.bumpMap, bumpScale: 0.018,
-    roughness: 0.74, metalness: 0.05,
-  }));
-  const hinokiMat = patchIntroMat(new T.MeshStandardMaterial({
-    map: tex.hinoki.map, bumpMap: tex.hinoki.bumpMap, bumpScale: 0.012,
-    roughness: 0.54, metalness: 0.02,
-  }));
-  const keyakiMat = patchIntroMat(new T.MeshPhysicalMaterial({
-    map: tex.keyaki.map, bumpMap: tex.keyaki.bumpMap, bumpScale: 0.01,
-    roughness: 0.32, metalness: 0.04, clearcoat: 0.55, clearcoatRoughness: 0.24,
-  }));
-  const engawaMat = patchIntroMat(new T.MeshStandardMaterial({
-    map: tex.engawa.map, bumpMap: tex.engawa.bumpMap, bumpScale: 0.016,
-    roughness: 0.52, metalness: 0.03,
-  }));
+  function makeTimberMat(baseOpts, species, envInt) {
+    const mat = new T.MeshPhysicalMaterial(Object.assign({
+      ior: 1.43,
+      specularIntensity: 0.72,
+    }, baseOpts));
+    if (envTex) {
+      /* Explicit mat.envMap required on r163+ so envMapIntensity is respected */
+      mat.envMap = envTex;
+      mat.envMapIntensity = envInt;
+    }
+    const patch = craft && woodNoise ? craft.makeWoodSurfacePatch(T, woodNoise.texture, species) : null;
+    return patchIntroMat(mat, 0.0, patch);
+  }
+
+  function makeConductorMat(baseOpts, preset) {
+    const mat = new T.MeshPhysicalMaterial(baseOpts || {});
+    const patch = craft ? craft.makeMetalSurfacePatch(T, preset) : null;
+    if (patch) patch.configureMaterial(mat, envTex);
+    return patchIntroMat(mat, 0.0, patch);
+  }
+
+  const cedarDarkMat = makeTimberMat({
+    map: tex.yakisugi.map, bumpMap: tex.yakisugi.bumpMap, bumpScale: 0.014,
+    roughness: 0.78, metalness: 0.0,
+  }, 'cedar', 0.28);
+  const hinokiMat = makeTimberMat({
+    map: tex.hinoki.map, bumpMap: tex.hinoki.bumpMap, bumpScale: 0.010,
+    roughness: 0.52, metalness: 0.0,
+  }, 'hinoki', 0.42);
+  const keyakiMat = makeTimberMat({
+    map: tex.keyaki.map, bumpMap: tex.keyaki.bumpMap, bumpScale: 0.008,
+    roughness: 0.40, metalness: 0.0, clearcoat: 0.44, clearcoatRoughness: 0.34,
+  }, 'keyaki', 0.46);
+  const engawaMat = makeTimberMat({
+    map: tex.engawa.map, bumpMap: tex.engawa.bumpMap, bumpScale: 0.012,
+    roughness: 0.54, metalness: 0.0, clearcoat: 0.12, clearcoatRoughness: 0.52,
+  }, 'engawa', 0.36);
   const tatamiMatA = patchIntroMat(new T.MeshStandardMaterial({
     map: tex.tatami.map, bumpMap: tex.tatami.bumpMap, bumpScale: 0.014,
     roughness: 0.88,
@@ -504,12 +541,8 @@
   const kawaraEndMat = patchIntroMat(new T.MeshStandardMaterial({
     color: 0x4b5152, roughness: 0.48, metalness: 0.26,
   }), 0.88);
-  const copperMat = patchIntroMat(new T.MeshStandardMaterial({
-    color: 0x6b523b, roughness: 0.38, metalness: 0.78,
-  }));
-  const brassMat = patchIntroMat(new T.MeshStandardMaterial({
-    color: 0xc9a868, roughness: 0.3, metalness: 0.86,
-  }));
+  const copperMat = makeConductorMat({}, 'copper');
+  const brassMat = makeConductorMat({ anisotropy: 0.35 }, 'brass');
   const bambooMat = patchIntroMat(new T.MeshStandardMaterial({
     color: 0x7a8552, roughness: 0.48, metalness: 0.04,
   }), 0.68);
@@ -525,10 +558,9 @@
     map: tex.gravelStone.map, bumpMap: tex.gravelStone.bumpMap, bumpScale: 0.02,
     roughness: 0.78,
   }), 0.84);
-  const ironArareMat = patchIntroMat(new T.MeshStandardMaterial({
-    color: 0x1b1d1e, bumpMap: tex.arareBump, bumpScale: 0.018,
-    roughness: 0.46, metalness: 0.78,
-  }));
+  const ironArareMat = makeConductorMat({
+    bumpMap: tex.arareBump, bumpScale: 0.018,
+  }, 'iron');
   const rakuCeramicMat = patchIntroMat(new T.MeshPhysicalMaterial({
     color: 0x22322b, roughness: 0.24, metalness: 0.06, clearcoat: 0.78, clearcoatRoughness: 0.22,
   }));
@@ -981,6 +1013,27 @@
   andonFlame.position.set(1.98, 0.78, -1.48);
   tableGrp.content.add(andonFlame);
 
+  // Grounded soft radial contact shadow pools (3d-wood-lighting-scorecard: prevent floating tea table & stone lantern)
+  function makeContactShadowPool(rx, rz, opacity) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 14, 64, 64, 62);
+    grad.addColorStop(0, `rgba(6, 10, 8, ${opacity})`);
+    grad.addColorStop(0.55, `rgba(6, 10, 8, ${(opacity * 0.48).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(6, 10, 8, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const t = new T.CanvasTexture(c);
+    const m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
+    const mesh = new T.Mesh(new T.PlaneGeometry(rx * 2, rz * 2), m);
+    mesh.rotation.x = -Math.PI * 0.5;
+    return mesh;
+  }
+  const tableShadow = makeContactShadowPool(0.86, 0.62, 0.58);
+  tableShadow.position.set(0.05, 0.470, -0.05);
+  tableGrp.content.add(tableShadow);
+
   // Visible wisps of warm tea steam rising gently from the Tetsubin kettle spout & lid
   const steamGroup = new T.Group();
   steamGroup.position.set(0.20, 1.06, -0.09);
@@ -1091,6 +1144,9 @@
 
   // Sculpted Multi-Tier Kasuga / Yukimi Granite Stone Lantern (x: -3.1, z: 2.2)
   const lanternGrp = makeOrigamiPivot(house, -3.1, 0, 2.2);
+  const lanternShadow = makeContactShadowPool(0.56, 0.56, 0.62);
+  lanternShadow.position.set(-3.1, 0.004, 2.2);
+  lanternGrp.content.add(lanternShadow);
   addMesh(lanternGrp.content, new T.CylinderGeometry(0.28, 0.36, 0.18, 6), stoneMat, -3.1, 0.09, 2.2, { edge: true });
   // Contoured Lathe pedestal & column shaft with center ring
   const shaftPts = [
@@ -1377,30 +1433,60 @@
     seasonalFoliagePads.push(pad);
   }
 
-  // Seasonal Courtyard Particle Pool (Sakura petals / Summer leaves / Autumn maple / Winter snowflakes)
-  const leafCount = 52;
-  const leafGeo = new T.PlaneGeometry(0.15, 0.15);
+  // Seasonal Courtyard 3D Falling Leaves (3d-falling-leaves: cambered dual-face mesh + 90-deg slip/tumble coupling)
+  const leafCount = isCompactDevice ? 40 : 60;
+  const leafGeo = new T.PlaneGeometry(0.145, 0.145, 2, 2);
+  const lp = leafGeo.attributes.position;
+  for (let i = 0; i < lp.count; i++) {
+    const lx = lp.getX(i), ly = lp.getY(i);
+    lp.setZ(i, (lx * lx + ly * ly) * 1.15 - 0.006);
+  }
+  leafGeo.computeVertexNormals();
   const leafMat = new T.MeshStandardMaterial({
-    map: tex.mapleLeaf, alphaTest: 0.38, roughness: 0.62, side: T.DoubleSide,
+    map: tex.mapleLeaf, alphaTest: 0.36, roughness: 0.62, side: T.DoubleSide,
   });
+  leafMat.onBeforeCompile = (shader) => {
+    /* Subtle paler underside on gl_FrontFacing == false so edge-on tumbles read as real botanical leaves */
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\nif (!gl_FrontFacing) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.72, 0.64), 0.28); }'
+    );
+  };
+  leafMat.customProgramCacheKey = () => 'kyotoDualFaceLeafV1';
   const leafInst = new T.InstancedMesh(leafGeo, leafMat, leafCount);
   const SEASON_LEAF_PALETTES = [
     [new T.Color(0xf7cad8), new T.Color(0xf2a6be), new T.Color(0xfce3eb), new T.Color(0xe991ae)], // Spring Sakura
     [new T.Color(0x4b7d42), new T.Color(0x6c9652), new T.Color(0x3a6436), new T.Color(0x88ab62)], // Summer
     [new T.Color(0xc94224), new T.Color(0xd96b2b), new T.Color(0x9e2a1e), new T.Color(0xe09638)], // Fall Momiji
-    [new T.Color(0xeef5fc), new T.Color(0xdbe9f6), new T.Color(0xffffff), new T.Color(0xcfe0f0)], // Winter Snow
+    [new T.Color(0xeef5fc), new T.Color(0xdbe9f6), new T.Color(0xffffff), new T.Color(0xcfe0f0)], // Winter fallback
   ];
   const leafTmpCol = new T.Color();
   const leafData = Array.from({ length: leafCount }, (_, i) => ({
-    x: (Math.sin(i * 19.3) * 0.5) * 9.6,
+    baseX: (Math.sin(i * 19.3) * 0.5) * 9.8,
     y: 0.4 + ((i * 0.37) % 4.9),
-    z: -1.4 + ((i * 0.73) % 7.0),
-    spin: i * 1.1,
-    roll: i * 0.7,
-    fall: 0.26 + (i % 5) * 0.07,
+    z: -1.4 + ((i * 0.73) % 7.2),
+    phase: i * 1.31,
+    omega: 1.55 + (i % 7) * 0.24,
+    rollRate: 0.55 + (i % 5) * 0.14,
+    slip: 0.42 + (i % 6) * 0.09,
+    dir: (i % 2 === 0 ? 1 : -1) * (0.75 + (i % 4) * 0.12),
+    fall: 0.24 + (i % 5) * 0.065,
   }));
   const dummy = new T.Object3D();
   scene.add(leafInst);
+
+  // Volumetric Shoji Sun Shafts + Dust, Perspective Depth Snow, and Procedural Japanese Wagtail
+  const sunShafts = craft ? craft.createVolumetricShafts(T, { mobile: isCompactDevice }) : null;
+  if (sunShafts) scene.add(sunShafts.group);
+
+  const depthSnow = craft ? craft.createDepthSnow(T, { mobile: isCompactDevice }) : null;
+  if (depthSnow) scene.add(depthSnow.mesh);
+
+  const wagtail = craft ? craft.createWagtail(T, {
+    onTakeoff: () => window.GardenAudio?.play('bird'),
+  }) : null;
+  if (wagtail) scene.add(wagtail.bird);
+  fireLoader?.step(0.84);
 
   // ── Independent 4-Season Blend State (3d-four-seasons: [spring, summer, fall, winter]) ──
   const SEASON_PRESETS = {
@@ -1486,10 +1572,10 @@
 
   // ── Time-of-Day Moods (Morning -> Afternoon -> Dusk -> Moonlit Night) ──
   const MOODS = [
-    { bg: new T.Color(0x1f3028), fog: new T.Color(0x22332b), sunCol: new T.Color(0xfff1d6), sunInt: 2.2,  sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0xdcece2), hemiInt: 0.92, lamp: 0.60, shoji: 0.16, dusk: 0.0 },
-    { bg: new T.Color(0x28382e), fog: new T.Color(0x293930), sunCol: new T.Color(0xffe5b8), sunInt: 2.65, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0xf7ecd4), hemiInt: 0.86, lamp: 0.42, shoji: 0.24, dusk: 0.18 },
-    { bg: new T.Color(0x261f1e), fog: new T.Color(0x241d1c), sunCol: new T.Color(0xff9a56), sunInt: 1.95, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0xd6a580), hemiInt: 0.64, lamp: 1.95, shoji: 0.58, dusk: 0.78 },
-    { bg: new T.Color(0x0b141a), fog: new T.Color(0x0d171d), sunCol: new T.Color(0x88b4d8), sunInt: 0.92, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x4b6a82), hemiInt: 0.50, lamp: 2.95, shoji: 0.86, dusk: 1.0 },
+    { bg: new T.Color(0x1f3028), fog: new T.Color(0x22332b), sunCol: new T.Color(0xfff1d6), sunInt: 2.35, sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0xdcece2), hemiInt: 0.72, lamp: 0.62, shoji: 0.16, dusk: 0.0 },
+    { bg: new T.Color(0x28382e), fog: new T.Color(0x293930), sunCol: new T.Color(0xffe5b8), sunInt: 2.75, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0xf7ecd4), hemiInt: 0.68, lamp: 0.44, shoji: 0.24, dusk: 0.18 },
+    { bg: new T.Color(0x261f1e), fog: new T.Color(0x241d1c), sunCol: new T.Color(0xff9a56), sunInt: 2.05, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0xd6a580), hemiInt: 0.52, lamp: 1.98, shoji: 0.58, dusk: 0.78 },
+    { bg: new T.Color(0x0b141a), fog: new T.Color(0x0d171d), sunCol: new T.Color(0x88b4d8), sunInt: 0.96, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x4b6a82), hemiInt: 0.42, lamp: 3.05, shoji: 0.86, dusk: 1.0 },
   ];
 
   const tmpCol = new T.Color();
@@ -1691,19 +1777,57 @@
     }
   }
 
+  const activePointers = new Map();
+  let prevPinchDist = 0;
+
   canvas.addEventListener('pointerdown', (e) => {
-    if (!orbitMode || !e.isPrimary || e.button !== 0) return;
+    if (introDone && !orbitMode && e.isPrimary && e.button === 0 && wagtail) {
+      wagtail.triggerHop();
+    }
+    if (!orbitMode) return;
     canvas.setPointerCapture(e.pointerId);
-    orbDragging = true;
-    orbPrev = { x: e.clientX, y: e.clientY };
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      orbDragging = true;
+      orbPrev = { x: e.clientX, y: e.clientY };
+      prevPinchDist = 0;
+    } else if (activePointers.size === 2) {
+      orbDragging = false;
+      const pts = [...activePointers.values()];
+      prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!orbitMode || !orbDragging || !orbPrev) return;
+    if (!orbitMode || !activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (prevPinchDist > 4 && dist > 4) {
+        orbTargetDist = clamp(orbTargetDist * (prevPinchDist / dist), 2.6, 12.2);
+      }
+      prevPinchDist = dist;
+      return;
+    }
+    if (!orbDragging || !orbPrev) return;
     orbTargetYaw -= (e.clientX - orbPrev.x) * 0.0065;
     orbTargetPitch = clamp(orbTargetPitch + (e.clientY - orbPrev.y) * 0.005, 0.12, 1.05);
     orbPrev = { x: e.clientX, y: e.clientY };
   });
-  canvas.addEventListener('pointerup', () => { orbDragging = false; orbPrev = null; });
+  function releasePointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) prevPinchDist = 0;
+    if (activePointers.size === 0) {
+      orbDragging = false;
+      orbPrev = null;
+    } else if (activePointers.size === 1) {
+      const [only] = activePointers.values();
+      orbDragging = true;
+      orbPrev = { x: only.x, y: only.y };
+    }
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
   canvas.addEventListener('wheel', (e) => {
     if (!introDone && introTime > 0.55) {
       introTime = INTRO_DUR;
@@ -1731,10 +1855,17 @@
   document.getElementById('pav-enter-orbit')?.addEventListener('click', () => setOrbitMode(true));
   document.getElementById('orbit-exit')?.addEventListener('click', () => setOrbitMode(false));
 
+  const audioBtn = document.getElementById('pav-audio');
+  if (audioBtn && window.GardenAudio) {
+    window.GardenAudio.bindButton(audioBtn, { ambience: true });
+  }
+
   const motionBtn = document.getElementById('pav-motion');
   motionBtn?.addEventListener('click', () => {
     userPaused = !userPaused;
+    document.documentElement.classList.toggle('motion-paused', userPaused);
     motionBtn.textContent = userPaused ? '动' : '静';
+    window.dispatchEvent(new Event('garden:motionchange'));
     if (userPaused && !introDone) {
       introTime = INTRO_DUR;
       applyIntro(INTRO_DUR);
@@ -1771,7 +1902,8 @@
     const w = Math.round(rect.width || window.innerWidth);
     const h = Math.round(rect.height || window.innerHeight);
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
-    const desired = resMode === 'fixed200' ? 2 : Math.min(window.devicePixelRatio || 1, 2);
+    const autoCap = isCompactDevice ? 1.5 : 2;
+    const desired = resMode === 'fixed200' ? 2 : Math.min(window.devicePixelRatio || 1, autoCap);
     const maxSafe = Math.min(maxGpuDim / w, maxGpuDim / h);
     const ratio = Math.max(0.5, Math.min(desired, maxSafe));
     if (!force && w === cssWidth && h === cssHeight && Math.abs(ratio - effectiveRatio) < 0.001) return;
@@ -1811,10 +1943,17 @@
   applySeasonalVisuals();
   applyIntro(introTime);
 
+  let prevSCycle = 0;
+  let prevRCycle = 0;
+  let firstFrameDone = false;
+  let fpsAvg = 60;
+
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden) { last = 0; return; }
-    const dt = last ? Math.min(1 / 30, (now - last) / 1000) : 0.016;
+    const rawDt = last ? Math.max(0.001, (now - last) / 1000) : 0.016;
+    const dt = last ? Math.min(1 / 30, rawDt) : 0.016;
+    if (last && rawDt < 0.25) fpsAvg = fpsAvg * 0.92 + (1 / rawDt) * 0.08;
     last = now;
     const blocked = isBlocked();
     if (!blocked) clock += dt;
@@ -1901,11 +2040,19 @@
       }
     }
 
-    // Tsukubai water ripple ring & periodic meditative Shishi-odoshi bamboo rocker
+    // Tsukubai water ripple ring & periodic meditative Shishi-odoshi bamboo rocker (with crossing-detected foley)
     const rCycle = (clock * 0.62) % 1;
+    if (introDone && !blocked && rCycle < prevRCycle) {
+      window.GardenAudio?.play('drop');
+    }
+    prevRCycle = rCycle;
     waterRipple.scale.setScalar(0.6 + rCycle * 3.8);
     rippleRingMat.opacity = (1 - rCycle) * 0.45;
     const sCycle = (clock % 6.2) / 6.2;
+    if (introDone && !blocked && prevSCycle < 0.84 && sCycle >= 0.84) {
+      window.GardenAudio?.play('shishi');
+    }
+    prevSCycle = sCycle;
     const sAng = sCycle < 0.72
       ? lerp(0.18, 0.05, sCycle / 0.72)
       : sCycle < 0.84
@@ -1917,22 +2064,31 @@
     andonFlame.scale.set(0.8 * flScale, 1.45 * flScale, 0.8 * flScale);
     lanternFlame.scale.set(0.85 * flScale, 1.4 * flScale, 0.85 * flScale);
 
-    if (leafInst.visible) {
-      const [wSpr, wSum, wFal, wWin] = seasonWeights;
-      const activeCount = Math.round(leafCount * clamp(0.88 * wSpr + 0.34 * wSum + 1.0 * wFal + 0.96 * wWin, 0.28, 1.0));
-      const scaleMult = 0.84 * wSpr + 0.85 * wSum + 1.02 * wFal + 0.62 * wWin;
-      const fallMult = 0.72 * wSpr + 0.68 * wSum + 1.0 * wFal + 0.56 * wWin;
+    const [wSpr, wSum, wFal, wWin] = seasonWeights;
+
+    // 3D aerodynamic dual-face falling leaves (spring/summer/fall; hands off cleanly to DepthSnow in winter)
+    const nonWinter = Math.max(0, 1 - wWin * 1.15);
+    const showLeaves = (introDone || introTime > 5.35) && nonWinter > 0.04;
+    leafInst.visible = showLeaves;
+    if (showLeaves) {
+      const activeCount = Math.round(leafCount * clamp((0.88 * wSpr + 0.36 * wSum + 1.0 * wFal) * nonWinter, 0.0, 1.0));
+      const scaleMult = (0.86 * wSpr + 0.88 * wSum + 1.05 * wFal) * (0.45 + 0.55 * nonWinter);
+      const fallMult = 0.72 * wSpr + 0.68 * wSum + 1.0 * wFal;
       for (let i = 0; i < leafCount; i++) {
         const l = leafData[i];
         if (!blocked) {
-          l.spin += dt * (1.85 - wWin * 0.75);
-          l.roll += dt * 0.75;
           l.y -= l.fall * fallMult * dt;
-          l.x += Math.sin(l.spin) * (0.25 + wSpr * 0.14) * dt;
-          if (l.y < 0.04) { l.y = 4.8; l.x = (Math.sin(i * 19.3 + clock) * 0.5) * 9.6; }
+          if (l.y < 0.04) {
+            l.y = 4.95;
+            l.baseX = (Math.sin(i * 19.3 + clock * 0.7) * 0.5) * 9.8;
+          }
         }
-        dummy.position.set(l.x, l.y, l.z);
-        dummy.rotation.set(l.spin, l.roll, l.spin * 0.6);
+        const angle = l.phase + l.omega * clock;
+        /* Exact 3d-falling-leaves aerodynamic coupling: lateral slip peaks when leaf turns edge-on */
+        const sideOffset = -(l.slip / l.omega) * Math.cos(angle) * l.dir;
+        const windDrift = Math.sin(clock * 0.45 + l.phase) * 0.28;
+        dummy.position.set(l.baseX + sideOffset + windDrift, l.y, l.z + Math.cos(angle * 0.5) * 0.14);
+        dummy.rotation.set(angle, l.phase + clock * l.rollRate, Math.sin(angle) * 0.42);
         dummy.scale.setScalar(i < activeCount ? scaleMult : 0.0001);
         dummy.updateMatrix();
         leafInst.setMatrixAt(i, dummy.matrix);
@@ -1940,7 +2096,37 @@
       leafInst.instanceMatrix.needsUpdate = true;
     }
 
+    // Volumetric shoji/canopy sun shafts + beam-gated dust
+    if (sunShafts) {
+      const visFactor = introDone ? 1 : smoothstep(4.2, 5.8, introTime);
+      sunShafts.update(clock, sunLight.position, sunLight.color, curMood, wWin, effectiveRatio, visFactor, blocked);
+    }
+
+    // Perspective Depth Snow with bokeh & wind shutter trails (winter season)
+    if (depthSnow) {
+      const snowVis = (introDone ? 1 : smoothstep(4.8, 6.1, introTime)) * wWin;
+      const focusDist = clamp(camera.position.distanceTo(curTarget), 3.6, 10.5);
+      const nightAmt = clamp((curMood - 1.7) / 1.3, 0, 1);
+      depthSnow.step(dt, canvas.width, canvas.height, {
+        amount: snowVis,
+        wind: 0.58,
+        focus: focusDist,
+        night: nightAmt,
+        blocked,
+      });
+    }
+
+    // Courtyard Japanese Wagtail perched on Tsukubai <-> Stone Lantern
+    if (wagtail) {
+      wagtail.update(dt, clock, introDone || introTime > 5.0, blocked);
+    }
+
     renderer.render(scene, camera);
+
+    if (!firstFrameDone) {
+      firstFrameDone = true;
+      fireLoader?.done();
+    }
   }
 
   window.__sceneDebug = {
@@ -1949,6 +2135,15 @@
       applyIntro(introTime);
     },
     setSeason,
+    setMood(m) {
+      userMood = String(m);
+      moodBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mood === userMood)));
+      if (m !== 'auto') {
+        curMood = Number(m);
+        applyMoodBlend(curMood, clock);
+      }
+    },
+    triggerWagtail: () => wagtail?.triggerHop(),
     resolution: () => ({
       mode: resMode,
       ratio: effectiveRatio,
@@ -1957,6 +2152,18 @@
       bufW: canvas.width,
       bufH: canvas.height,
     }),
+    perf: () => ({
+      fps: Math.round(fpsAvg),
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs ? renderer.info.programs.length : 0,
+      mobile: isCompactDevice,
+      shadowRes,
+      resMode,
+      ratio: effectiveRatio,
+    }),
     state: () => ({
       introTime,
       introDone,
@@ -1964,6 +2171,7 @@
       curMood: +curMood.toFixed(2),
       season: activeSeasonKey,
       seasonWeights: seasonWeights.map((w) => +w.toFixed(2)),
+      audio: window.GardenAudio?.state?.() || null,
     }),
   };
 

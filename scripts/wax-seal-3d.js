@@ -334,6 +334,7 @@
     });
 
     function triggerStamp() {
+      window.GardenAudio?.play('seal');
       if (isMotionBlocked()) return;
       stampPulse = 1;
       sync();

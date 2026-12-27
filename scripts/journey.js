@@ -81,6 +81,15 @@
       note: 'ink-and-screen-craft',
     },
     {
+      id: 'dither',
+      kind: 'dither',
+      name: '印版',
+      param: '光圈',
+      play: '固定对比',
+      tip: '零 WebGL 暖砂抖动与 ASCII 印版，移动指针透视',
+      note: 'ink-and-screen-craft',
+    },
+    {
       id: 'inspect',
       kind: '3d-inspect',
       name: '器物·消融',
@@ -112,6 +121,7 @@
   const labStage = $('lab-stage');
   const viewport = $('specimen-viewport');
   const surface = $('lab-surface');
+  const ditherEl = $('lab-dither');
   const opticalCanvas = $('lab-optical');
   const threeCanvas = $('lab-3d');
   const brush = $('brush');
@@ -122,6 +132,44 @@
   const snapCtx = snapCanvas.getContext('2d');
   const ctx = brush.getContext('2d');
   brush.width = brush.height = 960;
+
+  let ditherPinned = false;
+  let ditherScanRaf = 0;
+  let ditherPointerRaf = 0;
+  let ditherPending = null;
+
+  function stopDitherScan() {
+    if (ditherScanRaf) {
+      cancelAnimationFrame(ditherScanRaf);
+      ditherScanRaf = 0;
+    }
+    ditherEl?.classList.remove('is-scanning');
+  }
+
+  function runDitherEntryScan() {
+    if (!ditherEl || ditherPinned || paused()) return;
+    stopDitherScan();
+    ditherEl.classList.add('is-scanning');
+    const dur = 1420;
+    const t0 = performance.now();
+    function tick(now) {
+      if (!ditherEl || ditherEl.hidden || ditherPinned || paused()) {
+        stopDitherScan();
+        return;
+      }
+      const u = Math.min(1, (now - t0) / dur);
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      ditherEl.style.setProperty('--dx', (16 + e * 68).toFixed(2) + '%');
+      ditherEl.style.setProperty('--dy', (20 + e * 60).toFixed(2) + '%');
+      if (u < 1) {
+        ditherScanRaf = requestAnimationFrame(tick);
+      } else {
+        ditherScanRaf = 0;
+        ditherEl.classList.remove('is-scanning');
+      }
+    }
+    ditherScanRaf = requestAnimationFrame(tick);
+  }
 
   const opticalCtrl = window.GardenLabOptical?.mount(opticalCanvas) || null;
   let lab3dCtrl = null;
@@ -158,14 +206,20 @@
   async function ensureLab3D() {
     if (lab3dCtrl) return lab3dCtrl;
     if (!lab3dLoading) {
+      const miniLoader = window.GardenFireLoader?.attachMini(labStage, { label: '按需载入 3D 展品' }) || null;
+      miniLoader?.step(0.25);
       lab3dLoading = window.GardenLoadScript('./scripts/flora-specimen.js')
-        .then(() => window.GardenLoadScript('./scripts/lab-3d.js'))
-        .then(() => window.GardenLab3D?.mount(threeCanvas))
+        .then(() => { miniLoader?.step(0.55); return window.GardenLoadScript('./scripts/lab-3d.js'); })
+        .then(() => { miniLoader?.step(0.82); return window.GardenLab3D?.mount(threeCanvas); })
         .then((ctrl) => {
           lab3dCtrl = ctrl;
+          miniLoader?.done();
           return ctrl;
         })
-        .catch(() => null);
+        .catch(() => {
+          miniLoader?.done();
+          return null;
+        });
     }
     return lab3dLoading;
   }
@@ -218,6 +272,7 @@
     const kind = experiments[idx]?.kind;
     if (kind === 'ripples') return viewport;
     if (kind === 'ink') return surface;
+    if (kind === 'dither') return ditherEl;
     if (kind === 'optical-refract') return usingCssGlassFallback ? surface : opticalCanvas;
     if (kind === 'optical-relight') return opticalCanvas;
     if (kind?.startsWith('3d-')) return threeCanvas;
@@ -268,6 +323,11 @@
       drawCover(snapCtx, inkScrollImg, w, h);
       snapCtx.restore();
       try { snapCtx.drawImage(brush, 0, 0, w, h); } catch {}
+    } else if (kind === 'dither') {
+      const baseImg = ditherEl?.querySelector('.dither-base');
+      snapCtx.fillStyle = '#141c17';
+      snapCtx.fillRect(0, 0, w, h);
+      drawCover(snapCtx, baseImg, w, h);
     }
     snapCtx.restore();
   }
@@ -277,7 +337,7 @@
       cancelAnimationFrame(switchRaf);
       switchRaf = 0;
     }
-    for (const el of [viewport, surface, opticalCanvas, threeCanvas]) {
+    for (const el of [viewport, surface, ditherEl, opticalCanvas, threeCanvas]) {
       if (el) el.style.clipPath = '';
     }
     if (transCtx && transCanvas) {
@@ -292,6 +352,8 @@
 
     viewport.hidden = kind !== 'ripples';
     surface.hidden = true;
+    if (ditherEl) ditherEl.hidden = true;
+    stopDitherScan();
     opticalCanvas.hidden = true;
     threeCanvas.hidden = true;
     opticalCtrl?.setMode(null);
@@ -302,6 +364,12 @@
       surface.classList.add('paper');
       brush.hidden = false;
       $('lens').hidden = true;
+    } else if (kind === 'dither') {
+      if (ditherEl) {
+        ditherEl.hidden = false;
+        ditherEl.classList.toggle('is-pinned', ditherPinned);
+        runDitherEntryScan();
+      }
     } else if (kind === 'optical-refract') {
       usingCssGlassFallback = false;
       if (opticalCtrl) {
@@ -453,8 +521,16 @@
 
   function play() {
     const kind = experiments[mode]?.kind;
-    if (kind === 'ripples') window.GardenPhotoRipplesPulse?.(0.46, 0.56);
-    else if (kind === 'optical-refract') {
+    if (kind === 'ripples') {
+      window.GardenPhotoRipplesPulse?.(0.46, 0.56);
+      window.GardenAudio?.play('ripple');
+    } else if (kind === 'dither') {
+      ditherPinned = !ditherPinned;
+      stopDitherScan();
+      ditherEl?.classList.toggle('is-pinned', ditherPinned);
+      setGlassLabel($('lab-play'), ditherPinned ? '解除固定' : '固定对比');
+      window.GardenAudio?.play('paper');
+    } else if (kind === 'optical-refract') {
       if (!usingCssGlassFallback && opticalCtrl) opticalCtrl.play();
       else lens(lensX < 55 ? 67 : 35, lensY < 50 ? 58 : 39);
     } else if (kind === 'optical-relight') {
@@ -479,6 +555,14 @@
       $('power-value').value = (1.1 + val / 65).toFixed(1) + '×';
       if (!usingCssGlassFallback) opticalCtrl?.setParam(val);
       else lens(lensX, lensY);
+    } else if (kind === 'dither') {
+      const rx = Math.round(112 + val * 1.35);
+      const ry = Math.round(rx * 0.68);
+      $('power-value').value = rx + 'px';
+      if (ditherEl) {
+        ditherEl.style.setProperty('--dither-target-rx', rx + 'px');
+        ditherEl.style.setProperty('--dither-target-ry', ry + 'px');
+      }
     } else if (kind === 'optical-relight') {
       $('power-value').value = val + '%';
       opticalCtrl?.setParam(val);
@@ -495,6 +579,9 @@
   function reset() {
     power.value = 50;
     lensX = lensY = 50;
+    ditherPinned = false;
+    ditherEl?.classList.remove('is-pinned', 'is-hovering');
+    stopDitherScan();
     ctx.clearRect(0, 0, 960, 960);
     opticalCtrl?.reset();
     lab3dCtrl?.reset();
@@ -537,6 +624,51 @@
     }
   };
   surface.onlostpointercapture = () => { stroke = null; };
+
+  // Pointer handling for #lab-dither (dither-ascii-ink-hover: fixed tile + single-rAF aperture tracking)
+  if (ditherEl) {
+    ditherEl.addEventListener('pointerenter', () => {
+      if (ditherPinned) return;
+      stopDitherScan();
+      ditherEl.classList.add('is-hovering');
+    });
+    ditherEl.addEventListener('pointermove', (e) => {
+      if (ditherPinned) return;
+      stopDitherScan();
+      ditherEl.classList.add('is-hovering');
+      const r = ditherEl.getBoundingClientRect();
+      ditherPending = [
+        Math.max(0, Math.min(100, ((e.clientX - r.left) / Math.max(1, r.width)) * 100)),
+        Math.max(0, Math.min(100, ((e.clientY - r.top) / Math.max(1, r.height)) * 100)),
+      ];
+      if (!ditherPointerRaf) {
+        ditherPointerRaf = requestAnimationFrame(() => {
+          ditherPointerRaf = 0;
+          if (!ditherPending) return;
+          ditherEl.style.setProperty('--dx', ditherPending[0].toFixed(2) + '%');
+          ditherEl.style.setProperty('--dy', ditherPending[1].toFixed(2) + '%');
+          ditherPending = null;
+        });
+      }
+    }, { passive: true });
+    ditherEl.addEventListener('pointerleave', () => {
+      if (!ditherPinned) ditherEl.classList.remove('is-hovering');
+    });
+    ditherEl.addEventListener('pointercancel', () => {
+      if (!ditherPinned) ditherEl.classList.remove('is-hovering');
+    });
+  }
+
+  // Modern Web Guidance: pause off-screen heavy lab work when content-visibility skips rendering
+  const specimenHost = $('specimen-stage');
+  specimenHost?.addEventListener('contentvisibilityautostatechange', (ev) => {
+    if (ev.skipped) {
+      stopDitherScan();
+      clearLabTransition();
+    }
+    window.GardenLab3DSync?.();
+    window.GardenPhotoRipplesSync?.();
+  });
 
   // Pointer handling for #lab-optical (WebGL2 Snell refract lens + depth relight)
   function touchOptical(e) {

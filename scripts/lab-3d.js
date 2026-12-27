@@ -135,7 +135,7 @@
   }
 
   // ── Exhibit 1: 3D Kyoto Joinery Orbit & Inspect + Hover Particle Dissolve ──
-  function buildInspectExhibit(T) {
+  function buildInspectExhibit(T, studioEnv) {
     const root = new T.Group();
     const bench = new T.Mesh(
       new T.CylinderGeometry(1.15, 1.24, 0.14, 48),
@@ -151,17 +151,19 @@
     const cedarMat = new T.MeshPhysicalMaterial({
       color: 0x8a6a4c,
       map: woodTex,
-      roughness: 0.44,
-      metalness: 0.05,
+      roughness: 0.46,
+      metalness: 0.0,
+      ior: 1.43,
+      specularIntensity: 0.72,
       clearcoat: 0.36,
       clearcoatRoughness: 0.28,
     });
     const brassMat = new T.MeshPhysicalMaterial({
-      color: 0xd9b870,
-      roughness: 0.24,
-      metalness: 0.92,
-      clearcoat: 0.45,
+      roughness: 0.22,
+      metalness: 1.0,
+      anisotropy: 0.55,
     });
+    brassMat.color.setRGB(0.89, 0.72, 0.36, T.LinearSRGBColorSpace);
     const obsidianMat = new T.MeshPhysicalMaterial({
       color: 0x20352d,
       roughness: 0.16,
@@ -169,6 +171,15 @@
       clearcoat: 0.9,
       ior: 1.48,
     });
+    if (studioEnv) {
+      /* Explicit envMap on r163+ so per-material envMapIntensity takes effect */
+      cedarMat.envMap = studioEnv;
+      cedarMat.envMapIntensity = 0.42;
+      brassMat.envMap = studioEnv;
+      brassMat.envMapIntensity = 0.96;
+      obsidianMat.envMap = studioEnv;
+      obsidianMat.envMapIntensity = 0.72;
+    }
 
     // Sculptural Kyoto joinery + optical brass ring + carved cedar torus knot
     const beamA = new T.Mesh(new T.BoxGeometry(1.26, 0.24, 0.24, 16, 4, 4), cedarMat);
@@ -683,9 +694,42 @@
     } catch {
       return null;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    const isCompact = window.innerWidth <= 820
+      || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.5 : 1.75));
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
+
+    // Dark HDR studio PMREM environment for crisp true-conductor brass & oiled wood speculars
+    let studioEnv = null;
+    try {
+      const pmrem = new T.PMREMGenerator(renderer);
+      const envScene = new T.Scene();
+      envScene.background = new T.Color().setRGB(0.045, 0.052, 0.058, T.LinearSRGBColorSpace);
+      const disp = [];
+      const addCard = (w, h, pos, rgb) => {
+        const g = new T.PlaneGeometry(w, h);
+        const m = new T.MeshBasicMaterial({
+          color: new T.Color().setRGB(rgb[0], rgb[1], rgb[2], T.LinearSRGBColorSpace),
+          toneMapped: false,
+          side: T.DoubleSide,
+        });
+        const mesh = new T.Mesh(g, m);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+        mesh.lookAt(0, 0, 0);
+        envScene.add(mesh);
+        disp.push(g, m);
+      };
+      addCard(3.8, 3.2, [-4.2, 3.6, 4.0], [3.4, 3.1, 2.55]);
+      addCard(2.8, 4.4, [5.0, 1.5, 2.2], [0.55, 0.72, 0.92]);
+      addCard(2.2, 3.8, [1.8, 2.0, -4.6], [1.45, 1.15, 0.80]);
+      const envRT = pmrem.fromScene(envScene, 0.008);
+      studioEnv = envRT.texture;
+      disp.forEach((d) => d.dispose());
+      pmrem.dispose();
+    } catch {
+      studioEnv = null;
+    }
 
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 1, 0.1, 20);
@@ -703,7 +747,7 @@
     scene.add(new T.HemisphereLight(0xfef7e8, 0x101c15, 0.65));
 
     const exhibits = {
-      inspect: buildInspectExhibit(T),
+      inspect: buildInspectExhibit(T, studioEnv),
       paper: buildPaperExhibit(T),
       flora: buildFloraExhibit(T),
     };
@@ -856,6 +900,16 @@
           drawFrame(performance.now());
           wake();
         }
+      },
+      perf() {
+        return {
+          activeKey,
+          drawCalls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures,
+          dpr: renderer.getPixelRatio(),
+        };
       },
     };
     return controller;

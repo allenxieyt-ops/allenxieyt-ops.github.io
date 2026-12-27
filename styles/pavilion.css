@@ -126,6 +126,15 @@ body {
   font-weight: 500;
 }
 
+.pav-btn.is-audio-on::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-left: 5px;
+  background: #c8693f;
+}
+
 /* Bottom Intro Progress Pill */
 .intro-pill {
   position: fixed;
@@ -346,7 +355,7 @@ body.orbit-mode .pav-chapters {
   .pav-bar {
     flex-wrap: wrap;
     gap: 6px;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
   }
   .pav-back {
     min-height: 30px;

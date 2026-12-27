@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="exlibris-title">
+  <title id="exlibris-title">静谧花园藏书票 · Ex Libris Xingsu</title>
+  <!-- Vintage Emblem 7-colour palette: #f8f0e3 #1f2b25 #c8693f #d9a873 #b5824f #ecd2a8 #3f8273 -->
+  <rect x="6" y="6" width="228" height="228" rx="14" fill="#f8f0e3" stroke="#1f2b25" stroke-width="2.4"/>
+  <rect x="13" y="13" width="214" height="214" rx="9" fill="none" stroke="#1f2b25" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+
+  <!-- Terracotta Sun/Moon Disc -->
+  <circle cx="120" cy="100" r="60" fill="#c8693f"/>
+  <!-- Soft Pale Crescent Highlight inside disc -->
+  <path d="M84 68 A48 48 0 0 1 154 66" fill="none" stroke="#ecd2a8" stroke-width="3.2" stroke-linecap="round" opacity="0.72"/>
+
+  <!-- Cream 7.5px Keyline Cutout under Hero Silhouette -->
+  <g fill="none" stroke="#f8f0e3" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 134 Q94 122 120 132 Q146 122 176 134 L172 152 Q144 142 120 151 Q96 142 68 152 Z"/>
+    <path d="M90 124 C96 98 114 78 142 66"/>
+    <path d="M126 116 L156 58"/>
+  </g>
+
+  <!-- Union Ink Underlay (7.2px) -->
+  <g fill="none" stroke="#1f2b25" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 134 Q94 122 120 132 Q146 122 176 134 L172 152 Q144 142 120 151 Q96 142 68 152 Z"/>
+    <path d="M126 116 L156 58"/>
+  </g>
+
+  <!-- Open Archival Folio Book -->
+  <path d="M64 134 Q94 122 120 132 L120 151 Q96 142 68 152 Z" fill="#ecd2a8" stroke="#1f2b25" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M176 134 Q146 122 120 132 L120 151 Q144 142 172 152 Z" fill="#d9a873" stroke="#1f2b25" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Carved Ink Shadow Wedge in Gutter -->
+  <polygon points="120,132 131,130 126,149 120,151" fill="#1f2b25" opacity="0.86"/>
+  <path d="M77 137 Q96 131 111 136 M79 143 Q96 138 110 142" fill="none" stroke="#b5824f" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Kyoto Pine Sprig -->
+  <path d="M88 124 C95 100 110 82 134 69" fill="none" stroke="#1f2b25" stroke-width="3.6" stroke-linecap="round"/>
+  <g stroke="#1f2b25" stroke-width="2.4" stroke-linecap="round">
+    <path d="M101 102 L82 93 M104 99 L88 84 M109 94 L98 78"/>
+    <path d="M119 82 L107 65 M123 79 L118 60 M128 74 L132 56"/>
+    <path d="M114 88 L131 86 M117 85 L136 77"/>
+  </g>
+
+  <!-- Scholar's Bamboo Brush (Hero Diagonal) -->
+  <path d="M123 121 L155 58 L161 61 L129 124 Z" fill="#d9a873" stroke="#1f2b25" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M127 119 L157 60" fill="none" stroke="#ecd2a8" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Single Teal Ferrule Accent -->
+  <polygon points="123,115 132,119 129,125 120,121" fill="#3f8273" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Inked Brush Tip -->
+  <path d="M120 121 C116 127 114 134 118 136 C123 137 127 131 129 125 Z" fill="#1f2b25"/>
+
+  <!-- Hard Horizontal Dark Ink Splash Band + Punched Cream Droplets -->
+  <path d="M22 154 L218 154 L218 176 Q180 172 152 178 Q116 184 82 176 Q50 171 22 177 Z" fill="#1f2b25"/>
+  <circle cx="52" cy="165" r="3.4" fill="#f8f0e3"/>
+  <circle cx="64" cy="169" r="2" fill="#f8f0e3"/>
+  <circle cx="177" cy="164" r="3.8" fill="#f8f0e3"/>
+  <circle cx="190" cy="169" r="2.2" fill="#f8f0e3"/>
+  <ellipse cx="120" cy="165" rx="22" ry="3.2" fill="#f8f0e3" opacity="0.92"/>
+
+  <!-- Condensed Archival Wordmark & Serif Tagline -->
+  <text x="120" y="201" text-anchor="middle" font-family="'Inter','Noto Serif SC',sans-serif" font-size="16" font-weight="700" letter-spacing="3.2" fill="#1f2b25">EX LIBRIS · 静谧</text>
+  <text x="120" y="218" text-anchor="middle" font-family="'Newsreader','Noto Serif SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">XINGSU ARCHIVAL FOLIO</text>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="craft-emblem-title">
+  <title id="craft-emblem-title">京都器物徽记 · Kyoto Craft Emblem</title>
+  <!-- Vintage Emblem 7-colour palette: #f8f0e3 #1f2b25 #c8693f #d9a873 #b5824f #ecd2a8 #3f8273 -->
+  <rect x="6" y="6" width="228" height="228" rx="14" fill="#f8f0e3" stroke="#1f2b25" stroke-width="2.4"/>
+  <circle cx="120" cy="102" r="58" fill="#c8693f"/>
+  <!-- Subtle Topographic Contour Arcs inside Terracotta Disc -->
+  <path d="M74 98 Q120 74 166 98" fill="none" stroke="#ecd2a8" stroke-width="2.2" opacity="0.62"/>
+  <path d="M84 82 Q120 64 156 82" fill="none" stroke="#ecd2a8" stroke-width="1.8" opacity="0.48"/>
+
+  <!-- Cream 7.5px Keyline around Raku Tea Bowl & Steam -->
+  <g fill="none" stroke="#f8f0e3" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M74 108 L166 108 C164 139 148 152 120 152 C92 152 76 139 74 108 Z"/>
+    <path d="M104 94 C98 81 111 72 106 58"/>
+    <path d="M128 92 C122 77 136 69 131 53"/>
+  </g>
+
+  <!-- Rising Steam Wisps -->
+  <path d="M104 94 C98 81 111 72 106 58" fill="none" stroke="#1f2b25" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M128 92 C122 77 136 69 131 53" fill="none" stroke="#1f2b25" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Raku Chawan Tea Bowl -->
+  <path d="M74 108 L166 108 C164 139 148 152 120 152 C92 152 76 139 74 108 Z" fill="#d9a873" stroke="#1f2b25" stroke-width="3.6" stroke-linejoin="round"/>
+  <!-- Carved Ink Shadow Wedge -->
+  <path d="M120 108 L166 108 C164 139 148 152 120 152 C136 144 142 128 140 108 Z" fill="#b5824f"/>
+  <path d="M142 108 L166 108 C164 132 154 146 134 150 C147 140 152 126 150 108 Z" fill="#1f2b25" opacity="0.82"/>
+  <!-- Glaze Highlight Streak & Teal Rim Accent -->
+  <path d="M86 116 C87 128 93 137 104 142" fill="none" stroke="#ecd2a8" stroke-width="3.2" stroke-linecap="round"/>
+  <rect x="74" y="106" width="92" height="7" rx="3" fill="#3f8273" stroke="#1f2b25" stroke-width="2.6"/>
+  <rect x="102" y="150" width="36" height="8" rx="2" fill="#1f2b25"/>
+
+  <!-- Hard Horizontal Dark Ink Splash Band + Punched Cream Droplets -->
+  <path d="M22 158 L218 158 L218 179 Q175 174 142 180 Q106 184 72 177 Q44 173 22 179 Z" fill="#1f2b25"/>
+  <circle cx="48" cy="168" r="3.4" fill="#f8f0e3"/>
+  <circle cx="191" cy="168" r="3.4" fill="#f8f0e3"/>
+  <circle cx="178" cy="172" r="2" fill="#f8f0e3"/>
+
+  <!-- Wordmark & Tagline -->
+  <text x="120" y="203" text-anchor="middle" font-family="'Inter','Noto Serif SC',sans-serif" font-size="15.5" font-weight="700" letter-spacing="3" fill="#1f2b25">KYOTO CRAFT · 05</text>
+  <text x="120" y="220" text-anchor="middle" font-family="'Newsreader','Noto Serif SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">QUIET GARDEN · SHANGHAI</text>
+</svg>

@@ -431,6 +431,7 @@
       turnLeaf(leafBackGeo, p0);
 
       turning = { from: currentIdx, to: nextIdx, dir, start: performance.now(), duration: 660 };
+      window.GardenAudio?.play('paper');
       wake();
     }
 

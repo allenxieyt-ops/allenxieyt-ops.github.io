@@ -391,6 +391,7 @@
 
     const back = dir === 'prev';
     const token = folioSeq;
+    window.GardenAudio?.play('paper');
     folioEl.classList.remove('is-exiting', 'is-exiting-back', 'is-turning', 'is-turning-back');
     void folioEl.offsetWidth;
     folioEl.classList.add(back ? 'is-exiting-back' : 'is-exiting', back ? 'is-turning-back' : 'is-turning');
@@ -434,6 +435,7 @@
     if (!dialog.open || previous < 0 || previous === nextIdx || isMotionBlocked() || !dialogArticle.animate) return;
 
     const direction = explicitDir || (nextIdx > previous ? 1 : -1);
+    window.GardenAudio?.play('paper');
     const old = dialogArticle.cloneNode(true);
     old.removeAttribute('id');
     old.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
@@ -983,13 +985,6 @@
       .join('');
   }
 
-  const creditList = document.getElementById('skills-credit-list');
-  if (creditList && cfg.connect.skillsCredit) {
-    creditList.innerHTML = cfg.connect.skillsCredit
-      .map((name) => `<li>${escapeHTML(name)}</li>`)
-      .join('');
-  }
-
   /* 6. Copy Email Action */
   const copyBtn = document.getElementById('copy-email-btn');
   const copyFeedback = document.getElementById('copy-feedback');
@@ -1011,6 +1006,7 @@
         }
         if (copyFeedback) {
           copyFeedback.textContent = `已复制邮箱地址：${cfg.meta.email}`;
+          window.GardenAudio?.play('ripple', { step: 4 });
           clearTimeout(feedbackTimer);
           feedbackTimer = setTimeout(() => {
             copyFeedback.textContent = '';
@@ -1022,7 +1018,12 @@
     });
   }
 
-  /* 7. WCAG 2.2.2 Motion Pause / Play Control */
+  /* 7. WCAG 2.2.2 Motion Pause / Play Control + Opt-in Audio Control */
+  const audioToggle = document.getElementById('audio-toggle');
+  if (audioToggle && window.GardenAudio) {
+    window.GardenAudio.bindButton(audioToggle);
+  }
+
   const motionToggle = document.getElementById('motion-toggle');
   if (motionToggle) {
     let userPaused = false;

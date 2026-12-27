@@ -1045,19 +1045,23 @@
     bfly.add(body);
 
     // ── wings ──
-    const wingMat = (kind) => new T.MeshPhysicalMaterial({
-      map: makeWingTexture(T, kind),
-      side: T.DoubleSide,
-      roughness: 0.5,
-      metalness: 0,
-      sheen: 0.55,
-      sheenColor: new T.Color(0x9fe6ff),
-      sheenRoughness: 0.45,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.5,
-      emissive: 0x0a2f4c,
-      emissiveIntensity: 0.55,
-    });
+    const wingMat = (kind) => {
+      const tex = makeWingTexture(T, kind);
+      return new T.MeshPhysicalMaterial({
+        map: tex,
+        emissiveMap: tex,
+        side: T.DoubleSide,
+        roughness: 0.44,
+        metalness: 0.04,
+        sheen: 0.65,
+        sheenColor: new T.Color(0xa6ecff),
+        sheenRoughness: 0.38,
+        clearcoat: 0.24,
+        clearcoatRoughness: 0.42,
+        emissive: new T.Color(0x66cfff),
+        emissiveIntensity: 0.36,
+      });
+    };
     const foreGeo = makeWingGeo(T, 'fore');
     const hindGeo = makeWingGeo(T, 'hind');
     const foreMat = wingMat('fore');
@@ -1322,11 +1326,11 @@
     const { bfly, wings } = buildButterfly(T);
     root.add(bfly);
 
-    // Perch anchor: upper-left petal of the pink cosmos (specimen-local)
+    // Perch anchor: poised slightly above upper-left petal rim so hindwing tails stay clear of petals
     const pf = pinkInfo.frame;
-    const phi = 2.70;
+    const phi = 2.62;
     const rad = new T.Vector3().addScaledVector(pf.X, Math.cos(phi)).addScaledVector(pf.Y, Math.sin(phi));
-    const perchBase = pf.C.clone().addScaledVector(rad, pinkInfo.radius * 0.94).addScaledVector(pf.N, 0.012);
+    const perchBase = pf.C.clone().addScaledVector(rad, pinkInfo.radius * 1.03).addScaledVector(pf.N, 0.046);
     const PERCH_BEND = 1.15;
 
     // ── flight state machine ──
@@ -1371,23 +1375,23 @@
         if (blocked) {
           bPos.copy(perchWorld);
           bfly.position.copy(bPos);
-          bfly.rotation.set(0.08, specimen.rotation.y + 1.2, 0);
+          bfly.rotation.set(-0.22, specimen.rotation.y + 0.62, -0.08);
           for (const w of wings) {
-            w.fPivot.rotation.z = w.side * 0.76;
-            w.hPivot.rotation.z = w.side * 0.68;
+            w.fPivot.rotation.z = w.side * 0.54;
+            w.hPivot.rotation.z = w.side * 0.48;
           }
           return true;
         }
 
         cooldown = Math.max(0, cooldown - dt);
         stateT += dt;
-        let flapFreq = 1.6, flapAmp = 0.05, wingBase = 0.74;
+        let flapFreq = 1.6, flapAmp = 0.055, wingBase = 0.52;
 
         if (state === 'perched') {
           bPos.copy(perchWorld);
-          bfly.rotation.y += (specimen.rotation.y + 1.2 - bfly.rotation.y) * Math.min(1, dt * 6);
-          bfly.rotation.z *= 0.9;
-          bfly.rotation.x += (0.08 - bfly.rotation.x) * Math.min(1, dt * 6);
+          bfly.rotation.y += (specimen.rotation.y + 0.62 - bfly.rotation.y) * Math.min(1, dt * 6);
+          bfly.rotation.z += (-0.08 - bfly.rotation.z) * Math.min(1, dt * 6);
+          bfly.rotation.x += (-0.22 - bfly.rotation.x) * Math.min(1, dt * 6);
           if (stateT > 5.5) startTakeoff();
         } else if (state === 'takeoff') {
           flapFreq = 16; flapAmp = 1.02; wingBase = 0.42;
@@ -1473,6 +1477,7 @@
         aimX = 0; aimY = 0;
       },
       setSpin(on) { spinOn = !!on; },
+      resetSpin() { spinAngle = 0; aimX = 0; aimY = 0; },
     };
   }
 
