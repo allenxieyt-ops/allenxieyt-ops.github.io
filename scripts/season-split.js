@@ -179,6 +179,7 @@
       z-index: 6;
       pointer-events: none;
       overflow: visible;
+      transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .divider-glow {
@@ -187,6 +188,7 @@
       stroke-width: 5;
       vector-effect: non-scaling-stroke;
       stroke-linecap: round;
+      transition: stroke-width 220ms ease, stroke 220ms ease;
     }
 
     .divider-line {
@@ -195,6 +197,21 @@
       stroke-width: 1.75;
       vector-effect: non-scaling-stroke;
       stroke-linecap: round;
+    }
+
+    /* Project-Scan-UI inspired optical seam glow while sweeping between solo modes */
+    :host(.is-sweeping) .divider-svg {
+      opacity: 1 !important;
+    }
+
+    :host(.is-sweeping) .divider-glow {
+      stroke: rgba(174, 218, 255, 0.52);
+      stroke-width: 11;
+    }
+
+    :host(.is-sweeping) .divider-line {
+      stroke: rgba(248, 244, 224, 0.98);
+      stroke-width: 2.1;
     }
 
     /* Slim interactive grab rail following split X so users can drag anywhere along the divider */
@@ -210,6 +227,7 @@
       touch-action: none;
       background: transparent;
       transform: translate3d(var(--split-px, 200px), 0, 0);
+      transition: opacity 220ms ease;
     }
 
     /* Handle anchor positioned on the live curve (splitX + bendOffset, handleY) */
@@ -220,7 +238,22 @@
       z-index: 9;
       pointer-events: none;
       transform: translate3d(var(--handle-x, 200px), var(--handle-y, 50%), 0);
-      will-change: transform;
+      will-change: transform, opacity;
+      transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Solo mode (pure Topography or pure Starfield): completely retract split divider, handle & badges */
+    :host([solo]) .divider-svg,
+    :host([solo]) .grab-rail,
+    :host([solo]) .handle-anchor,
+    :host([solo]) .edge-badge,
+    :host([solo]) .split-hint {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    :host([solo]) .handle-btn {
+      pointer-events: none;
     }
 
     .handle-btn {
@@ -564,7 +597,7 @@
 
   class MotionSeasonSplit extends HTMLElement {
     static get observedAttributes() {
-      return ['split', 'left-label', 'right-label', 'hint', 'src'];
+      return ['split', 'solo', 'left-label', 'right-label', 'hint', 'src'];
     }
 
     constructor() {
@@ -671,6 +704,8 @@
             this._applyVisuals(false);
           }
         }
+      } else if (name === 'solo') {
+        this._syncSoloState();
       } else if (name === 'left-label') {
         const el = this._leftBadge.querySelector('.badge-text');
         if (el && newVal) el.textContent = newVal;
@@ -697,6 +732,7 @@
       }
       this._syncLabelsFromAttrs();
       this._syncSlotMode();
+      this._syncSoloState();
 
       this._handleBtn.addEventListener('pointerdown', this._onPointerDown);
       this._grabRail.addEventListener('pointerdown', this._onPointerDown);
@@ -768,10 +804,10 @@
 
       this._dragging = false;
       this._activePointerId = null;
-      this.classList.remove('is-pressed', 'is-settled', 'show-pct');
+      this.classList.remove('is-pressed', 'is-settled', 'show-pct', 'is-sweeping');
     }
 
-    /* Public API: smooth damped-spring glide to a target split percentage (e.g., 10% / 48% / 50%) */
+    /* Public API: smooth damped-spring glide to a target split percentage (e.g., 0% / 50% / 100%) */
     springTo(targetPct, opts) {
       const clamped = clamp(Number(targetPct), 0, 100);
       if (!Number.isFinite(clamped)) return;
@@ -784,17 +820,30 @@
         this._bendPx = 0;
         this._bendVel = 0;
         this._bendTarget = 0;
+        this.classList.remove('is-sweeping');
         this._syncAttribute();
         this._applyVisuals(true);
         this._emitSplitChange(true);
         return;
       }
-      // Gentle impulse kick on the curve proportional to jump direction
+      // Gentle impulse kick on the curve proportional to jump direction (design-motion-for-shot-transitions)
       const delta = clamped - this._split;
       this._bendVel += clamp(-delta * 6.5, -240, 240);
       this._targetBendY = 0.5;
       this._springSplitActive = true;
+      if (Math.abs(delta) > 4) this.classList.add('is-sweeping');
       this._startRaf();
+    }
+
+    _syncSoloState() {
+      const isSolo = this.hasAttribute('solo') && this.getAttribute('solo') !== '';
+      if (this._handleBtn) {
+        this._handleBtn.tabIndex = isSolo ? -1 : 0;
+        this._handleBtn.setAttribute('aria-hidden', String(isSolo));
+      }
+      if (this._grabRail) {
+        this._grabRail.style.pointerEvents = isSolo ? 'none' : 'auto';
+      }
     }
 
     _isMotionReduced() {
@@ -856,6 +905,7 @@
     }
 
     _handlePointerDown(e) {
+      if (this.hasAttribute('solo') && this.getAttribute('solo') !== '') return;
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
       e.preventDefault();
       this._measure();
@@ -1043,6 +1093,7 @@
         this._bendVel = 0;
         this._bendTarget = 0;
         this._speedFiltered = 0;
+        this.classList.remove('is-sweeping');
         this._applyVisuals(true);
       }
     }
@@ -1096,6 +1147,7 @@
           this._split = this._targetSplit;
           this._splitVel = 0;
           this._springSplitActive = false;
+          this.classList.remove('is-sweeping');
           this._syncAttribute();
           this._emitSplitChange(true);
         }

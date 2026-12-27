@@ -711,6 +711,7 @@
   const sky = $('sky');
   const skyToggle = $('sky-toggle');
   const topoBody = atlas.querySelector('.observatory-stage-body');
+  const starsPane = atlas.querySelector('.atlas-pane-stars');
   const map = $('sky-map');
   enhanceGlass(skyToggle);
 
@@ -720,6 +721,48 @@
       return [note.id, [50 + 33 * Math.cos(a), 45 + 33 * Math.sin(a)]];
     })
   );
+
+  // Build bidirectional adjacency graph + interactive constellation nodes & SVG links
+  const nodeMap = new Map();
+  const itemMap = new Map();
+  const neighbors = new Map(notes.map((n) => [n.id, new Set()]));
+  const edges = [];
+
+  for (const note of notes) {
+    for (const link of note.links) {
+      if (!coords.has(link)) continue;
+      neighbors.get(note.id)?.add(link);
+      neighbors.get(link)?.add(note.id);
+    }
+  }
+
+  let focusedStarId = null;
+  function focusStar(id) {
+    focusedStarId = id;
+    map.classList.add('has-focus');
+    const adj = neighbors.get(id) || new Set();
+    for (const [nid, btn] of nodeMap) {
+      btn.classList.toggle('lit', nid === id);
+      btn.classList.toggle('neighbor', adj.has(nid));
+    }
+    for (const [nid, row] of itemMap) {
+      row.classList.toggle('is-lit', nid === id);
+      row.classList.toggle('is-neighbor', adj.has(nid));
+    }
+    for (const edge of edges) {
+      edge.el.classList.toggle('lit', edge.from === id || edge.to === id);
+    }
+  }
+
+  function clearStarFocus() {
+    if (!focusedStarId) return;
+    focusedStarId = null;
+    map.classList.remove('has-focus');
+    for (const btn of nodeMap.values()) btn.classList.remove('lit', 'neighbor');
+    for (const row of itemMap.values()) row.classList.remove('is-lit', 'is-neighbor');
+    for (const edge of edges) edge.el.classList.remove('lit');
+  }
+
   for (const [i, note] of notes.entries()) {
     const [x, y] = coords.get(note.id);
     for (const link of note.links) {
@@ -727,22 +770,37 @@
       const [u, v] = coords.get(link);
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       Object.entries({ x1: x, y1: y, x2: u, y2: v }).forEach(([key, val]) => line.setAttribute(key, val));
+      line.dataset.from = note.id;
+      line.dataset.to = link;
       map.firstElementChild.append(line);
+      edges.push({ el: line, from: note.id, to: link });
     }
     const read = (e) => window.GardenRead(note.id, e.currentTarget);
     const node = button(map, note.shortTitle, read);
     node.style.left = x + '%';
     node.style.top = y + '%';
+    node.style.setProperty('--star-i', String(i));
+    node.dataset.stage = note.stage;
     node.setAttribute('aria-label', note.title);
+    nodeMap.set(note.id, node);
+
     const item = button($('sky-list'), String(i + 1).padStart(2, '0') + '　' + note.title, read);
+    item.style.setProperty('--star-i', String(i));
+    item.dataset.stage = note.stage;
+    itemMap.set(note.id, item);
+
     for (const el of [item, node]) {
-      el.onfocus = el.onmouseenter = () => node.classList.add('lit');
-      el.onblur = el.onmouseleave = () => node.classList.remove('lit');
+      el.onfocus = el.onmouseenter = () => focusStar(note.id);
+      el.onblur = el.onmouseleave = () => {
+        if (focusedStarId === note.id) clearStarFocus();
+      };
     }
   }
 
-  // ── 2b. Procedural Deep-Night Twinkling Starfield Canvas (Right Pane of Season Split) ──
+  // ── 2b. Procedural Night Sky: Drifting Atmosphere Folds + Twinkling Stars + Distance-Emitted Stardust ──
   const starCanvas = $('starfield-canvas');
+  let starPulseAlpha = 0;
+  let wakeStarsApi = null;
   if (starCanvas) {
     const sCtx = starCanvas.getContext('2d');
     let sSeed = 202612;
@@ -751,18 +809,92 @@
       return sSeed / 4294967296;
     };
     const starPalette = ['#eef5ff', '#d6e6ff', '#ffeec8', '#b8d7ff', '#ffffff'];
-    const stars = Array.from({ length: 168 }, () => ({
+    const stars = Array.from({ length: 176 }, () => ({
       x: sRand(),
       y: sRand(),
-      r: 0.45 + Math.pow(sRand(), 2.4) * 1.65,
-      baseAlpha: 0.25 + sRand() * 0.65,
-      speed: 0.65 + sRand() * 1.9,
+      r: 0.45 + Math.pow(sRand(), 2.35) * 1.65,
+      baseAlpha: 0.24 + sRand() * 0.66,
+      speed: 0.62 + sRand() * 1.85,
       phase: sRand() * Math.PI * 2,
       col: starPalette[Math.floor(sRand() * starPalette.length)],
-      cross: sRand() > 0.92,
+      cross: sRand() > 0.91,
     }));
 
-    let sw = 1, sh = 1, sVisible = false, sRaf = 0;
+    // Slow overlapping atmospheric curtains (atmosphere-background)
+    const curtains = [
+      { xBase: 0.24, width: 0.34, amp: 0.055, speed: 0.21, phase: 0.4, r: 44, g: 88, b: 158, alpha: 0.085 },
+      { xBase: 0.54, width: 0.40, amp: 0.065, speed: 0.16, phase: 2.1, r: 58, g: 112, b: 186, alpha: 0.105 },
+      { xBase: 0.78, width: 0.36, amp: 0.050, speed: 0.24, phase: 3.9, r: 52, g: 124, b: 142, alpha: 0.085 },
+      { xBase: 0.90, width: 0.30, amp: 0.042, speed: 0.19, phase: 5.2, r: 108, g: 138, b: 196, alpha: 0.065 },
+    ];
+
+    // Recycled fixed-size stardust trail pool emitted by pointer distance (build-interactive-particle-trail)
+    const TRAIL_POOL = 72;
+    const trail = Array.from({ length: TRAIL_POOL }, () => ({
+      alive: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: 1,
+      age: 0,
+      life: 0.75,
+      col: '#e8f1ff',
+    }));
+    let trailCursor = 0;
+    let prevTrail = null;
+
+    function spawnStardust(x, y) {
+      const p = trail[trailCursor];
+      trailCursor = (trailCursor + 1) % TRAIL_POOL;
+      const ang = sRand() * Math.PI * 2;
+      const spd = 4 + sRand() * 14;
+      p.alive = true;
+      p.x = x + (sRand() - 0.5) * 4;
+      p.y = y + (sRand() - 0.5) * 4;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = Math.sin(ang) * spd - 6;
+      p.r = 0.75 + sRand() * 1.45;
+      p.age = 0;
+      p.life = 0.58 + sRand() * 0.42;
+      p.col = sRand() > 0.36 ? '#dceeff' : '#ffe8ba';
+    }
+
+    if (starsPane) {
+      starsPane.addEventListener(
+        'pointermove',
+        (e) => {
+          if (paused() || atlas.dataset.atlasMode === 'topo') return;
+          const rect = starCanvas.getBoundingClientRect();
+          const cx = e.clientX - rect.left;
+          const cy = e.clientY - rect.top;
+          if (!prevTrail) {
+            prevTrail = { x: cx, y: cy };
+            return;
+          }
+          const dist = Math.hypot(cx - prevTrail.x, cy - prevTrail.y);
+          const count = Math.min(8, Math.floor(dist / 12));
+          if (count > 0) {
+            for (let i = 1; i <= count; i++) {
+              const frac = i / count;
+              spawnStardust(
+                prevTrail.x + (cx - prevTrail.x) * frac,
+                prevTrail.y + (cy - prevTrail.y) * frac
+              );
+            }
+            prevTrail.x = cx;
+            prevTrail.y = cy;
+            wakeStars();
+          }
+        },
+        { passive: true }
+      );
+      const resetTrail = () => { prevTrail = null; };
+      starsPane.addEventListener('pointerleave', resetTrail);
+      starsPane.addEventListener('pointercancel', resetTrail);
+    }
+
+    let sw = 1, sh = 1, sVisible = false, sRaf = 0, sLastNow = 0;
 
     function resizeStars() {
       sw = Math.max(1, starCanvas.clientWidth || atlas.clientWidth || 800);
@@ -776,23 +908,52 @@
 
     function drawStars(now, once) {
       sRaf = 0;
+      const dt = sLastNow ? Math.min(0.05, Math.max(0.001, ((now || performance.now()) - sLastNow) / 1000)) : 0.016;
+      sLastNow = now || performance.now();
       sCtx.clearRect(0, 0, sw, sh);
 
-      // Soft midnight cedar-blue nebula wash anchoring the constellation map
-      const neb = sCtx.createRadialGradient(sw * 0.72, sh * 0.42, sw * 0.04, sw * 0.72, sh * 0.42, Math.max(sw, sh) * 0.62);
-      neb.addColorStop(0, 'rgba(56, 105, 184, 0.20)');
-      neb.addColorStop(0.45, 'rgba(53, 73, 91, 0.12)');
-      neb.addColorStop(1, 'rgba(17, 25, 36, 0)');
+      const isPaused = paused();
+      const t = isPaused ? 0 : sLastNow * 0.001;
+
+      // 1. Slow atmospheric luminous light curtains (atmosphere-background)
+      sCtx.save();
+      sCtx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < curtains.length; i++) {
+        const c = curtains[i];
+        const drift = isPaused ? 0 : Math.sin(t * c.speed + c.phase) * c.amp;
+        const breathe = isPaused ? 1 : 0.86 + 0.14 * Math.sin(t * (c.speed * 1.4) + c.phase);
+        const cx = (c.xBase + drift) * sw;
+        const halfW = c.width * sw * 0.5;
+        const grad = sCtx.createRadialGradient(cx, sh * 0.78, halfW * 0.08, cx, sh * 0.55, Math.max(halfW * 1.45, sh * 0.78));
+        const a = (c.alpha * breathe + starPulseAlpha * 0.035).toFixed(3);
+        grad.addColorStop(0, `rgba(${c.r}, ${c.g}, ${c.b}, ${a})`);
+        grad.addColorStop(0.52, `rgba(${c.r}, ${c.g}, ${c.b}, ${(Number(a) * 0.42).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${c.r}, ${c.g}, ${c.b}, 0)`);
+        sCtx.fillStyle = grad;
+        sCtx.fillRect(0, 0, sw, sh);
+      }
+
+      // Focal nebula glow anchoring lower-right constellation quadrant
+      const neb = sCtx.createRadialGradient(sw * 0.74, sh * 0.52, sw * 0.04, sw * 0.74, sh * 0.52, Math.max(sw, sh) * 0.60);
+      neb.addColorStop(0, `rgba(62, 118, 202, ${(0.18 + starPulseAlpha * 0.08).toFixed(3)})`);
+      neb.addColorStop(0.46, 'rgba(50, 74, 102, 0.10)');
+      neb.addColorStop(1, 'rgba(14, 22, 34, 0)');
       sCtx.fillStyle = neb;
       sCtx.fillRect(0, 0, sw, sh);
+      sCtx.restore();
 
-      const t = paused() ? 0 : (now || 0) * 0.001;
+      if (starPulseAlpha > 0.004) {
+        starPulseAlpha *= Math.exp(-3.2 * dt);
+        if (starPulseAlpha < 0.004) starPulseAlpha = 0;
+      }
+
+      // 2. Twinkling deep-night starfield
       for (let i = 0; i < stars.length; i++) {
         const st = stars[i];
         const sx = st.x * sw;
         const sy = st.y * sh;
-        const tw = paused() ? 0.85 : 0.52 + 0.48 * Math.sin(t * st.speed + st.phase);
-        const alpha = st.baseAlpha * tw;
+        const tw = isPaused ? 0.85 : 0.52 + 0.48 * Math.sin(t * st.speed + st.phase);
+        const alpha = Math.min(1, st.baseAlpha * tw + starPulseAlpha * 0.18);
         sCtx.globalAlpha = alpha;
         sCtx.fillStyle = st.col;
         sCtx.beginPath();
@@ -812,20 +973,49 @@
           sCtx.stroke();
         }
       }
+
+      // 3. Distance-emitted interactive stardust motes
+      if (isPaused) {
+        for (let i = 0; i < TRAIL_POOL; i++) trail[i].alive = false;
+      } else {
+        for (let i = 0; i < TRAIL_POOL; i++) {
+          const p = trail[i];
+          if (!p.alive) continue;
+          p.age += dt;
+          if (p.age >= p.life) {
+            p.alive = false;
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.exp(-2.2 * dt);
+          p.vy *= Math.exp(-2.2 * dt);
+          const u = p.age / p.life;
+          const a = Math.sin(Math.min(1, u * 4) * Math.PI * 0.5) * Math.pow(1 - u, 1.45) * 0.82;
+          sCtx.globalAlpha = a;
+          sCtx.fillStyle = p.col;
+          sCtx.beginPath();
+          sCtx.arc(p.x, p.y, p.r * (1 - u * 0.35), 0, Math.PI * 2);
+          sCtx.fill();
+        }
+      }
       sCtx.globalAlpha = 1;
 
-      if (!once && sVisible && !document.hidden && !paused()) {
+      if (!once && sVisible && !document.hidden && !isPaused && atlas.dataset.atlasMode !== 'topo') {
         sRaf = requestAnimationFrame(drawStars);
+      } else {
+        sLastNow = 0;
       }
     }
 
     function wakeStars() {
-      if (sVisible && !document.hidden && !paused() && !sRaf) {
+      if (sVisible && !document.hidden && !paused() && atlas.dataset.atlasMode !== 'topo' && !sRaf) {
         sRaf = requestAnimationFrame(drawStars);
       } else {
         drawStars(performance.now(), true);
       }
     }
+    wakeStarsApi = wakeStars;
 
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(resizeStars).observe(starCanvas);
@@ -836,13 +1026,14 @@
         if (!sVisible && sRaf) {
           cancelAnimationFrame(sRaf);
           sRaf = 0;
+          sLastNow = 0;
         } else if (sVisible) {
           wakeStars();
         }
       }, { threshold: 0.02 }).observe(atlas);
     }
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && sRaf) { cancelAnimationFrame(sRaf); sRaf = 0; }
+      if (document.hidden && sRaf) { cancelAnimationFrame(sRaf); sRaf = 0; sLastNow = 0; }
       else if (!document.hidden && sVisible) wakeStars();
     });
     window.addEventListener('garden:motionchange', wakeStars);
@@ -850,50 +1041,138 @@
     resizeStars();
   }
 
-  // ── 2c. Bidirectional Sync between <motion-season-split> and #sky-toggle ──
+  // ── 2c. 3-State Cycle Controller: 1) 纯等高线 (Default) -> 2) 手稿星图 -> 3) 等高×星空对半分 ──
   const atlasSplit = $('atlas-split');
   const coordTag = $('atlas-coord-tag');
-  let skyOpen = false;
+  const splitCaption = $('atlas-split-caption');
+  const ATLAS_MODES = ['topo', 'stars', 'split'];
+  const MODE_META = {
+    topo: {
+      idx: 0,
+      split: 100,
+      solo: 'left',
+      nextLabel: '✧ 切换星图',
+      ariaCurrent: '纯等高线',
+      caption: '纯等高线视图 · 点击地形释放测绘扫波，点右上角切换手稿星图',
+    },
+    stars: {
+      idx: 1,
+      split: 0,
+      solo: 'right',
+      nextLabel: '◫ 切换对分',
+      ariaCurrent: '手稿星图',
+      caption: '手稿知识星图 · 悬停星点聚焦双链与星尘，点右上角进入对半分',
+    },
+    split: {
+      idx: 2,
+      split: 50,
+      solo: null,
+      nextLabel: '◎ 回到等高',
+      ariaCurrent: '等高星空对半分',
+      caption: '光影对半分 · 左右拖动弹性分界或双击居中，再点回到纯等高线',
+    },
+  };
 
-  function syncAtlasSplitUi(pct) {
-    const rounded = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)));
-    skyOpen = rounded <= 20;
-    atlas.classList.toggle('star-focus', skyOpen);
-    atlas.classList.toggle('star-view', skyOpen);
-    atlas.classList.toggle('topo-narrow', rounded < 36);
-    atlas.classList.toggle('topo-focus', rounded >= 68);
-    atlas.classList.toggle('sky-index-open', rounded <= 14);
-    if (sky) sky.inert = rounded >= 95;
-    if (topoBody) topoBody.inert = rounded <= 5;
-    skyToggle.setAttribute('aria-pressed', String(skyOpen));
-    setGlassLabel(skyToggle, skyOpen ? '回到等高对分' : '✧ 展开星图');
-    if (coordTag) {
-      const yearText = window.GardenTopographyYear ? window.GardenTopographyYear() : '2022';
-      coordTag.textContent = `等高 ${rounded}% · 星空 ${100 - rounded}% · ${yearText}`;
+  let atlasMode = 'topo';
+  let currentSplitPct = 100;
+  let revealTimer = 0;
+
+  function syncAtlasTag() {
+    if (!coordTag) return;
+    const yearText = window.GardenTopographyYear ? window.GardenTopographyYear() : '2022';
+    if (atlasMode === 'topo') {
+      coordTag.textContent = `等高 · 100% · ${yearText}`;
+    } else if (atlasMode === 'stars') {
+      coordTag.textContent = `星空 · ${String(notes.length).padStart(2, '0')} 篇星点`;
+    } else {
+      coordTag.textContent = `等高 ${currentSplitPct}% · 星空 ${100 - currentSplitPct}% · ${yearText}`;
     }
   }
+  window.GardenAtlasSyncTag = syncAtlasTag;
 
-  function showSky(on) {
-    skyOpen = !!on;
-    const targetPct = skyOpen ? 0 : 48;
-    if (atlasSplit && typeof atlasSplit.springTo === 'function') {
-      atlasSplit.springTo(targetPct);
-    } else if (atlasSplit) {
-      atlasSplit.setAttribute('split', String(targetPct));
+  function syncAtlasUi(pct) {
+    const rounded = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)));
+    currentSplitPct = rounded;
+    const meta = MODE_META[atlasMode] || MODE_META.topo;
+    const inStars = atlasMode === 'stars' || (atlasMode === 'split' && rounded <= 18);
+    const inTopo = atlasMode === 'topo' || (atlasMode === 'split' && rounded >= 68);
+
+    atlas.dataset.atlasMode = atlasMode;
+    atlas.classList.toggle('star-focus', inStars);
+    atlas.classList.toggle('star-view', inStars);
+    atlas.classList.toggle('topo-narrow', atlasMode === 'stars' || (atlasMode === 'split' && rounded < 36));
+    atlas.classList.toggle('topo-focus', inTopo);
+    atlas.classList.toggle('sky-index-open', atlasMode === 'stars' || (atlasMode === 'split' && rounded <= 14));
+
+    if (sky) sky.inert = atlasMode === 'topo' || rounded >= 95;
+    if (topoBody) topoBody.inert = atlasMode === 'stars' || rounded <= 5;
+
+    if (skyToggle) {
+      skyToggle.removeAttribute('aria-pressed');
+      skyToggle.dataset.atlasMode = atlasMode;
+      setGlassLabel(skyToggle, meta.nextLabel);
+      skyToggle.setAttribute('aria-label', `${meta.nextLabel}（当前：${meta.ariaCurrent}）`);
+      const pips = skyToggle.querySelectorAll('.atlas-mode-pips .pip');
+      pips.forEach((pip, idx) => pip.classList.toggle('is-active', idx === meta.idx));
     }
-    syncAtlasSplitUi(targetPct);
+
+    if (splitCaption) splitCaption.textContent = meta.caption;
+    syncAtlasTag();
+  }
+
+  function setAtlasMode(nextMode, opts) {
+    if (!MODE_META[nextMode]) return;
+    const prevMode = atlasMode;
+    atlasMode = nextMode;
+    const meta = MODE_META[nextMode];
+    clearStarFocus();
+
+    if (atlasSplit) {
+      if (meta.solo) atlasSplit.setAttribute('solo', meta.solo);
+      else atlasSplit.removeAttribute('solo');
+
+      if (typeof atlasSplit.springTo === 'function') {
+        atlasSplit.springTo(meta.split, opts);
+      } else {
+        atlasSplit.setAttribute('split', String(meta.split));
+      }
+    }
+
+    syncAtlasUi(meta.split);
+
+    if (nextMode === 'stars') {
+      starPulseAlpha = 1;
+      wakeStarsApi?.();
+      clearTimeout(revealTimer);
+      atlas.classList.remove('is-stars-entering');
+      if (!paused() && !(opts && opts.instant)) {
+        void atlas.offsetWidth;
+        atlas.classList.add('is-stars-entering');
+        revealTimer = setTimeout(() => atlas.classList.remove('is-stars-entering'), 900);
+      }
+    } else if (nextMode === 'split') {
+      starPulseAlpha = 0.55;
+      wakeStarsApi?.();
+    } else if (nextMode === 'topo' && prevMode !== 'topo' && !(opts && opts.instant)) {
+      window.GardenTopographyPulse?.();
+    }
   }
 
   if (atlasSplit) {
     atlasSplit.addEventListener('split-change', (e) => {
       const pct = e?.detail?.split;
-      if (typeof pct === 'number') syncAtlasSplitUi(pct);
+      if (typeof pct === 'number') syncAtlasUi(pct);
     });
   }
 
   sky.hidden = false;
-  syncAtlasSplitUi(atlasSplit ? Number(atlasSplit.getAttribute('split') || 48) : 48);
-  skyToggle.onclick = () => showSky(!skyOpen);
+  setAtlasMode('topo', { instant: true });
+  if (skyToggle) {
+    skyToggle.onclick = () => {
+      const nextIdx = (ATLAS_MODES.indexOf(atlasMode) + 1) % ATLAS_MODES.length;
+      setAtlasMode(ATLAS_MODES[nextIdx]);
+    };
+  }
 
   // ── 3. Full-Site Search with Single-Step Exact Craft Location ──
   const finder = $('finder');
@@ -935,8 +1214,8 @@
     $('audio-toggle')?.click();
     $('audio-toggle')?.focus({ preventScroll: true });
   });
-  add('星图', '知识星图', '关系 双链 星空 测绘 三维升空', () => {
-    showSky(true);
+  add('星图', '知识星图', '关系 双链 星空 测绘 三态切换', () => {
+    setAtlasMode('stars');
     jump(skyToggle);
   });
   experiments.forEach((exp, i) =>

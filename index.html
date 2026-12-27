@@ -431,13 +431,21 @@
             <span class="kicker-dot" aria-hidden="true"></span>
             卷四 · 山谷等高与知识星图
           </span>
-          <button id="sky-toggle" aria-pressed="false" aria-controls="atlas-split"><strong data-ink="✧ 展开星图">✧ 展开星图</strong></button>
+          <button id="sky-toggle" type="button" aria-controls="atlas-split" aria-label="✧ 切换星图（当前：纯等高线）">
+            <span class="atlas-mode-pips" aria-hidden="true">
+              <span class="pip is-active"></span>
+              <span class="pip"></span>
+              <span class="pip"></span>
+            </span>
+            <strong data-ink="✧ 切换星图">✧ 切换星图</strong>
+          </button>
         </div>
 
         <motion-season-split
           id="atlas-split"
           class="atlas-season-split"
-          split="48"
+          split="100"
+          solo="left"
           left-label="等高 · 地形"
           right-label="星空 · 星图"
           hint="按住查看百分比 · 左右滑动分割等高与星空 · 双击居中"
@@ -504,8 +512,8 @@
         </motion-season-split>
 
         <div class="folio-bar on-dark">
-          <span id="atlas-split-caption">左右滑动光影分界探索等高地形与知识星空，双击滑块回正</span>
-          <span id="atlas-coord-tag">等高 48% · 星空 52% · NODE 01</span>
+          <span id="atlas-split-caption">纯等高线视图 · 点击地形释放测绘扫波，点右上角切换手稿星图</span>
+          <span id="atlas-coord-tag">等高 · 100% · 2022</span>
         </div>
       </div>
     </section>

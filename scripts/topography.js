@@ -168,9 +168,13 @@
       }
       const tag = document.getElementById('atlas-coord-tag');
       if (tag) {
-        const splitEl = document.getElementById('atlas-split');
-        const splitPct = splitEl ? Math.round(Number(splitEl.split ?? splitEl.getAttribute('split') ?? 48)) : 48;
-        tag.textContent = `等高 ${splitPct}% · 星空 ${100 - splitPct}% · ${st.year}`;
+        if (typeof window.GardenAtlasSyncTag === 'function') {
+          window.GardenAtlasSyncTag();
+        } else {
+          const splitEl = document.getElementById('atlas-split');
+          const splitPct = splitEl ? Math.round(Number(splitEl.split ?? splitEl.getAttribute('split') ?? 100)) : 100;
+          tag.textContent = splitPct >= 98 ? `等高 · 100% · ${st.year}` : `等高 ${splitPct}% · 星空 ${100 - splitPct}% · ${st.year}`;
+        }
       }
 
       const paintContent = () => {
@@ -204,11 +208,15 @@
 
     function project(p, raised) {
       if (!raised) return [p[0] * w, p[1] * h];
-      const offsetX = w >= 900 ? 0.25 : 0.10;
-      const spanX = w >= 900 ? 0.60 : 0.72;
+      const portrait = w < 720;
+      const offsetX = w >= 900 ? 0.25 : portrait ? 0.06 : 0.10;
+      const spanX = w >= 900 ? 0.60 : portrait ? 0.78 : 0.72;
+      const baseY = portrait ? 0.30 : 0.47;
+      const spanY = portrait ? 0.34 : 0.43;
+      const ampZ = portrait ? 0.23 : 0.30;
       return [
         (offsetX + spanX * p[0] + 0.13 * p[1]) * w,
-        (0.47 - 0.18 * p[0] + 0.43 * p[1] - 0.30 * p[2]) * h,
+        (baseY - 0.14 * p[0] + spanY * p[1] - ampZ * p[2]) * h,
       ];
     }
 
@@ -369,7 +377,44 @@
 
     function stationCoord(st) {
       if (w >= 900) return st.coords;
+      if (w < 720) {
+        // Place stations in upper half on narrow portrait screens so they stay clearly visible above the observatory card
+        const rx = 0.16 + (st.coords[0] - 0.45) * 1.45;
+        const ry = 0.16 + (st.coords[1] - 0.25) * 0.52;
+        return [Math.max(0.14, Math.min(0.84, rx)), Math.max(0.15, Math.min(0.44, ry))];
+      }
       return [0.18 + (st.coords[0] - 0.5) * 1.65, st.coords[1]];
+    }
+
+    function drawDotGrid(alphaDot, alphaCross) {
+      const step = w < 640 ? 28 : 34;
+      const ox = (w % step) * 0.5;
+      const oy = (h % step) * 0.5;
+      ctx.fillStyle = `rgba(174, 212, 192, ${alphaDot})`;
+      let col = 0;
+      for (let gx = ox; gx < w; gx += step, col++) {
+        let row = 0;
+        for (let gy = oy; gy < h; gy += step, row++) {
+          if (col % 4 === 0 && row % 4 === 0) continue;
+          ctx.fillRect(gx - 0.6, gy - 0.6, 1.2, 1.2);
+        }
+      }
+      ctx.strokeStyle = `rgba(224, 210, 162, ${alphaCross})`;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      col = 0;
+      for (let gx = ox; gx < w; gx += step, col++) {
+        if (col % 4 !== 0) continue;
+        let row = 0;
+        for (let gy = oy; gy < h; gy += step, row++) {
+          if (row % 4 !== 0) continue;
+          ctx.moveTo(gx - 3, gy);
+          ctx.lineTo(gx + 3, gy);
+          ctx.moveTo(gx, gy - 3);
+          ctx.lineTo(gx, gy + 3);
+        }
+      }
+      ctx.stroke();
     }
 
     function lineLayer(raised, muted) {
@@ -396,6 +441,7 @@
     function buildBase() {
       ctx.fillStyle = '#0f1b15';
       ctx.fillRect(0, 0, w, h);
+      drawDotGrid(0.085, 0.14);
       lineLayer(false, mode === 1);
 
       if (mode === 1) {
@@ -435,10 +481,11 @@
         lineLayer(true, false);
 
         // Softly feather the raised relief edges into the surrounding valley floor
+        const portrait = w < 720;
         const cx = (w >= 900 ? 0.62 : 0.5) * w;
-        const cy = 0.54 * h;
+        const cy = (portrait ? 0.34 : 0.54) * h;
         const innerR = Math.min(w, h) * 0.28;
-        const outerR = Math.max(w, h) * (w >= 900 ? 0.44 : 0.62);
+        const outerR = Math.max(w, h) * (w >= 900 ? 0.44 : portrait ? 0.54 : 0.62);
         const edgeFade = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
         edgeFade.addColorStop(0, 'rgba(15, 27, 21, 0)');
         edgeFade.addColorStop(0.75, 'rgba(15, 27, 21, 0.28)');
@@ -548,6 +595,7 @@
         ctx.beginPath();
         ctx.arc(aim.x, aim.y, glowR, 0, Math.PI * 2);
         ctx.clip();
+        drawDotGrid(0.24, 0.36);
         const glow = ctx.createRadialGradient(aim.x, aim.y, 0, aim.x, aim.y, glowR);
         glow.addColorStop(0, 'rgba(235, 214, 156, 0.92)');
         glow.addColorStop(1, 'rgba(235, 214, 156, 0)');
@@ -588,20 +636,33 @@
           const active = i === selected;
 
           if (active) {
+            // Spatial AR reticle brackets + subtle halo (design-spatial-ar-readouts)
             ctx.beginPath();
-            ctx.arc(sx, sy, 14, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(230, 211, 156, 0.18)';
+            ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(230, 211, 156, 0.14)';
             ctx.fill();
+
+            ctx.strokeStyle = 'rgba(235, 214, 156, 0.62)';
+            ctx.lineWidth = 0.95;
+            const br = 11;
+            const arm = 4.2;
+            ctx.beginPath();
+            ctx.moveTo(sx - br, sy - br + arm); ctx.lineTo(sx - br, sy - br); ctx.lineTo(sx - br + arm, sy - br);
+            ctx.moveTo(sx + br - arm, sy - br); ctx.lineTo(sx + br, sy - br); ctx.lineTo(sx + br, sy - br + arm);
+            ctx.moveTo(sx - br, sy + br - arm); ctx.lineTo(sx - br, sy + br); ctx.lineTo(sx - br + arm, sy + br);
+            ctx.moveTo(sx + br - arm, sy + br); ctx.lineTo(sx + br, sy + br); ctx.lineTo(sx + br, sy + br - arm);
+            ctx.stroke();
           }
 
           ctx.fillStyle = active ? '#ebd69c' : '#a7beae';
           ctx.beginPath();
-          ctx.arc(sx, sy, active ? 5.2 : 3.4, 0, Math.PI * 2);
+          ctx.arc(sx, sy, active ? 4.8 : 3.2, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.font = `${active ? '500' : '400'} ${Math.max(16, Math.min(26, w * 0.022))}px "JetBrains Mono", monospace`;
+          const fontSize = Math.max(13, Math.min(24, w * 0.021));
+          ctx.font = `${active ? '500' : '400'} ${fontSize}px "JetBrains Mono", monospace`;
           ctx.fillStyle = active ? '#f8f2de' : '#a1b4a6';
-          ctx.fillText(st.year, sx - 20, sy - 15);
+          ctx.fillText(st.year, sx - fontSize * 1.15, sy - 16);
         });
       }
 
@@ -609,30 +670,68 @@
         const wx = wave.u * w;
         const wy = wave.v * h;
         const reach = Math.hypot(Math.max(wx, w - wx), Math.max(wy, h - wy));
-        const progress = (now - wave.start) / 1550;
+        const progress = (now - wave.start) / 1720;
         if (progress >= 1 || isMotionBlocked()) {
           wave = null;
           return;
         }
-        const r = (reach + 70) * progress;
-        ctx.strokeStyle = `rgba(230, 211, 156, ${(0.42 * (1 - progress)).toFixed(3)})`;
-        ctx.lineWidth = 0.85;
+        const r = (reach + 85) * progress;
+        const fade = 1 - Math.pow(progress, 1.35);
+        const rimW = Math.max(20, Math.min(34, Math.min(w, h) * 0.045));
+
+        // 3D Survey Scan dual-layer radial wavefront: sharp leading rim + luminous contour trail
+        ctx.save();
+        if (r > rimW) {
+          const trailGrad = ctx.createRadialGradient(wx, wy, Math.max(0, r - rimW * 2.8), wx, wy, r + rimW * 0.6);
+          trailGrad.addColorStop(0, 'rgba(138, 206, 188, 0)');
+          trailGrad.addColorStop(0.58, `rgba(142, 204, 186, ${(0.14 * fade).toFixed(3)})`);
+          trailGrad.addColorStop(0.86, `rgba(235, 214, 156, ${(0.24 * fade).toFixed(3)})`);
+          trailGrad.addColorStop(1, 'rgba(235, 214, 156, 0)');
+          ctx.fillStyle = trailGrad;
+          ctx.beginPath();
+          ctx.arc(wx, wy, r + rimW * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Retrace real contour linework segments inside the expanding survey band
+        const bandMin = Math.max(0, r - rimW * 1.9);
+        const bandMax = r + rimW * 0.55;
+        ctx.beginPath();
+        for (const seg of levels.values()) {
+          for (const [a, b] of seg) {
+            const p = project(a, mode === 1);
+            const distP = Math.hypot(p[0] - wx, p[1] - wy);
+            if (distP < bandMin || distP > bandMax) continue;
+            const q = project(b, mode === 1);
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(q[0], q[1]);
+          }
+        }
+        ctx.strokeStyle = `rgba(244, 228, 176, ${(0.78 * fade).toFixed(3)})`;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+
+        // Crisp leading rim circle
+        ctx.strokeStyle = `rgba(238, 220, 166, ${(0.62 * fade).toFixed(3)})`;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(wx, wy, Math.max(r, 0), 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
 
         for (const [u, v, s] of dust) {
           const dx = u * w - wx;
           const dy = v * h - wy;
           const d = Math.hypot(dx, dy);
           const lag = r - d;
-          if (lag < -25 || lag > 75) continue;
-          const crest = Math.exp(-((lag / 19) ** 2));
-          const wake = Math.exp(-(((lag - 31) / 26) ** 2));
-          const shift = (crest * (10 + s * 20) - wake * 5) / Math.max(d, 1);
-          ctx.globalAlpha = (crest + 0.27 * wake) * (0.4 + 0.6 * s);
-          ctx.fillStyle = s > 0.62 ? '#ebd69c' : '#a8d4c2';
-          ctx.fillRect(wx + dx * (1 + shift), wy + dy * (1 + shift), 1.15 + s, 1.15 + s);
+          if (lag < -25 || lag > 85) continue;
+          const normD = (d - r) / rimW;
+          const rim = Math.exp(-normD * normD * 2.8);
+          const wake = Math.exp(-(((lag - 34) / 28) ** 2));
+          const shift = (rim * (11 + s * 20) - wake * 5) / Math.max(d, 1);
+          ctx.globalAlpha = (rim + 0.34 * wake) * (0.42 + 0.58 * s) * fade;
+          ctx.fillStyle = s > 0.58 ? '#ebd69c' : '#9ed8c4';
+          ctx.fillRect(wx + dx * (1 + shift), wy + dy * (1 + shift), 1.2 + s, 1.2 + s);
         }
         ctx.globalAlpha = 1;
         schedule();
@@ -750,7 +849,7 @@
     });
 
     if (pulseBtn) {
-      pulseBtn.addEventListener('click', () => send(w >= 900 ? 0.68 : 0.5, 0.5));
+      pulseBtn.addEventListener('click', () => send(w >= 900 ? 0.68 : 0.5, w < 720 ? 0.32 : 0.5));
     }
 
     function syncMotion() {
@@ -816,6 +915,7 @@
     reducedMotion.addEventListener('change', syncMotion);
     window.GardenTopographySync = syncMotion;
     window.GardenTopographyAscend = ascendToSky;
+    window.GardenTopographyPulse = (u, v) => send(typeof u === 'number' ? u : (w >= 900 ? 0.62 : 0.5), typeof v === 'number' ? v : (w < 720 ? 0.32 : 0.5));
     window.GardenTopographyYear = () => stations[selected]?.year || '2022';
     window.GardenTopographyState = () => ({ mode, selected, ascent });
 

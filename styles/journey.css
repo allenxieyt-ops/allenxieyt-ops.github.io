@@ -504,6 +504,40 @@ html.motion-paused {
 
 #sky-toggle {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  min-height: 38px;
+}
+
+.atlas-mode-pips {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.atlas-mode-pips .pip {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(33, 48, 38, 0.28);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atlas-mode-pips .pip.is-active {
+  width: 13px;
+  border-radius: 999px;
+  background: #213026;
+}
+
+@media (pointer: coarse) {
+  #sky-toggle {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
 }
 
 .lab-stage {
@@ -1026,60 +1060,76 @@ html.motion-paused {
 
 @media (max-width: 980px) {
   .atlas-season-split {
-    min-height: clamp(460px, 68svh, 620px);
+    min-height: clamp(500px, 70svh, 660px);
   }
   #sky {
     grid-template-columns: 100%;
     align-content: center;
-    padding: 50px 16px 44px;
+    padding: 40px 16px 32px;
   }
   #atlas .sky-index {
     display: none;
   }
   #atlas.sky-index-open .sky-index {
-    display: block;
-    margin-top: 10px;
+    display: flex;
+    max-height: 215px;
+    margin-top: 6px;
+  }
+  #atlas.sky-index-open #sky-list {
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    padding-bottom: 24px;
+  }
+  #atlas.sky-index-open .sky-index h3 {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  #atlas.sky-index-open .sky-index > p {
+    display: none;
   }
   .observatory-stage-body {
-    padding: 50px 14px 44px;
+    padding: 20px 14px 20px;
     align-items: flex-end;
+    justify-content: center;
   }
-  /* On narrow mobile, show pure topography vs pure starfield at 50/50 split; reveal ledger cleanly when expanded right */
-  #atlas:not(.topo-focus) .observatory-ledger {
+  /* On mobile: show ledger cleanly in pure topo mode; hide bulky overlays in 50/50 split for clean elastic dragging */
+  #atlas:not(.topo-focus) .observatory-ledger,
+  #atlas[data-atlas-mode="split"] .observatory-ledger {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
     pointer-events: none;
   }
-  #atlas.topo-focus .observatory-ledger {
+  #atlas[data-atlas-mode="topo"] .observatory-ledger,
+  #atlas[data-atlas-mode="split"].topo-focus .observatory-ledger {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     pointer-events: auto;
   }
   .observatory-ledger {
-    width: min(100%, 340px);
-    padding: 16px;
+    width: min(100%, 360px);
+    padding: 15px 16px;
     gap: 10px;
   }
   .observatory-ledger .topo-hint {
     display: none;
   }
   .observatory-readout {
-    min-height: 92px;
+    min-height: 86px;
     padding-top: 10px;
   }
 }
 
 @media (max-width: 420px) {
   .atlas-season-split {
-    min-height: 440px;
+    min-height: 490px;
     border-radius: 14px;
   }
   .observatory-stage-body {
-    padding: 42px 10px 42px;
+    padding: 16px 10px 16px;
   }
   .observatory-ledger {
     width: 100%;
-    padding: 12px;
+    padding: 13px;
     gap: 8px;
   }
   .observatory-title {
@@ -1155,6 +1205,21 @@ html.motion-paused {
   padding-bottom: 6px;
 }
 
+#sky-list button {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+
+#sky-list button.is-lit {
+  background: rgba(177, 207, 181, 0.16);
+  color: #fff5c4;
+  border-bottom-color: rgba(235, 214, 156, 0.56);
+}
+
+#sky-list button.is-neighbor {
+  color: #e2f1ff;
+  border-bottom-color: rgba(154, 206, 240, 0.34);
+}
+
 #sky-map {
   position: relative;
   aspect-ratio: 1.28;
@@ -1168,9 +1233,24 @@ html.motion-paused {
   inset: 0;
   width: 100%;
   height: 100%;
-  stroke: #dcc89b99;
-  stroke-width: 0.23;
+  stroke: rgba(220, 200, 155, 0.58);
+  stroke-width: 0.24;
   stroke-dasharray: 1 0.62;
+}
+
+#sky-map svg line {
+  transition: opacity 220ms ease, stroke 220ms ease, stroke-width 220ms ease;
+}
+
+#sky-map.has-focus svg line {
+  opacity: 0.14;
+}
+
+#sky-map.has-focus svg line.lit {
+  opacity: 0.96;
+  stroke: #ffe7a8;
+  stroke-width: 0.42;
+  stroke-dasharray: none;
 }
 
 #sky-map button {
@@ -1181,6 +1261,22 @@ html.motion-paused {
   text-shadow: 0 2px 4px #04110b;
   white-space: nowrap;
   padding: 6px;
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+}
+
+#sky-map.has-focus button:not(.lit):not(.neighbor) {
+  opacity: 0.34;
+}
+
+#sky-map.has-focus button.neighbor {
+  opacity: 0.96;
+  color: #e6f2ff;
+}
+
+#sky-map button.lit {
+  opacity: 1;
+  color: #fff9e2;
+  transform: translate(-50%, -14px) scale(1.06);
 }
 
 #sky-map button::before {
@@ -1194,22 +1290,78 @@ html.motion-paused {
   box-shadow:
     0 0 0 7px #ffe4971a,
     0 0 18px 4px #f6cd6e99;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+
+#sky-map button[data-stage='bud']::before {
+  background: #edf5ff;
+  box-shadow:
+    0 0 0 7px rgba(210, 232, 255, 0.12),
+    0 0 18px 4px rgba(176, 214, 255, 0.56);
+}
+
+#sky-map button[data-stage='seed']::before {
+  background: #b8efe2;
+  box-shadow:
+    0 0 0 7px rgba(154, 228, 212, 0.12),
+    0 0 18px 4px rgba(132, 214, 198, 0.52);
 }
 
 #sky-map button.lit::before {
+  transform: scale(1.18);
   box-shadow:
     0 0 0 10px #ffd77b44,
     0 0 28px 8px #ffd77bcc;
 }
 
+#sky-map button.neighbor::before {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 8px rgba(178, 220, 255, 0.24),
+    0 0 22px 6px rgba(164, 214, 255, 0.72);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-paused) #atlas.is-stars-entering #sky-map button {
+    animation: star-node-arrive 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(80ms + var(--star-i, 0) * 42ms);
+  }
+  html:not(.motion-paused) #atlas.is-stars-entering #sky-list button {
+    animation: star-row-arrive 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(60ms + var(--star-i, 0) * 32ms);
+  }
+}
+
+@keyframes star-node-arrive {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -12px) scale(1);
+  }
+}
+
+@keyframes star-row-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (max-width: 980px) {
   #sky {
     grid-template-columns: 100%;
-    gap: 18px;
+    gap: 12px;
   }
   #sky-map {
     grid-row: 1;
-    max-width: 540px;
+    max-width: 440px;
     margin: auto;
   }
   #sky-map button {
