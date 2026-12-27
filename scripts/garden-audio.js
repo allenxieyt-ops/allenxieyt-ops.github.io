@@ -20,7 +20,9 @@
   let noiseBuf = null;
   let enabled = false;
   let wantAmbience = false;
+  let rainOn = false;
   let ambNodes = null;
+  let rainNodes = null;
   let activeVoices = 0;
   let lastCueAt = Object.create(null);
   const buttons = new Set();
@@ -112,6 +114,42 @@
     }
   }
 
+  function startRainNodes() {
+    if (!ctx || !noiseBuf || rainNodes) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+
+      const eaves = ctx.createBiquadFilter();
+      eaves.type = 'bandpass';
+      eaves.frequency.value = 540;
+      eaves.Q.value = 1.1;
+
+      const mist = ctx.createBiquadFilter();
+      mist.type = 'bandpass';
+      mist.frequency.value = 1650;
+      mist.Q.value = 0.75;
+
+      const rainBus = ctx.createGain();
+      rainBus.gain.value = 0.0001;
+
+      const gEaves = ctx.createGain();
+      gEaves.gain.value = 0.58;
+      const gMist = ctx.createGain();
+      gMist.gain.value = 0.34;
+
+      src.connect(eaves); eaves.connect(gEaves); gEaves.connect(rainBus);
+      src.connect(mist); mist.connect(gMist); gMist.connect(rainBus);
+      rainBus.connect(master);
+
+      src.start(0, 0.35);
+      rainNodes = { src, eaves, mist, rainBus };
+    } catch {
+      rainNodes = null;
+    }
+  }
+
   function syncPowerState() {
     buttons.forEach((btn) => {
       btn.setAttribute('aria-pressed', String(enabled));
@@ -128,13 +166,27 @@
       if (wantAmbience) {
         startAmbienceNodes();
         ambBus.gain.cancelScheduledValues(now);
-        ambBus.gain.setTargetAtTime(0.046, now, 0.45);
+        ambBus.gain.setTargetAtTime(rainOn ? 0.028 : 0.046, now, 0.45);
+      }
+      if (rainOn) {
+        startRainNodes();
+        if (rainNodes) {
+          rainNodes.rainBus.gain.cancelScheduledValues(now);
+          rainNodes.rainBus.gain.setTargetAtTime(0.052, now, 0.4);
+        }
+      } else if (rainNodes) {
+        rainNodes.rainBus.gain.cancelScheduledValues(now);
+        rainNodes.rainBus.gain.setTargetAtTime(0.0001, now, 0.25);
       }
     } else {
       master.gain.cancelScheduledValues(now);
       master.gain.setTargetAtTime(0.0001, now, 0.03);
       ambBus.gain.cancelScheduledValues(now);
       ambBus.gain.setTargetAtTime(0.0001, now, 0.03);
+      if (rainNodes) {
+        rainNodes.rainBus.gain.cancelScheduledValues(now);
+        rainNodes.rainBus.gain.setTargetAtTime(0.0001, now, 0.03);
+      }
       setTimeout(() => {
         if ((!enabled || isPaused()) && ctx && ctx.state === 'running') {
           ctx.suspend().catch(() => {});
@@ -338,6 +390,24 @@
       return true;
     }
 
+    if (cue === 'bell') {
+      // Soft Kyoto bronze furin discovery chime
+      if (!reserveVoice(620)) return false;
+      const base = (o.step === 2 ? 784 : o.step === 1 ? 659.25 : 587.33) * jitter;
+      [1, 2.756].forEach((ratio, idx) => {
+        const osc = c.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base * ratio, t);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.068 : 0.022, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (idx === 0 ? 0.56 : 0.24));
+        osc.connect(g); g.connect(sfxBus);
+        osc.start(t); osc.stop(t + 0.6);
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -359,6 +429,11 @@
 
   function enableAmbience(on) {
     wantAmbience = !!on;
+    syncPowerState();
+  }
+
+  function setRain(on) {
+    rainOn = !!on;
     syncPowerState();
   }
 
@@ -385,10 +460,12 @@
     toggle,
     play,
     enableAmbience,
+    setRain,
     bindButton,
     sync: syncPowerState,
     state: () => ({
       enabled,
+      rainOn,
       ctxState: ctx ? ctx.state : 'idle',
       activeVoices,
       wantAmbience,

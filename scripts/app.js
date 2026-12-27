@@ -367,7 +367,14 @@
     if (bodyEl) {
       bodyEl.scrollTop = 0;
       const cls = animate ? 'folio-enter' : '';
-      bodyEl.innerHTML = note.content
+      const vignetteSrc = note.vignette
+        || (/craft|glass|motion|ink/.test(note.id) ? './assets/illo-craft-vessel.svg' : './assets/illo-note-woodland.svg');
+      const vignetteHtml =
+        `<figure class="folio-vignette-wrap ${cls}" style="--enter-delay:95ms" aria-hidden="true">` +
+        `<img class="folio-vignette" src="${vignetteSrc}" alt="" width="240" height="120" decoding="async">` +
+        `<span class="folio-vignette-code">${escapeHTML(note.date)} · ${escapeHTML(note.stageLabel)}</span>` +
+        `</figure>`;
+      bodyEl.innerHTML = vignetteHtml + note.content
         .map((p, i) => `<p class="${cls}" style="--enter-delay:${125 + i * 60}ms">${escapeHTML(p)}</p>`)
         .join('');
     }
@@ -537,6 +544,7 @@
     if (window.GardenLiquidGlass) window.GardenLiquidGlass.onMotionChange();
     if (window.GardenPhotoRipplesSync) window.GardenPhotoRipplesSync();
     if (window.GardenPaintInkSync) window.GardenPaintInkSync();
+    if (window.GardenKyotoRain) window.GardenKyotoRain.sync();
   }
 
   function openNoteDialog(noteId, trigger) {
@@ -1025,6 +1033,11 @@
     window.GardenAudio.bindButton(audioToggle);
   }
 
+  const rainToggle = document.getElementById('rain-toggle');
+  if (rainToggle && window.GardenKyotoRain) {
+    window.GardenKyotoRain.bindButton(rainToggle);
+  }
+
   const motionToggle = document.getElementById('motion-toggle');
   if (motionToggle) {
     let userPaused = false;
@@ -1067,6 +1080,7 @@
       if (window.GardenPhotoRipplesSync) window.GardenPhotoRipplesSync();
       if (window.GardenTopographySync) window.GardenTopographySync();
       if (window.GardenScrollSync) window.GardenScrollSync();
+      if (window.GardenKyotoRain) window.GardenKyotoRain.sync();
       if (window.GardenFlashlight && userPaused) window.GardenFlashlight.clear();
     });
   }
@@ -1272,6 +1286,8 @@
   nearScene('atlas', () => window.GardenTopography.init(cfg.atlas));
   if (window.GardenScrollStory) {
     window.GardenScrollStory.initMaskedReveals();
+    window.GardenScrollStory.initOffscreenObserver();
+    window.GardenScrollStory.initWordScrubReveals();
     window.GardenScrollStory.initScrollAtmosphere();
   }
   if (initialHashNoteId && notesSection) {

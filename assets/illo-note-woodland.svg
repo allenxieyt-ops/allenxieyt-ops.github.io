@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120" fill="none" role="img" aria-label="松林山径与展开手稿半调版画">
+  <defs>
+    <pattern id="hl-wood-dots-light" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.85" fill="#233026" opacity="0.28"/>
+    </pattern>
+    <pattern id="hl-wood-dots-mid" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="1.15" fill="#1e2a21" opacity="0.44"/>
+    </pattern>
+  </defs>
+  <!-- Halftone mountain & mist planes -->
+  <path d="M16 92 C48 64, 84 58, 122 76 C158 54, 194 48, 226 84 L226 102 L16 102 Z" fill="url(#hl-wood-dots-light)"/>
+  <path d="M24 98 C64 78, 108 82, 148 94 C178 76, 204 78, 224 98 Z" fill="url(#hl-wood-dots-mid)"/>
+  <!-- Open-contour distant ridges -->
+  <path d="M18 90 C50 62, 86 56, 120 74" stroke="#1e2a21" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M132 68 C164 49, 196 46, 224 80" stroke="#1e2a21" stroke-width="1.3" stroke-linecap="round"/>
+  <!-- Kyoto black pine silhouette with open contours -->
+  <path d="M174 100 C176 80, 172 62, 162 46 C156 38, 146 34, 134 34" stroke="#1e2a21" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M168 68 C180 62, 192 58, 206 58" stroke="#1e2a21" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M114 38 C124 26, 144 24, 158 31 C166 24, 182 25, 190 36" fill="url(#hl-wood-dots-mid)" stroke="#1e2a21" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M182 54 C190 45, 204 45, 214 54" fill="url(#hl-wood-dots-mid)" stroke="#1e2a21" stroke-width="1.25" stroke-linecap="round"/>
+  <!-- Open scroll folio in foreground left -->
+  <path d="M36 96 L84 88 L98 96 L50 104 Z" fill="#f3efe2" stroke="#1e2a21" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M84 88 L112 91 L98 96" stroke="#1e2a21" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 96 L78 91 M54 99 L82 94" stroke="#1e2a21" stroke-width="0.9" stroke-linecap="round" opacity="0.65"/>
+  <!-- Quiet seal square & ground hairline -->
+  <rect x="206" y="20" width="12" height="12" rx="1.5" stroke="#8f3626" stroke-width="1.2"/>
+  <path d="M210 24 L214 28 M214 24 L210 28" stroke="#8f3626" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M12 104 L228 104" stroke="#1e2a21" stroke-width="0.9" stroke-dasharray="2 3" opacity="0.45"/>
+</svg>

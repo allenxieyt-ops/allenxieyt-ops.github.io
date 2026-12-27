@@ -358,6 +358,27 @@ html.motion-paused {
   overscroll-behavior: contain;
 }
 
+.finder-empty {
+  padding: 20px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  color: rgba(226, 232, 218, 0.72);
+  font-size: 13px;
+}
+
+.finder-empty img {
+  width: min(210px, 68%);
+  height: auto;
+  opacity: 0.9;
+}
+
+.finder-empty p {
+  margin: 0;
+}
+
 #hits button,
 #sky-list button {
   display: block;

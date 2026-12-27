@@ -278,7 +278,9 @@
               '    col *= mix(1.0, 0.85 + 0.25 * sqrt(max(luma, 0.0)), urushi);',
               '  }',
               '  outCol = col;',
-              '  outRough = clamp(0.88 + late * 0.13 + pores * 0.19 + (broad.b - 0.5) * 0.18 - rays * 0.08 + endgrain * 0.14 - urushi * 0.14, 0.35, 1.0);',
+              '  float wearZone = smoothstep(0.35, 0.85, abs(nrm.y)) * (0.45 + 0.55 * broad.r);',
+              '  outCol = mix(outCol, outCol * vec3(1.07, 1.04, 0.98), wearZone * 0.14);',
+              '  outRough = clamp(0.88 + late * 0.13 + pores * 0.19 + (broad.b - 0.5) * 0.18 - rays * 0.08 + endgrain * 0.14 - urushi * 0.14 - wearZone * 0.10, 0.32, 1.0);',
               '  outH = (-pores * 0.42 + fibres * 0.12 - late * 0.16 - checks * 0.24) * (1.0 - smoothstep(0.06, 0.22, poreFw));',
               '}'
             ].join('\n')
@@ -982,6 +984,485 @@
     };
   }
 
+  /* ── 8. Procedural Woven Cloth Maps & Angle-Integrated Noren (3d-cloth-material) ── */
+  function bakeClothMaps(T, preset) {
+    const isSilk = preset === 'silk';
+    const size = 256;
+    const NT = isSilk ? 30 : 24;
+    const warpRgb = isSilk ? [136, 118, 86] : [50, 68, 60];
+    const weftRgb = isSilk ? [184, 162, 112] : [42, 57, 52];
+    const twist = isSilk ? 0.0 : 0.14;
+    const normStr = isSilk ? 1.55 : 2.35;
+
+    const cCol = document.createElement('canvas');
+    const cNrm = document.createElement('canvas');
+    cCol.width = cCol.height = size;
+    cNrm.width = cNrm.height = size;
+    const gCol = cCol.getContext('2d');
+    const gNrm = cNrm.getContext('2d');
+    const imgCol = gCol.createImageData(size, size);
+    const imgNrm = gNrm.createImageData(size, size);
+    const heightField = new Float32Array(size * size);
+
+    function hash1(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    for (let y = 0; y < size; y++) {
+      const fy = (y / size) * NT;
+      const B = Math.floor(fy);
+      const vf = fy - B;
+      const weftTone = 0.89 + 0.22 * hash1(B * 17.3 + 5.1);
+      const weftW = 0.82 + 0.14 * hash1(B * 31.7);
+      for (let x = 0; x < size; x++) {
+        const fx = (x / size) * NT;
+        const A = Math.floor(fx);
+        const uf = fx - A;
+        const warpTone = 0.89 + 0.22 * hash1(A * 13.7 + 9.2);
+        const warpW = 0.82 + 0.14 * hash1(A * 29.3);
+
+        // Interlacement: 5-harness satin for silk, plain weave for linen
+        const warpOver = isSilk ? ((2 * A + B) % 5 !== 0) : (((A + B) & 1) === 0);
+        const du = Math.abs(uf - 0.5) * 2 / warpW;
+        const dv = Math.abs(vf - 0.5) * 2 / weftW;
+        const profU = du < 1 ? Math.sqrt(Math.max(0, 1 - du * du)) : 0;
+        const profV = dv < 1 ? Math.sqrt(Math.max(0, 1 - dv * dv)) : 0;
+
+        // Thread crossing arch + spun-yarn twist for organic linen
+        const archU = warpOver ? 0.65 + 0.35 * Math.sin(vf * Math.PI) : 0.25 + 0.35 * (1 - Math.sin(vf * Math.PI));
+        const archV = !warpOver ? 0.65 + 0.35 * Math.sin(uf * Math.PI) : 0.25 + 0.35 * (1 - Math.sin(uf * Math.PI));
+        const twU = twist * Math.sin(6.28318 * (4.0 * vf + 1.2 * uf));
+        const twV = twist * Math.sin(6.28318 * (4.0 * uf + 1.2 * vf));
+
+        const hU = profU * (archU + twU);
+        const hV = profV * (archV + twV);
+        const h = Math.max(hU, hV);
+        heightField[y * size + x] = h;
+
+        const isWeftTop = hV > hU ? 1 : 0;
+        const cavity = 0.54 + 0.46 * Math.min(1, h / 0.88);
+        const tone = isWeftTop ? weftTone : warpTone;
+        const blot = 0.94 + 0.12 * Math.sin(x * 0.05 + Math.cos(y * 0.04) * 2.0);
+        const base = isWeftTop ? weftRgb : warpRgb;
+        const idx = (y * size + x) * 4;
+        imgCol.data[idx] = Math.min(255, Math.max(0, Math.round(base[0] * tone * cavity * blot)));
+        imgCol.data[idx + 1] = Math.min(255, Math.max(0, Math.round(base[1] * tone * cavity * blot)));
+        imgCol.data[idx + 2] = Math.min(255, Math.max(0, Math.round(base[2] * tone * cavity * blot)));
+        imgCol.data[idx + 3] = 255;
+      }
+    }
+
+    for (let y = 0; y < size; y++) {
+      const ym = (y - 1 + size) % size;
+      const yp = (y + 1) % size;
+      for (let x = 0; x < size; x++) {
+        const xm = (x - 1 + size) % size;
+        const xp = (x + 1) % size;
+        const dx = (heightField[y * size + xp] - heightField[y * size + xm]) * normStr;
+        const dy = (heightField[yp * size + x] - heightField[ym * size + x]) * normStr;
+        const inv = 1 / Math.hypot(dx, dy, 1);
+        const idx = (y * size + x) * 4;
+        imgNrm.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+        imgNrm.data[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+        imgNrm.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        imgNrm.data[idx + 3] = 255;
+      }
+    }
+    gCol.putImageData(imgCol, 0, 0);
+    gNrm.putImageData(imgNrm, 0, 0);
+
+    const map = new T.CanvasTexture(cCol);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 8;
+
+    const normalMap = new T.CanvasTexture(cNrm);
+    normalMap.wrapS = normalMap.wrapT = T.RepeatWrapping;
+    normalMap.colorSpace = T.NoColorSpace;
+    normalMap.anisotropy = 8;
+
+    return { map, normalMap };
+  }
+
+  function createWovenNoren(T, linenMaps, rodMat, envTex) {
+    const group = new T.Group();
+    const map = linenMaps.map.clone();
+    const nrm = linenMaps.normalMap.clone();
+    map.repeat.set(3.2, 4.6);
+    nrm.repeat.set(3.2, 4.6);
+    map.needsUpdate = nrm.needsUpdate = true;
+
+    const clothMat = new T.MeshPhysicalMaterial({
+      map,
+      normalMap: nrm,
+      normalScale: new T.Vector2(1.1, 1.1),
+      color: 0x354842,
+      roughness: 0.90,
+      metalness: 0.0,
+      sheen: 0.58,
+      sheenRoughness: 0.56,
+      sheenColor: new T.Color(0x7c968b),
+      anisotropy: 0.0001,
+      side: T.DoubleSide,
+    });
+    if (envTex) {
+      clothMat.envMap = envTex;
+      clothMat.envMapIntensity = 0.36;
+    }
+
+    // Bamboo hanging rod & subtle end collars
+    const rod = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 1.06, 10), rodMat);
+    rod.rotation.z = Math.PI * 0.5;
+    rod.castShadow = true;
+    group.add(rod);
+
+    const panels = [];
+    const cols = 14, rows = 20;
+    const panelW = 0.44, panelH = 0.66;
+    for (let p = 0; p < 2; p++) {
+      const geo = new T.PlaneGeometry(panelW, panelH, cols, rows);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const baseX = new Float32Array(pos.count);
+      const restS = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        baseX[i] = pos.getX(i);
+        restS[i] = 0.5 - pos.getY(i) / panelH; // 0 at rod, 1 at hem
+        uv.setXY(i, (baseX[i] / panelW + 0.5), restS[i]);
+      }
+      const mesh = new T.Mesh(geo, clothMat);
+      mesh.position.set(p === 0 ? -0.245 : 0.245, -0.02, 0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      panels.push({ geo, pos, baseX, restS, phase: p * 1.15 });
+    }
+
+    // Angle-integrated fold curve (exact 3d-cloth-material rule: arc length = rest coordinate s)
+    function updatePanel(panel, t, windGain) {
+      const { geo, pos, baseX, restS, phase } = panel;
+      const stride = cols + 1;
+      const ds = panelH / rows;
+      for (let c = 0; c <= cols; c++) {
+        let y = 0, z = 0;
+        const xNorm = c / cols - 0.5;
+        const pleat = Math.sin(xNorm * 8.2 + phase) * 0.016;
+        for (let r = 0; r <= rows; r++) {
+          const idx = r * stride + c;
+          if (r > 0) {
+            const s = r / rows;
+            const env = s * s;
+            const sway = Math.sin(t * 1.65 + phase - s * 3.1 + xNorm * 1.6) * 0.24
+              + Math.sin(t * 2.85 + phase * 1.7 - s * 5.2) * 0.08;
+            const alpha = Math.max(-0.85, Math.min(0.85, (0.08 + sway * windGain) * env));
+            y -= ds * Math.cos(alpha);
+            z += ds * Math.sin(alpha);
+          }
+          // Subtle turned-under bottom hem thickness curl on final row
+          const hemCurl = r === rows ? 0.004 : 0;
+          pos.setXYZ(idx, baseX[idx], y, z + pleat * (restS[idx] * 0.85) + hemCurl);
+        }
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+
+    return {
+      group,
+      material: clothMat,
+      update(clock, rainW, blocked) {
+        const t = blocked ? 7.3 : clock;
+        const gain = 0.82 + (rainW || 0) * 0.55;
+        for (let i = 0; i < panels.length; i++) updatePanel(panels[i], t, gain);
+      },
+    };
+  }
+
+  /* ── 9. Camera-Correct Procedural Atmospheric Sky Dome (3d-sky-background) ── */
+  function createAtmosphericSky(T) {
+    const uniforms = {
+      uZenith: { value: new T.Color(0x1f3630) },
+      uMid: { value: new T.Color(0x3a5248) },
+      uHorizon: { value: new T.Color(0x889d8b) },
+      uSunDir: { value: new T.Vector3(0.45, 0.55, 0.45).normalize() },
+      uSunCol: { value: new T.Color(0xfff1d6) },
+      uNight: { value: 0.0 },
+      uRain: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uOpacity: { value: 0.0 },
+    };
+
+    const mat = new T.ShaderMaterial({
+      uniforms,
+      side: T.BackSide,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+      transparent: true,
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vDir = normalize(position);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'uniform vec3 uZenith, uMid, uHorizon, uSunDir, uSunCol;',
+        'uniform float uNight, uRain, uTime, uOpacity;',
+        'varying vec3 vDir;',
+        'float hash21(vec2 p){',
+        '  p = fract(p * vec2(234.34, 435.345));',
+        '  p += dot(p, p + 34.23);',
+        '  return fract(p.x * p.y);',
+        '}',
+        'float vnoise(vec2 p){',
+        '  vec2 i = floor(p); vec2 f = fract(p);',
+        '  vec2 u = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),',
+        '             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);',
+        '}',
+        'void main() {',
+        '  vec3 d = normalize(vDir);',
+        '  float h = clamp(d.y, 0.0, 1.0);',
+        '  vec3 sky = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));',
+        '  sky = mix(sky, uZenith, smoothstep(0.22, 0.82, h));',
+        '  // Keep lower hemisphere seamlessly blended with horizon mist',
+        '  sky = mix(sky, uHorizon * 0.52, smoothstep(0.0, -0.22, d.y));',
+        '  // Soft drifting wispy high clouds',
+        '  if (d.y > 0.03) {',
+        '    vec2 cuv = d.xz / (d.y + 0.22) * 1.15 + vec2(uTime * 0.008, uTime * 0.003);',
+        '    float cl = vnoise(cuv) * 0.6 + vnoise(cuv * 2.3 + 4.1) * 0.4;',
+        '    float mask = smoothstep(0.48 - uRain * 0.16, 0.84, cl) * smoothstep(0.03, 0.25, d.y) * (1.0 - smoothstep(0.75, 1.0, d.y));',
+        '    vec3 clCol = mix(uSunCol * 0.92, uHorizon * 0.85, 0.45 + uRain * 0.4);',
+        '    sky = mix(sky, clCol, mask * (0.28 + uRain * 0.26) * (1.0 - uNight * 0.55));',
+        '  }',
+        '  // Sun or moon disc + restrained Mie atmospheric halo aligned to scene sunDir',
+        '  float sd = max(0.0, dot(d, normalize(uSunDir)));',
+        '  float halo = pow(sd, 6.0) * (0.22 - uRain * 0.14) + pow(sd, 48.0) * (0.34 - uRain * 0.24);',
+        '  float disc = smoothstep(0.9985, 0.9994, sd) * (1.0 - uRain * 0.85);',
+        '  sky += uSunCol * (halo * (1.0 - uNight * 0.45) + disc * mix(1.35, 0.85, uNight));',
+        '  // Faint stars appearing cleanly in clear night sky',
+        '  if (uNight > 0.25 && d.y > 0.08 && uRain < 0.75) {',
+        '    vec2 sp = floor(d.xz / (d.y + 0.35) * 110.0);',
+        '    float st = hash21(sp);',
+        '    float tw = 0.65 + 0.35 * sin(uTime * 2.4 + st * 40.0);',
+        '    float star = step(0.9935, st) * smoothstep(0.08, 0.34, d.y) * smoothstep(0.25, 0.88, uNight) * (1.0 - uRain);',
+        '    sky += vec3(0.84, 0.91, 1.0) * star * tw * 0.85;',
+        '  }',
+        '  gl_FragColor = vec4(sky, uOpacity);',
+        '}'
+      ].join('\n'),
+    });
+
+    const dome = new T.Mesh(new T.SphereGeometry(52, 32, 18), mat);
+    dome.renderOrder = -10;
+    dome.frustumCulled = false;
+
+    const zA = new T.Color(0x1f362e), zB = new T.Color(0x28433c), zC = new T.Color(0x2b232a), zD = new T.Color(0x09131c);
+    const mA = new T.Color(0x415b4e), mB = new T.Color(0x526b5c), mC = new T.Color(0x6e4a3d), mD = new T.Color(0x142433);
+    const hA = new T.Color(0x95a996), hB = new T.Color(0xb6c0a6), hC = new T.Color(0xd28a58), hD = new T.Color(0x22384a);
+    const rainTint = new T.Color(0x2a373b);
+    const winTint = new T.Color(0x3a4a58);
+    const zenArr = [zA, zB, zC, zD], midArr = [mA, mB, mC, mD], horArr = [hA, hB, hC, hD];
+    const tmpDir = new T.Vector3();
+
+    return {
+      dome,
+      update(clock, camera, sunPos, sunCol, moodFloat, winterW, rainW, realW, blocked) {
+        dome.position.copy(camera.position);
+        dome.visible = realW > 0.02;
+        uniforms.uOpacity.value = realW;
+        if (!dome.visible) return;
+        const m = Math.max(0, Math.min(3, moodFloat));
+        const i0 = Math.floor(m), i1 = Math.min(3, i0 + 1), u = m - i0;
+        uniforms.uZenith.value.copy(zenArr[i0]).lerp(zenArr[i1], u);
+        uniforms.uMid.value.copy(midArr[i0]).lerp(midArr[i1], u);
+        uniforms.uHorizon.value.copy(horArr[i0]).lerp(horArr[i1], u);
+        if (winterW > 0.01) {
+          uniforms.uHorizon.value.lerp(winTint, winterW * 0.35);
+        }
+        if (rainW > 0.01) {
+          uniforms.uZenith.value.lerp(rainTint, rainW * 0.55);
+          uniforms.uHorizon.value.lerp(rainTint, rainW * 0.45);
+        }
+        tmpDir.copy(sunPos).normalize();
+        uniforms.uSunDir.value.copy(tmpDir);
+        uniforms.uSunCol.value.copy(sunCol);
+        uniforms.uNight.value = Math.max(0, Math.min(1, (m - 1.85) / 1.15));
+        uniforms.uRain.value = rainW || 0;
+        if (!blocked) uniforms.uTime.value = clock;
+      },
+    };
+  }
+
+  /* ── 10. Shallow Creek / Tsukubai Optical Water Basin (3d-ultra-realistic-water creek.md) ── */
+  function createShallowWaterBasin(T, radius) {
+    const uniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: new T.Vector3(0.4, 0.7, 0.5).normalize() },
+      uSunCol: { value: new T.Color(0xfff1d6) },
+      uSkyCol: { value: new T.Color(0x6e887a) },
+      uLanternCol: { value: new T.Color(0xffa44a) },
+      uLanternInt: { value: 0.6 },
+      uRain: { value: 0.0 },
+      uPulseAt: { value: -10.0 },
+    };
+
+    const mat = new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: [
+        'varying vec2 vUv;',
+        'varying vec3 vWorldPos;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'uniform float uTime, uLanternInt, uRain, uPulseAt;',
+        'uniform vec3 uSunDir, uSunCol, uSkyCol, uLanternCol;',
+        'varying vec2 vUv;',
+        'varying vec3 vWorldPos;',
+        'float ringWave(vec2 p, vec2 c, float t, float freq, float speed) {',
+        '  float d = length(p - c);',
+        '  float ph = d * freq - t * speed;',
+        '  return sin(ph) * exp(-d * 3.2);',
+        '}',
+        'void main() {',
+        '  vec2 p = vUv * 2.0 - 1.0;',
+        '  float r = length(p);',
+        '  if (r > 1.0) discard;',
+        '  // Shallow basin depth profile (deeper center -> crystal shallow stone rim)',
+        '  float depth = max(0.015, (1.0 - r * r) * 0.16);',
+        '  // Concentric capillary ripples from bamboo spout impact + click pulse + rain rings',
+        '  float h0 = ringWave(p, vec2(-0.08, 0.04), uTime, 22.0, 4.6) * 0.055;',
+        '  float h1 = ringWave(p, vec2(0.04, -0.05), uTime * 0.85, 16.0, 3.2) * 0.025;',
+        '  float age = max(0.0, uTime - uPulseAt);',
+        '  float pulse = exp(-age * 1.4) * sin(r * 28.0 - age * 11.0) * smoothstep(0.0, 0.12, age) * 0.11;',
+        '  float rainRing = 0.0;',
+        '  if (uRain > 0.02) {',
+        '    float cycA = fract(uTime * 0.92);',
+        '    float cycB = fract(uTime * 0.78 + 0.43);',
+        '    float dA = length(p - vec2(0.32, 0.24));',
+        '    float dB = length(p - vec2(-0.28, -0.34));',
+        '    rainRing += exp(-pow((dA - cycA * 0.75) * 16.0, 2.0)) * (1.0 - cycA) * 0.085 * uRain;',
+        '    rainRing += exp(-pow((dB - cycB * 0.72) * 16.0, 2.0)) * (1.0 - cycB) * 0.075 * uRain;',
+        '  }',
+        '  float h = h0 + h1 + pulse + rainRing;',
+        '  vec3 n = normalize(vec3(dFdx(h) * 26.0, 1.0, dFdy(h) * 26.0));',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  // Linear 3-channel Beer-Lambert shallow absorption (creek.md)',
+        '  vec3 absorb = exp(-depth * vec3(5.6, 2.8, 2.2));',
+        '  vec3 bedCol = vec3(0.11, 0.17, 0.14) * (0.75 + 0.25 * sin(p.x * 14.0 + p.y * 11.0));',
+        '  vec3 body = mix(vec3(0.03, 0.08, 0.07), bedCol * absorb, 0.65);',
+        '  // Schlick Fresnel (freshwater F0 = 0.02)',
+        '  float ndv = max(0.0, dot(n, V));',
+        '  float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 4.2);',
+        '  vec3 L = normalize(uSunDir);',
+        '  vec3 H = normalize(L + V);',
+        '  float spec = pow(max(0.0, dot(n, H)), 140.0) * 1.45;',
+        '  // Warm stone lantern reflection glint on grazing ripple facets',
+        '  vec3 lanDir = normalize(vec3(-3.1, 1.18, 2.2) - vWorldPos);',
+        '  vec3 Hl = normalize(lanDir + V);',
+        '  float lanSpec = pow(max(0.0, dot(n, Hl)), 42.0) * 0.55 * uLanternInt;',
+        '  vec3 col = mix(body, uSkyCol * 0.82, clamp(fresnel * 1.15, 0.08, 0.88));',
+        '  col += uSunCol * spec + uLanternCol * lanSpec;',
+        '  // Soft capillary rim highlight near basin edge',
+        '  col += vec3(0.18, 0.24, 0.22) * smoothstep(0.86, 0.99, r) * 0.35;',
+        '  gl_FragColor = vec4(col, 0.92);',
+        '}'
+      ].join('\n'),
+    });
+
+    const mesh = new T.Mesh(new T.CircleGeometry(radius, 36), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    return {
+      mesh,
+      triggerPulse(clock) {
+        uniforms.uPulseAt.value = clock;
+      },
+      update(clock, sunPos, sunCol, skyCol, lanternInt, rainW, blocked) {
+        if (!blocked) uniforms.uTime.value = clock;
+        uniforms.uSunDir.value.copy(sunPos).normalize();
+        uniforms.uSunCol.value.copy(sunCol);
+        uniforms.uSkyCol.value.copy(skyCol);
+        uniforms.uLanternInt.value = lanternInt;
+        uniforms.uRain.value = rainW || 0;
+      },
+    };
+  }
+
+  /* ── 11. Exterior-Only Kyoto Courtyard Rain Streaks (Zero draw calls when dry) ── */
+  function createCourtyardRain(T, opts) {
+    const count = opts && opts.mobile ? 180 : 340;
+    const pos = new Float32Array(count * 6);
+    const drops = [];
+    for (let i = 0; i < count; i++) {
+      let x = 0, z = 0;
+      // Place strictly outside the Machiya roof eaves so rain never enters the tatami room
+      for (let tries = 0; tries < 10; tries++) {
+        x = (Math.random() - 0.5) * 14.5;
+        z = (Math.random() - 0.5) * 13.0 + 1.2;
+        if (Math.abs(x) > 3.55 || z > 3.45 || z < -3.05) break;
+      }
+      drops.push({
+        x,
+        y: Math.random() * 6.5,
+        z,
+        speed: 6.2 + Math.random() * 3.4,
+        len: 0.28 + Math.random() * 0.24,
+      });
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    const mat = new T.LineBasicMaterial({
+      color: 0xc6dcd8,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const lines = new T.LineSegments(geo, mat);
+    lines.visible = false;
+    lines.frustumCulled = false;
+
+    return {
+      mesh: lines,
+      update(dt, rainW, visible, blocked) {
+        const show = visible && rainW > 0.02;
+        lines.visible = show;
+        if (!show) return;
+        mat.opacity = 0.34 * rainW;
+        const arr = geo.attributes.position.array;
+        for (let i = 0; i < count; i++) {
+          const d = drops[i];
+          if (!blocked) {
+            d.y -= d.speed * dt;
+            d.x -= 0.42 * dt;
+            if (d.y < 0.02) {
+              d.y = 6.2 + Math.random() * 1.4;
+              d.x += 0.42 * (6.4 / d.speed);
+            }
+          }
+          const k = i * 6;
+          arr[k] = d.x;
+          arr[k + 1] = d.y;
+          arr[k + 2] = d.z;
+          arr[k + 3] = d.x + 0.04;
+          arr[k + 4] = d.y + d.len;
+          arr[k + 5] = d.z + 0.02;
+        }
+        geo.attributes.position.needsUpdate = true;
+      },
+    };
+  }
+
   window.PavilionCraft = {
     bakeWoodNoiseField,
     buildStudioEnv,
@@ -990,5 +1471,10 @@
     createVolumetricShafts,
     createDepthSnow,
     createWagtail,
+    bakeClothMaps,
+    createWovenNoren,
+    createAtmosphericSky,
+    createShallowWaterBasin,
+    createCourtyardRain,
   };
 })();

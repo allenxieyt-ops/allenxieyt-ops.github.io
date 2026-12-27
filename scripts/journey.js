@@ -860,8 +860,18 @@
     if (q) results.sort((a, b) => rank(a) - rank(b));
     hits.replaceChildren();
     $('find-status').textContent = !results.length
-      ? '未找到内容，试试「翻书」「和纸」「蝴蝶」或「茶阁」。'
+      ? '未找到内容，试试「翻书」「和纸」「夜雨」或「茶阁」。'
       : (q ? results.length + ' 条结果' : '浏览花园') + '　·　↑ ↓ 选择　回车打开';
+    if (!results.length) {
+      const empty = document.createElement('div');
+      empty.className = 'finder-empty';
+      empty.innerHTML =
+        '<img src="./assets/illo-empty-search.svg" alt="" width="220" height="120" decoding="async">' +
+        '<p>空山未见墨迹，换一个关键词试试。</p>';
+      hits.append(empty);
+      hits.scrollTop = 0;
+      return;
+    }
     for (const entry of results) {
       const hit = button(hits, entry.title, () => {
         finder.close();
@@ -890,6 +900,7 @@
     window.GardenFallingLeavesSync?.();
     window.GardenLab3DSync?.();
     window.GardenLabOpticalSync?.();
+    window.GardenKyotoRain?.sync?.();
   };
 
   $('find-open').onclick = open;

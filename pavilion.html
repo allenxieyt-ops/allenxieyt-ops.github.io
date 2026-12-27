@@ -32,6 +32,8 @@
         <button type="button" data-season="fall" aria-pressed="true">秋枫</button>
         <button type="button" data-season="winter" aria-pressed="false">冬雪</button>
       </div>
+      <button type="button" id="pav-rain" class="pav-btn" aria-pressed="false" aria-label="开启或关闭庭院夜雨">雨</button>
+      <button type="button" id="pav-notes" class="pav-btn" aria-pressed="true" aria-label="显示或隐藏器物空间注记">注记</button>
       <button type="button" id="pav-res" class="pav-btn" aria-pressed="true" title="切换固定 200% Retina 渲染与自动分辨率">200%</button>
       <button type="button" id="pav-replay" class="pav-btn">重播折纸</button>
       <button type="button" id="pav-orbit" class="pav-btn" aria-pressed="false">自由环视</button>
@@ -54,7 +56,29 @@
     <button type="button" data-ch="2">03 茶案</button>
     <button type="button" data-ch="3">04 苔庭</button>
     <button type="button" data-ch="4">05 月夜</button>
+    <span class="pav-lens-readout" id="pav-lens-readout" aria-hidden="true">28mm</span>
   </nav>
+
+  <!-- Spatial Oriental Curatorial Callouts (design-spatial-ar-readouts) -->
+  <div class="pav-callouts" id="pav-callouts" aria-label="茶阁器物空间注记"></div>
+
+  <!-- Curatorial Inspection & 3-Mark Exploration Sheet (design-an-environmental-mystery) -->
+  <aside class="pav-inspect" id="pav-inspect" hidden role="dialog" aria-modal="false" aria-labelledby="pav-inspect-title">
+    <div class="pav-inspect-head">
+      <span class="pav-inspect-kicker" id="pav-inspect-kicker">ARTIFACT · 01</span>
+      <button type="button" class="pav-inspect-close" id="pav-inspect-close" aria-label="关闭器物志">×</button>
+    </div>
+    <h3 class="pav-inspect-title" id="pav-inspect-title"></h3>
+    <p class="pav-inspect-sub" id="pav-inspect-sub"></p>
+    <p class="pav-inspect-body" id="pav-inspect-body"></p>
+    <div class="pav-inspect-marks" id="pav-inspect-marks" aria-live="polite">
+      <span class="pav-marks-label">茶阁三印</span>
+      <span class="pav-seal-chip" data-mark="松">松</span>
+      <span class="pav-seal-chip" data-mark="茶">茶</span>
+      <span class="pav-seal-chip" data-mark="竹">竹</span>
+      <button type="button" class="pav-colophon-btn" id="pav-colophon-btn" hidden>展开别卷 ↗</button>
+    </div>
+  </aside>
 
   <!-- Free Orbit Hint Bar -->
   <div class="orbit-banner" id="orbit-banner" hidden>

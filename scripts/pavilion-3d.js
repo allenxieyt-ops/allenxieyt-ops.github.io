@@ -574,7 +574,43 @@
     color: 0x171413, roughness: 0.16, clearcoat: 0.92, clearcoatRoughness: 0.12,
   }));
   const matchaMat = patchIntroMat(new T.MeshStandardMaterial({ color: 0x4c7c32, roughness: 0.65 }));
-  const zabutonMat = patchIntroMat(new T.MeshStandardMaterial({ color: 0x3b493f, roughness: 0.92 }));
+  // Procedural Woven Cloth Maps (3d-cloth-material): plain-weave linen Zabuton + 5-harness satin silk Kakejiku mounting
+  const linenMaps = craft ? craft.bakeClothMaps(T, 'linen') : null;
+  const silkMaps = craft ? craft.bakeClothMaps(T, 'silk') : null;
+  if (linenMaps) {
+    linenMaps.map.repeat.set(3.5, 3.5);
+    linenMaps.normalMap.repeat.set(3.5, 3.5);
+  }
+  if (silkMaps) {
+    silkMaps.map.repeat.set(4.5, 9.0);
+    silkMaps.normalMap.repeat.set(4.5, 9.0);
+  }
+  const zabutonMat = patchIntroMat(new T.MeshPhysicalMaterial({
+    color: linenMaps ? 0xdde5dd : 0x3b493f,
+    map: linenMaps ? linenMaps.map : null,
+    normalMap: linenMaps ? linenMaps.normalMap : null,
+    normalScale: new T.Vector2(1.05, 1.05),
+    roughness: 0.90,
+    sheen: 0.62,
+    sheenRoughness: 0.56,
+    sheenColor: new T.Color(0x88a092),
+    anisotropy: 0.0001,
+    envMap: envTex || null,
+    envMapIntensity: 0.34,
+  }));
+  const kakejikuSilkMat = patchIntroMat(new T.MeshPhysicalMaterial({
+    color: silkMaps ? 0xe5dcc8 : 0x8f8262,
+    map: silkMaps ? silkMaps.map : null,
+    normalMap: silkMaps ? silkMaps.normalMap : null,
+    normalScale: new T.Vector2(0.65, 0.65),
+    roughness: 0.38,
+    sheen: 0.54,
+    sheenRoughness: 0.28,
+    sheenColor: new T.Color(0xedd9a6),
+    anisotropy: 0.85,
+    envMap: envTex || null,
+    envMapIntensity: 0.45,
+  }));
   const zabutonTasselMat = patchIntroMat(new T.MeshStandardMaterial({ color: 0xc29e5a, roughness: 0.7 }));
   const vermilionMat = patchIntroMat(new T.MeshStandardMaterial({ color: 0xa63122, roughness: 0.42 }));
   const kakejikuMat = patchIntroMat(new T.MeshStandardMaterial({ map: tex.kakejiku, roughness: 0.82 }));
@@ -649,6 +685,14 @@
   const panoCylinder = new T.Mesh(new T.CylinderGeometry(20.5, 20.5, 13.5, 48, 1, true), panoMat);
   panoCylinder.position.y = 5.4;
   scene.add(panoCylinder);
+
+  // Camera-correct Procedural Atmospheric Sky Dome (3d-sky-background) behind cedar silhouette
+  const skyDome = craft ? craft.createAtmosphericSky(T) : null;
+  if (skyDome) scene.add(skyDome.dome);
+
+  // Exterior-only Kyoto Courtyard Rain Streaks (zero draw calls when dry)
+  const courtyardRain = craft ? craft.createCourtyardRain(T, { mobile: isCompactDevice }) : null;
+  if (courtyardRain) scene.add(courtyardRain.mesh);
 
   // ── Architectural Origami Hinge Groups ──
   const house = new T.Group();
@@ -756,8 +800,9 @@
   ]);
   addMesh(backWallGrp.content, makeTaperedTube(tokoPostCurve, 20, 10, 0.068, 0.056), keyakiMat, 0, 0, 0);
 
-  // Silk-mounted Kakejiku Hanging Scroll featuring project's kyoto-ink-scroll.webp!
-  addMesh(backWallGrp.content, new T.PlaneGeometry(0.66, 1.38), kakejikuMat, -1.62, 1.54, -2.66, { cast: false });
+  // Silk-mounted Kakejiku Hanging Scroll featuring 5-harness satin brocade mat + kyoto-ink-scroll.webp
+  addMesh(backWallGrp.content, new T.BoxGeometry(0.74, 1.48, 0.012), kakejikuSilkMat, -1.62, 1.54, -2.67, { cast: false });
+  addMesh(backWallGrp.content, new T.PlaneGeometry(0.62, 1.32), kakejikuMat, -1.62, 1.54, -2.658, { cast: false });
   // Top hanging bar (Hasso), bottom turned cedar roller (Jiku) & brass end-caps
   addMesh(backWallGrp.content, new T.CylinderGeometry(0.012, 0.012, 0.70, 10), cedarDarkMat, -1.62, 2.23, -2.65, { rz: Math.PI * 0.5 });
   addMesh(backWallGrp.content, new T.CylinderGeometry(0.018, 0.018, 0.72, 12), keyakiMat, -1.62, 0.85, -2.65, { rz: Math.PI * 0.5 });
@@ -911,6 +956,14 @@
   rainChainGrp.visible = false;
   house.add(rainChainGrp);
 
+  // Woven Indigo Linen Veranda Noren (3d-cloth-material: angle-integrated fold wave, zero UV stretch)
+  const noren = craft && linenMaps ? craft.createWovenNoren(T, linenMaps, agedBambooMat, envTex) : null;
+  if (noren) {
+    noren.group.position.set(1.94, 2.46, 1.54);
+    noren.group.visible = false;
+    house.add(noren.group);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════
   // 5. CHABUDAI TEA TABLE, ZABUTON, TETSUBIN WITH STEAM, CHAWAN & ANDON
   // ═══════════════════════════════════════════════════════════════════════
@@ -929,19 +982,36 @@
   addMesh(tableGrp.content, new T.BoxGeometry(0.03, 0.032, 0.64), cedarDarkMat, -0.64, 0.56, -0.05);
   addMesh(tableGrp.content, new T.BoxGeometry(0.03, 0.032, 0.64), cedarDarkMat, 0.64, 0.56, -0.05);
 
-  // 4 Woven Linen Zabuton Floor Cushions with corner gold tassels
+  // 4 Sculpted Pillow-Beveled Linen Zabuton Cushions with center tuft & corner gold tassels (3d-cloth-material)
+  function makeZabutonGeo() {
+    const geo = new T.BoxGeometry(0.60, 0.088, 0.56, 12, 4, 12);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const nx = x / 0.30, nz = z / 0.28;
+      const edgeFade = Math.max(0.28, 1 - 0.52 * Math.pow(nx * nx, 2) - 0.52 * Math.pow(nz * nz, 2));
+      const tuft = 1 - 0.28 * Math.exp(-(nx * nx + nz * nz) * 7.5);
+      const puff = 1 + 0.24 * Math.cos(nx * Math.PI * 0.5) * Math.cos(nz * Math.PI * 0.5);
+      p.setXYZ(i, x * (0.96 + 0.04 * puff), y * edgeFade * puff * tuft, z * (0.96 + 0.04 * puff));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const zabutonGeo = makeZabutonGeo();
   for (const [zx, zz, ry] of [[-0.42, 0.84, 0.08], [0.46, 0.86, -0.11], [-0.46, -0.92, -0.06], [0.44, -0.94, 0.09]]) {
     const zg = new T.Group();
-    zg.position.set(zx, 0.495, zz);
+    zg.position.set(zx, 0.506, zz);
     zg.rotation.y = ry;
-    const cushion = new T.Mesh(new T.SphereGeometry(0.32, 18, 12), zabutonMat);
-    cushion.scale.set(1.06, 0.16, 0.98);
+    const cushion = new T.Mesh(zabutonGeo, zabutonMat);
     cushion.castShadow = cushion.receiveShadow = true;
     zg.add(cushion);
-    // Corner tassels
-    for (const [tx, tz] of [[-0.28, -0.26], [0.28, -0.26], [-0.28, 0.26], [0.28, 0.26]]) {
+    // Center tuft button + 4 corner silk tassels
+    const tuftDot = new T.Mesh(new T.SphereGeometry(0.015, 8, 6), zabutonTasselMat);
+    tuftDot.position.set(0, 0.036, 0);
+    zg.add(tuftDot);
+    for (const [tx, tz] of [[-0.29, -0.27], [0.29, -0.27], [-0.29, 0.27], [0.29, 0.27]]) {
       const ts = new T.Mesh(new T.SphereGeometry(0.018, 8, 6), zabutonTasselMat);
-      ts.position.set(tx, -0.01, tz);
+      ts.position.set(tx, -0.014, tz);
       zg.add(ts);
     }
     tableGrp.content.add(zg);
@@ -1110,6 +1180,14 @@
   const backEaveZ = ridgeZ - Math.cos(backSlopeAng) * backSlopeLen;
   const backEaveY = ridgeY - Math.sin(backSlopeAng) * backSlopeLen;
 
+  // Kasumidera 200% Under-Eave Joinery: Front/back purlin fascia (Kayaoi) & carved corbel bearing blocks (Hijiki)
+  addMesh(roofGrp.content, new T.BoxGeometry(roofW + 0.06, 0.075, 0.08), cedarDarkMat, 0, frontEaveY - 0.06, frontEaveZ - 0.05, { rx: frontSlopeAng });
+  addMesh(roofGrp.content, new T.BoxGeometry(roofW + 0.06, 0.075, 0.08), cedarDarkMat, 0, backEaveY - 0.06, backEaveZ + 0.05, { rx: -backSlopeAng });
+  for (const hx of [-2.62, -0.88, 0.88, 2.62]) {
+    addMesh(roofGrp.content, new T.BoxGeometry(0.16, 0.09, 0.34), keyakiMat, hx, 3.04, 2.48);
+    addMesh(roofGrp.content, new T.BoxGeometry(0.16, 0.09, 0.30), keyakiMat, hx, 3.04, 1.52);
+  }
+
   for (let i = 0; i < tileCols; i++) {
     const tx = lerp(-3.32, 3.32, i / (tileCols - 1));
     // Front barrel rib
@@ -1180,15 +1258,27 @@
     new T.Vector2(0.34, 0.34), new T.Vector2(0.26, 0.36), new T.Vector2(0.22, 0.22), new T.Vector2(0.0, 0.20),
   ];
   addMesh(tsukubaiGrp.content, new T.LatheGeometry(basinPts, 18), stoneMat, -1.95, 0.0, 2.85, { edge: true });
-  const waterMat = new T.MeshPhysicalMaterial({
-    color: 0x1d3a34, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05,
-  });
-  addMesh(tsukubaiGrp.content, new T.CircleGeometry(0.23, 22), waterMat, -1.95, 0.315, 2.85, { rx: -Math.PI * 0.5, cast: false });
-  const rippleRingMat = new T.MeshBasicMaterial({ color: 0xc8e4dc, transparent: true, opacity: 0.5, side: T.DoubleSide });
-  const waterRipple = new T.Mesh(new T.RingGeometry(0.03, 0.044, 24), rippleRingMat);
-  waterRipple.rotation.x = -Math.PI * 0.5;
-  waterRipple.position.set(-1.95, 0.319, 2.85);
-  tsukubaiGrp.content.add(waterRipple);
+  // Submerged dark Kyoto river pebbles visible through shallow water absorption
+  for (const [px, pz, pr] of [[-1.99, 2.82, 0.042], [-1.91, 2.89, 0.036], [-1.95, 2.86, 0.030], [-1.89, 2.81, 0.028]]) {
+    addMesh(tsukubaiGrp.content, makeNaturalStoneGeo(pr, pr * 0.45, pr * 0.88, px * 11), smoothStoneMat, px, 0.225, pz, { cast: false });
+  }
+  const shallowWater = craft ? craft.createShallowWaterBasin(T, 0.232) : null;
+  let waterRipple = null;
+  let rippleRingMat = null;
+  if (shallowWater) {
+    shallowWater.mesh.position.set(-1.95, 0.316, 2.85);
+    tsukubaiGrp.content.add(shallowWater.mesh);
+  } else {
+    const waterMat = new T.MeshPhysicalMaterial({
+      color: 0x1d3a34, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05,
+    });
+    addMesh(tsukubaiGrp.content, new T.CircleGeometry(0.23, 22), waterMat, -1.95, 0.315, 2.85, { rx: -Math.PI * 0.5, cast: false });
+    rippleRingMat = new T.MeshBasicMaterial({ color: 0xc8e4dc, transparent: true, opacity: 0.5, side: T.DoubleSide });
+    waterRipple = new T.Mesh(new T.RingGeometry(0.03, 0.044, 24), rippleRingMat);
+    waterRipple.rotation.x = -Math.PI * 0.5;
+    waterRipple.position.set(-1.95, 0.319, 2.85);
+    tsukubaiGrp.content.add(waterRipple);
+  }
   // Bamboo Kakehi water spout + arched pouring water stream + bamboo ladle (Hishaku)
   addMesh(tsukubaiGrp.content, new T.CylinderGeometry(0.034, 0.038, 0.72, 10), bambooMat, -2.36, 0.36, 2.72);
   addMesh(tsukubaiGrp.content, new T.CylinderGeometry(0.024, 0.026, 0.44, 10), bambooMat, -2.20, 0.58, 2.78, { rz: -1.32, ry: -0.32 });
@@ -1624,18 +1714,20 @@
     shojiMat.emissiveIntensity = lerp(A.shoji, B.shoji, u) + wWin * 0.14;
   }
 
-  // ── 5-Chapter Scroll Tour Camera Keyframes (Framed Around New Architectural Highlights) ──
+  // ── 5-Chapter Scroll Tour Camera Keyframes with Physical 36mm Full-Frame Focal Lengths (control-camera-lenses) ──
+  const SENSOR_H_MM = 20.25;
+  const focalToFov = (mm) => (2 * Math.atan(SENSOR_H_MM / (2 * mm)) * 180) / Math.PI;
   const KEYFRAMES = [
-    // 01 Engawa establishing: tiled gable eaves, rain chain, Tokonoma peek, black pine
-    { pos: new T.Vector3(3.65, 2.38, 6.55), target: new T.Vector3(0.05, 1.32, -0.15), fov: 38, mood: 0.0 },
-    // 02 Tokonoma, Chigaidana, Marumado & Yukimi-Shoji full interior composition
-    { pos: new T.Vector3(1.56, 1.50, 2.98), target: new T.Vector3(-0.48, 1.48, -1.92), fov: 39, mood: 1.0 },
-    // 03 Chabudai Tea Craft: tight hero shot of hobnail Tetsubin, Raku Chawan, whisk & folio
-    { pos: new T.Vector3(1.18, 1.52, 1.62), target: new T.Vector3(-0.02, 0.90, -0.02), fov: 31, mood: 1.6 },
-    // 04 Roji Moss Courtyard: Tsukubai water basin, Shishi-odoshi, multi-tier stone lantern & pine
-    { pos: new T.Vector3(-1.15, 1.78, 6.45), target: new T.Vector3(-1.55, 0.88, 2.25), fov: 38, mood: 2.35 },
-    // 05 Moonlit Finale: warm shoji & andon lantern silhouette beneath tiled eaves & dusk cedar grove
-    { pos: new T.Vector3(-4.35, 2.85, 6.85), target: new T.Vector3(0.1, 1.38, 0.0), fov: 40, mood: 3.0 },
+    // 01 Engawa establishing (29mm): tiled gable eaves, linen noren, rain chain, black pine
+    { pos: new T.Vector3(3.65, 2.38, 6.55), target: new T.Vector3(0.05, 1.32, -0.15), focalMm: 29, fov: focalToFov(29), mood: 0.0 },
+    // 02 Tokonoma, Chigaidana, Marumado & Yukimi-Shoji interior (28mm)
+    { pos: new T.Vector3(1.56, 1.50, 2.98), target: new T.Vector3(-0.48, 1.48, -1.92), focalMm: 28, fov: focalToFov(28), mood: 1.0 },
+    // 03 Chabudai Tea Craft close-up (38mm): hobnail Tetsubin, Raku Chawan, whisk & folio
+    { pos: new T.Vector3(1.18, 1.52, 1.62), target: new T.Vector3(-0.02, 0.90, -0.02), focalMm: 38, fov: focalToFov(38), mood: 1.6 },
+    // 04 Roji Moss Courtyard (30mm): optical shallow-water Tsukubai, Shishi-odoshi, stone lantern & pine
+    { pos: new T.Vector3(-1.15, 1.78, 6.45), target: new T.Vector3(-1.55, 0.88, 2.25), focalMm: 30, fov: focalToFov(30), mood: 2.35 },
+    // 05 Moonlit Finale (27mm): warm shoji & andon lantern silhouette beneath atmospheric night sky
+    { pos: new T.Vector3(-4.35, 2.85, 6.85), target: new T.Vector3(0.1, 1.38, 0.0), focalMm: 27, fov: focalToFov(27), mood: 3.0 },
   ];
   const camCurvePos = new T.CatmullRomCurve3(KEYFRAMES.map((k) => k.pos), false, 'centripetal');
   const camCurveTarget = new T.CatmullRomCurve3(KEYFRAMES.map((k) => k.target), false, 'centripetal');
@@ -1717,6 +1809,10 @@
     const chainT = smoothstep(5.0, 5.65, t);
     rainChainGrp.visible = chainT > 0.02;
     rainChainGrp.scale.set(1, Math.max(0.01, chainT), 1);
+    if (noren) {
+      noren.group.visible = chainT > 0.05;
+      noren.group.scale.set(1, Math.max(0.01, chainT), 1);
+    }
     leafInst.visible = t > 5.35;
     steamGroup.visible = t > 4.6;
     waterStream.visible = t > 4.2;
@@ -1780,9 +1876,251 @@
   const activePointers = new Map();
   let prevPinchDist = 0;
 
+  // ── Spatial Oriental Curatorial Callouts & 3-Mark Exploration Trail (design-spatial-ar-readouts + environmental-mystery) ──
+  const MARKS_STORAGE_KEY = 'qg_pavilion_marks_v1';
+  const VALID_MARKS = new Set(['松', '茶', '竹']);
+  const foundMarks = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(MARKS_STORAGE_KEY) || '[]');
+    if (Array.isArray(saved)) saved.forEach((m) => { if (VALID_MARKS.has(m)) foundMarks.add(m); });
+  } catch {}
+  function persistMarks() {
+    try { localStorage.setItem(MARKS_STORAGE_KEY, JSON.stringify([...foundMarks])); } catch {}
+  }
+
+  let steamBoostUntil = 0;
+  let lanternBoostUntil = 0;
+  let shishiForceUntil = 0;
+
+  const ARTIFACTS = [
+    {
+      id: 'scroll',
+      mark: '松',
+      kicker: 'TOKONOMA · 印记「松」',
+      label: '水墨挂轴',
+      title: '床之间 · 水墨松桥丝绸挂轴',
+      sub: '五枚缎丝绸裱边 · 榉木轴头 · 静谧花园卷一原稿',
+      body: '这幅悬于床之间的挂轴与主站卷一的湿墨松桥同源。裱边以五枚缎织纹法线与各向异性丝光勾勒，光线斜掠时可辨经纬走向。已拾取首枚印记「松」。',
+      anchor: new T.Vector3(-1.62, 1.62, -2.58),
+      hitRadius: 0.52,
+    },
+    {
+      id: 'kettle',
+      mark: '茶',
+      kicker: 'CHABUDAI · 印记「茶」',
+      label: '霰纹铁瓶',
+      title: '茶案 · 南部霰纹铸铁瓶',
+      sub: '铸铁凹凸霰纹 · 青铜盖钮 · 实时升腾茶烟',
+      body: '壶身以真导体金属反射模型承接左侧雪见障子的冷暖天光，轻触壶身便能见微烟缓缓舒卷。与案头乐烧抹茶碗、黑漆枣共构一席静默茶事。已拾取次枚印记「茶」。',
+      anchor: new T.Vector3(0.28, 1.06, -0.10),
+      hitRadius: 0.34,
+      onInteract() { steamBoostUntil = clock + 4.5; },
+    },
+    {
+      id: 'folio',
+      mark: null,
+      kicker: 'MANUSCRIPT · 案头手稿',
+      label: '案头卷册',
+      title: '静谧花园 · 案头手稿卷册',
+      sub: '楮皮和纸摊页 · 朱砂方印 · 零构建原生档案',
+      body: '摊开在榉木低案一角的是主站卷二的纸面缩影：每一篇想法按「萌芽 → 修枝 → 常青」慢慢生长，随时可返回主站翻开 3D 曲面实体书细读。',
+      anchor: new T.Vector3(-0.44, 0.92, -0.14),
+      hitRadius: 0.34,
+    },
+    {
+      id: 'tsukubai',
+      mark: '竹',
+      kicker: 'ROJI COURTYARD · 印记「竹」',
+      label: '蹲踞鹿威',
+      title: '苔庭 · 蹲踞水钵与竹制鹿威',
+      sub: '浅水三通道光学吸收 · 菲涅尔倒影 · 竹击拟音',
+      body: '清水自竹笕落入花岗岩水钵，水底暗石随深浅呈现线性光吸收与连续涟漪；一旁鹿威蓄水倾覆，叩石作响（开启右上角「声」可闻清越竹音）。已拾取末枚印记「竹」。',
+      anchor: new T.Vector3(-2.05, 0.48, 2.90),
+      hitRadius: 0.56,
+      onInteract() {
+        shishiForceUntil = clock + 1.1;
+        shallowWater?.triggerPulse(clock);
+        window.GardenAudio?.play('shishi');
+      },
+    },
+    {
+      id: 'lantern',
+      mark: null,
+      kicker: 'KASUGA LANTERN · 庭院石灯',
+      label: '春日石灯',
+      title: '苔庭 · 春日六角花岗岩石灯笼',
+      sub: '镂空火袋 · 暖焰明灭 · 白鹡鸰栖息处',
+      body: '六角镂空火袋在暮色与月夜里自动提亮，与茶阁暖色障子遥相呼应；庭中白鹡鸰常于石灯檐角与蹲踞钵沿之间往返轻跃。',
+      anchor: new T.Vector3(-3.10, 1.32, 2.20),
+      hitRadius: 0.52,
+      onInteract() {
+        lanternBoostUntil = clock + 4.5;
+        wagtail?.triggerHop();
+      },
+    },
+  ];
+
+  const HIDDEN_COLOPHON = {
+    kicker: 'SECRET COLOPHON · 三印齐聚已解锁',
+    title: '茶阁营造手记 · 静谧花园别卷',
+    sub: '松 · 茶 · 竹 三印归档完成',
+    body: '感谢你细细走过这座茶阁的每一处角落。它从一张 1:1 归档建筑平面图起步，不依赖任何构建工具与外部模型库，用纯手工代码折起六叠榻榻米、细组子雪见障子、蓝染麻布暖帘、霰纹铁瓶与一池浅水。愿这座静谧居所，在你疲惫时总能留出一盏安静的茶光。',
+  };
+
+  const calloutsWrap = document.getElementById('pav-callouts');
+  const inspectCard = document.getElementById('pav-inspect');
+  const inspectKicker = document.getElementById('pav-inspect-kicker');
+  const inspectTitle = document.getElementById('pav-inspect-title');
+  const inspectSub = document.getElementById('pav-inspect-sub');
+  const inspectBody = document.getElementById('pav-inspect-body');
+  const inspectClose = document.getElementById('pav-inspect-close');
+  const colophonBtn = document.getElementById('pav-colophon-btn');
+  const notesBtn = document.getElementById('pav-notes');
+  const rainBtn = document.getElementById('pav-rain');
+  const lensReadout = document.getElementById('pav-lens-readout');
+
+  let showCallouts = !isCompactDevice;
+  let activeArtifactId = null;
+  let rainActive = false;
+  let rainWeight = 0;
+
+  // Lightweight invisible raycast hit spheres for clicking 3D artifacts directly
+  const hitMeshes = [];
+  const hitGeo = new T.SphereGeometry(1, 8, 6);
+  const hitMat = new T.MeshBasicMaterial({ visible: false });
+  ARTIFACTS.forEach((art) => {
+    const m = new T.Mesh(hitGeo, hitMat);
+    m.position.copy(art.anchor);
+    m.scale.setScalar(art.hitRadius);
+    m.userData.artifactId = art.id;
+    scene.add(m);
+    hitMeshes.push(m);
+  });
+  const raycaster = new T.Raycaster();
+  const ndcClick = new T.Vector2();
+
+  const calloutEls = new Map();
+  if (calloutsWrap) {
+    ARTIFACTS.forEach((art) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pav-callout';
+      btn.dataset.artifact = art.id;
+      btn.innerHTML = `<span class="pav-callout-dot" aria-hidden="true"></span><span>${art.label}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        inspectArtifact(art.id);
+      });
+      calloutsWrap.appendChild(btn);
+      calloutEls.set(art.id, btn);
+    });
+  }
+
+  function syncMarkBadges() {
+    const chips = document.querySelectorAll('.pav-seal-chip');
+    chips.forEach((chip) => {
+      chip.classList.toggle('is-found', foundMarks.has(chip.dataset.mark));
+    });
+    ARTIFACTS.forEach((art) => {
+      const btn = calloutEls.get(art.id);
+      if (!btn) return;
+      btn.classList.toggle('is-found', !!(art.mark && foundMarks.has(art.mark)));
+      btn.classList.toggle('is-active', art.id === activeArtifactId);
+    });
+    if (colophonBtn) colophonBtn.hidden = foundMarks.size < 3;
+  }
+
+  function inspectArtifact(id) {
+    const art = ARTIFACTS.find((a) => a.id === id);
+    if (!art || !inspectCard) return;
+    activeArtifactId = id;
+    const isNewMark = !!(art.mark && !foundMarks.has(art.mark));
+    if (art.mark) {
+      foundMarks.add(art.mark);
+      persistMarks();
+    }
+    if (art.onInteract) art.onInteract();
+    if (isNewMark) {
+      window.GardenAudio?.play('bell', { step: foundMarks.size - 1 });
+    } else {
+      window.GardenAudio?.play('ripple', { step: 1 });
+    }
+    if (inspectKicker) inspectKicker.textContent = art.kicker;
+    if (inspectTitle) inspectTitle.textContent = art.title;
+    if (inspectSub) inspectSub.textContent = art.sub;
+    if (inspectBody) inspectBody.textContent = art.body;
+    inspectCard.hidden = false;
+    syncMarkBadges();
+  }
+
+  function openHiddenColophon() {
+    if (!inspectCard) return;
+    activeArtifactId = 'colophon';
+    if (inspectKicker) inspectKicker.textContent = HIDDEN_COLOPHON.kicker;
+    if (inspectTitle) inspectTitle.textContent = HIDDEN_COLOPHON.title;
+    if (inspectSub) inspectSub.textContent = HIDDEN_COLOPHON.sub;
+    if (inspectBody) inspectBody.textContent = HIDDEN_COLOPHON.body;
+    inspectCard.hidden = false;
+    window.GardenAudio?.play('bell', { step: 2 });
+    syncMarkBadges();
+  }
+
+  inspectClose?.addEventListener('click', () => {
+    if (inspectCard) inspectCard.hidden = true;
+    activeArtifactId = null;
+    syncMarkBadges();
+  });
+  colophonBtn?.addEventListener('click', openHiddenColophon);
+
+  function syncCalloutsToggle() {
+    calloutsWrap?.classList.toggle('is-hidden', !showCallouts);
+    notesBtn?.setAttribute('aria-pressed', String(showCallouts));
+  }
+  notesBtn?.addEventListener('click', () => {
+    showCallouts = !showCallouts;
+    syncCalloutsToggle();
+  });
+  syncCalloutsToggle();
+  syncMarkBadges();
+
+  function setRain(on) {
+    rainActive = !!on;
+    rainBtn?.setAttribute('aria-pressed', String(rainActive));
+    rainBtn?.classList.toggle('is-rain-on', rainActive);
+    window.GardenAudio?.setRain?.(rainActive);
+  }
+  rainBtn?.addEventListener('click', () => setRain(!rainActive));
+
+  const projEye = new T.Vector3();
+  const projNdc = new T.Vector3();
+  function updateCalloutProjections() {
+    if (!showCallouts || !introDone || !calloutsWrap) return;
+    const w = cssWidth || window.innerWidth;
+    const h = cssHeight || window.innerHeight;
+    for (let i = 0; i < ARTIFACTS.length; i++) {
+      const art = ARTIFACTS[i];
+      const el = calloutEls.get(art.id);
+      if (!el) continue;
+      projEye.copy(art.anchor).applyMatrix4(camera.matrixWorldInverse);
+      projNdc.copy(art.anchor).project(camera);
+      const inView = projEye.z < -0.55 && Math.abs(projNdc.x) <= 0.94 && Math.abs(projNdc.y) <= 0.88 && projNdc.z <= 1;
+      if (!inView) {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+        continue;
+      }
+      const x = (projNdc.x * 0.5 + 0.5) * w;
+      const y = (0.5 - projNdc.y * 0.5) * h;
+      el.style.transform = `translate3d(${(x - 14).toFixed(1)}px, ${(y - 16).toFixed(1)}px, 0)`;
+      el.style.opacity = '1';
+      el.style.pointerEvents = 'auto';
+    }
+  }
+
+  let downClient = null;
   canvas.addEventListener('pointerdown', (e) => {
-    if (introDone && !orbitMode && e.isPrimary && e.button === 0 && wagtail) {
-      wagtail.triggerHop();
+    if (e.isPrimary && e.button === 0) {
+      downClient = { x: e.clientX, y: e.clientY };
     }
     if (!orbitMode) return;
     canvas.setPointerCapture(e.pointerId);
@@ -1815,6 +2153,24 @@
     orbPrev = { x: e.clientX, y: e.clientY };
   });
   function releasePointer(e) {
+    if (introDone && downClient && e.isPrimary && e.type === 'pointerup') {
+      const moved = Math.hypot(e.clientX - downClient.x, e.clientY - downClient.y);
+      if (moved < 6) {
+        const rect = canvas.getBoundingClientRect();
+        ndcClick.set(
+          ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+          -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+        );
+        raycaster.setFromCamera(ndcClick, camera);
+        const hits = raycaster.intersectObjects(hitMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.artifactId) {
+          inspectArtifact(hits[0].object.userData.artifactId);
+        } else if (!orbitMode && wagtail) {
+          wagtail.triggerHop();
+        }
+      }
+    }
+    downClient = null;
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) prevPinchDist = 0;
     if (activePointers.size === 0) {
@@ -1895,15 +2251,17 @@
   let clock = 0;
   let last = 0;
 
-  // Synchronized Fixed 200% / Auto Retina Resize Pipeline (3d-retina-resolution)
+  let autoAdaptiveCap = isCompactDevice ? 1.5 : 2;
+  let slowFrames = 0;
+
+  // Synchronized Fixed 200% / Auto Retina Resize Pipeline (3d-retina-resolution + optimize-threejs-games)
   const resBtn = document.getElementById('pav-res');
   function resize3D(force = false) {
     const rect = canvas.getBoundingClientRect();
     const w = Math.round(rect.width || window.innerWidth);
     const h = Math.round(rect.height || window.innerHeight);
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
-    const autoCap = isCompactDevice ? 1.5 : 2;
-    const desired = resMode === 'fixed200' ? 2 : Math.min(window.devicePixelRatio || 1, autoCap);
+    const desired = resMode === 'fixed200' ? 2 : Math.min(window.devicePixelRatio || 1, autoAdaptiveCap);
     const maxSafe = Math.min(maxGpuDim / w, maxGpuDim / h);
     const ratio = Math.max(0.5, Math.min(desired, maxSafe));
     if (!force && w === cssWidth && h === cssHeight && Math.abs(ratio - effectiveRatio) < 0.001) return;
@@ -1953,11 +2311,31 @@
     if (document.hidden) { last = 0; return; }
     const rawDt = last ? Math.max(0.001, (now - last) / 1000) : 0.016;
     const dt = last ? Math.min(1 / 30, rawDt) : 0.016;
-    if (last && rawDt < 0.25) fpsAvg = fpsAvg * 0.92 + (1 / rawDt) * 0.08;
+    if (last && rawDt < 0.25) {
+      fpsAvg = fpsAvg * 0.92 + (1 / rawDt) * 0.08;
+      // Gentle adaptive DPR step-down in Auto mode if sustained frame budget exceeds 30ms
+      if (introDone && resMode === 'auto' && rawDt > 0.030) {
+        slowFrames++;
+        if (slowFrames > 50 && autoAdaptiveCap > 0.9) {
+          autoAdaptiveCap = Math.max(0.85, autoAdaptiveCap - 0.2);
+          slowFrames = 0;
+          resize3D(true);
+        }
+      } else if (slowFrames > 0) {
+        slowFrames--;
+      }
+    }
     last = now;
     const blocked = isBlocked();
     if (!blocked) clock += dt;
     bpUniforms.uTime.value = clock;
+
+    // Smooth rain weight transition & outdoor wet-stone sheen
+    const targetRain = rainActive ? 1 : 0;
+    rainWeight += (targetRain - rainWeight) * (blocked ? 1 : 1 - Math.exp(-2.2 * dt));
+    if (Math.abs(rainWeight - targetRain) < 0.002) rainWeight = targetRain;
+    smoothStoneMat.roughness = lerp(0.78, 0.34, rainWeight);
+    stoneMat.roughness = lerp(0.86, 0.50, rainWeight);
 
     // Smooth exponential seasonal weight blending (3d-four-seasons: independent of Time-of-Day)
     const sa = blocked ? 1 : 1 - Math.exp(-1.4 * Math.min(dt, 0.05));
@@ -2006,6 +2384,8 @@
       const i0 = Math.floor(chFloat), i1 = Math.min(KEYFRAMES.length - 1, i0 + 1);
       const frac = chFloat - i0;
       const targetFov = lerp(KEYFRAMES[i0].fov, KEYFRAMES[i1].fov, frac);
+      const targetFocal = lerp(KEYFRAMES[i0].focalMm, KEYFRAMES[i1].focalMm, frac);
+      if (lensReadout) lensReadout.textContent = `${Math.round(targetFocal)}mm`;
       const scrollMood = lerp(KEYFRAMES[i0].mood, KEYFRAMES[i1].mood, frac);
       const targetMood = userMood === 'auto' ? scrollMood : Number(userMood);
 
@@ -2024,45 +2404,67 @@
       applyMoodBlend(curMood, clock);
     }
 
-    // Living micro-animations: tea steam wisps, Tsukubai water ripple, Shishi-odoshi bamboo dip, candle pulse & leaves
+    // Living micro-animations: tea steam wisps, Tsukubai shallow-water optics, Shishi-odoshi bamboo dip, candle pulse & leaves
+    const steamBoost = clock < steamBoostUntil ? 1.55 : 1.0;
     if (steamGroup.visible) {
       for (const w of steamWisps) {
-        const u = (clock * 0.26 + w.phase) % 1;
+        const u = (clock * 0.26 * (clock < steamBoostUntil ? 1.25 : 1) + w.phase) % 1;
         const ox = w.fromSpout ? -0.14 : 0.08;
         w.mesh.position.set(
           ox + Math.sin(u * Math.PI * 2 + w.phase * 6) * 0.065 * u,
-          u * 0.62,
+          u * 0.62 * (clock < steamBoostUntil ? 1.18 : 1),
           Math.cos(u * Math.PI * 1.5 + w.phase * 5) * 0.05 * u
         );
-        w.mesh.scale.setScalar(0.62 + u * 1.55);
+        w.mesh.scale.setScalar((0.62 + u * 1.55) * (clock < steamBoostUntil ? 1.15 : 1));
         w.mesh.quaternion.copy(camera.quaternion);
-        w.mat.opacity = Math.sin(u * Math.PI) * 0.48;
+        w.mat.opacity = Math.min(0.75, Math.sin(u * Math.PI) * 0.48 * steamBoost);
       }
     }
 
-    // Tsukubai water ripple ring & periodic meditative Shishi-odoshi bamboo rocker (with crossing-detected foley)
+    // Tsukubai shallow-water optical ripples & meditative Shishi-odoshi bamboo rocker
     const rCycle = (clock * 0.62) % 1;
     if (introDone && !blocked && rCycle < prevRCycle) {
       window.GardenAudio?.play('drop');
     }
     prevRCycle = rCycle;
-    waterRipple.scale.setScalar(0.6 + rCycle * 3.8);
-    rippleRingMat.opacity = (1 - rCycle) * 0.45;
+    if (shallowWater) {
+      shallowWater.update(clock, sunLight.position, sunLight.color, hemiLight.color, gardenLanternLight.intensity, rainWeight, blocked);
+    } else if (waterRipple && rippleRingMat) {
+      waterRipple.scale.setScalar(0.6 + rCycle * 3.8);
+      rippleRingMat.opacity = (1 - rCycle) * 0.45;
+    }
     const sCycle = (clock % 6.2) / 6.2;
     if (introDone && !blocked && prevSCycle < 0.84 && sCycle >= 0.84) {
       window.GardenAudio?.play('shishi');
+      shallowWater?.triggerPulse(clock);
     }
     prevSCycle = sCycle;
+    const forceDip = clock < shishiForceUntil ? Math.sin(((shishiForceUntil - clock) / 1.1) * Math.PI) * -0.46 : 0;
     const sAng = sCycle < 0.72
       ? lerp(0.18, 0.05, sCycle / 0.72)
       : sCycle < 0.84
         ? lerp(0.05, -0.44, smoothstep(0.72, 0.84, sCycle))
         : lerp(-0.44, 0.18, smoothstep(0.84, 1.0, sCycle));
-    shishiPivot.rotation.z = blocked ? 0.14 : sAng;
+    shishiPivot.rotation.z = blocked ? 0.14 : (forceDip !== 0 ? forceDip : sAng);
 
-    const flScale = blocked ? 1 : 0.94 + Math.sin(clock * 8.4) * 0.09;
+    const lanBoost = clock < lanternBoostUntil ? 1.65 : 1.0;
+    if (lanBoost > 1.01) gardenLanternLight.intensity *= lanBoost;
+    const flScale = blocked ? 1 : (0.94 + Math.sin(clock * 8.4) * 0.09) * (clock < lanternBoostUntil ? 1.24 : 1);
     andonFlame.scale.set(0.8 * flScale, 1.45 * flScale, 0.8 * flScale);
     lanternFlame.scale.set(0.85 * flScale, 1.4 * flScale, 0.85 * flScale);
+
+    // Update angle-integrated woven linen veranda Noren, procedural sky dome, exterior rain & spatial callouts
+    if (noren && noren.group.visible) {
+      noren.update(clock, rainWeight, blocked);
+    }
+    if (skyDome) {
+      const skyRealW = introDone ? 1 : smoothstep(3.15, 4.55, introTime);
+      skyDome.update(clock, camera, sunLight.position, sunLight.color, curMood, seasonWeights[3], rainWeight, skyRealW, blocked);
+    }
+    if (courtyardRain) {
+      courtyardRain.update(dt, rainWeight, introDone || introTime > 4.6, blocked);
+    }
+    updateCalloutProjections();
 
     const [wSpr, wSum, wFal, wWin] = seasonWeights;
 
@@ -2135,6 +2537,9 @@
       applyIntro(introTime);
     },
     setSeason,
+    setRain,
+    inspectArtifact,
+    openHiddenColophon,
     setMood(m) {
       userMood = String(m);
       moodBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mood === userMood)));
@@ -2171,6 +2576,8 @@
       curMood: +curMood.toFixed(2),
       season: activeSeasonKey,
       seasonWeights: seasonWeights.map((w) => +w.toFixed(2)),
+      rainActive,
+      foundMarks: [...foundMarks],
       audio: window.GardenAudio?.state?.() || null,
     }),
   };

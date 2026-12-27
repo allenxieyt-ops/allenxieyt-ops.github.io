@@ -44,6 +44,9 @@
         <button type="button" class="dock-motion-btn glass-press" id="audio-toggle" aria-pressed="false" aria-label="开启或关闭环境拟音">
           <strong data-ink="声">声</strong>
         </button>
+        <button type="button" class="dock-motion-btn glass-press" id="rain-toggle" aria-pressed="false" aria-label="开启或关闭京都夜雨氛围">
+          <strong data-ink="雨">雨</strong>
+        </button>
         <button type="button" class="dock-motion-btn glass-press" id="motion-toggle" aria-label="暂停背景与交互动效">
           <strong data-ink="静">静</strong>
         </button>
@@ -189,13 +192,17 @@
               <span class="sumi-dot" aria-hidden="true"></span>
               <strong data-ink="重绘水墨松桥">重绘水墨松桥</strong>
             </button>
+            <button type="button" id="ink-proof-btn" class="sumi-btn sumi-btn-quiet glass-press" aria-pressed="false">
+              <span class="btn-wave-layer" aria-hidden="true"></span>
+              <strong data-ink="墨稿透窗">墨稿透窗</strong>
+            </button>
             <span class="ink-seal" aria-label="印记：墨境">墨境</span>
           </div>
         </div>
 
         <div class="folio-bar on-paper">
-          <span>手绘湿墨到达算法 · Paint Ink on Scroll</span>
-          <span>右幅松桥随视口进入逐笔洇染</span>
+          <span>和纸湿墨洇染 · 松桥手绘长卷</span>
+          <span>右幅松桥随视口逐笔沉降，悬停可透窗观墨稿</span>
         </div>
       </div>
     </section>
@@ -236,7 +243,7 @@
           <h2 id="notes-heading" class="editorial-h2 on-dark masked-reveal" data-masked-reveal data-bind="notes.title">
             案头思考手稿
           </h2>
-          <p class="study-lead" data-bind="notes.lead">
+          <p class="study-lead" data-word-scrub data-bind="notes.lead">
             在障子门与庭院微光之间展开的私人笔记簿。左侧按生长阶段检索条目，右侧即刻翻页细读。
           </p>
         </header>
@@ -502,7 +509,7 @@
             <h2 id="connect-heading" class="dusk-headline masked-reveal" data-masked-reveal data-bind="connect.title">
               写一封慢信，或在别处相遇。
             </h2>
-            <p class="dusk-lead" data-bind="connect.lead">
+            <p class="dusk-lead" data-word-scrub data-bind="connect.lead">
               如果你也在搭建自己的数字花园、打磨小而美的独立工具，或者对这里某篇随笔有不同看法，随时欢迎来信交流。
             </p>
 
@@ -619,6 +626,7 @@
   <script defer src="./scripts/vendor/garden.js"></script>
   <script defer src="./data/site-config.js"></script>
   <script defer src="./scripts/garden-audio.js"></script>
+  <script defer src="./scripts/kyoto-rain.js"></script>
   <script defer src="./scripts/fire-paper-loader.js"></script>
   <script defer src="./scripts/flashlight.js"></script>
   <script defer src="./scripts/liquid-glass.js"></script>

@@ -84,6 +84,93 @@
     targets.forEach((el) => io.observe(el));
   }
 
+  // Offscreen section CSS animation pause observer (MengTo/Skills: optimize-web-animations)
+  function initOffscreenObserver() {
+    if (!window.IntersectionObserver) return;
+    const sections = [...document.querySelectorAll('main section.chapter')];
+    if (!sections.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const on = entry.isIntersecting;
+          entry.target.classList.toggle('is-offscreen', !on);
+          entry.target.dataset.animationActive = on ? 'true' : 'false';
+        }
+      },
+      { rootMargin: '180px 0px', threshold: 0 }
+    );
+    sections.forEach((sec) => io.observe(sec));
+  }
+
+  // Scroll-scrubbed word-by-word reveal preserving semantics & inline markup (scroll-scrubbed-word-reveal)
+  const scrubBlocks = [];
+  function initWordScrubReveals() {
+    const targets = [...document.querySelectorAll('[data-word-scrub]')];
+    if (!targets.length) return;
+
+    targets.forEach((el) => {
+      if (el.dataset.scrubReady === 'true') return;
+      const raw = el.textContent.trim();
+      if (!raw) return;
+      el.setAttribute('aria-label', raw);
+
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentElement;
+          if (!p || p.closest('script, style, [data-no-split]')) return NodeFilter.FILTER_REJECT;
+          return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        },
+      });
+      const textNodes = [];
+      let cur;
+      while ((cur = walker.nextNode())) textNodes.push(cur);
+
+      const tokens = [];
+      textNodes.forEach((node) => {
+        const frag = document.createDocumentFragment();
+        const parts = segmentText(node.nodeValue);
+        for (const part of parts) {
+          if (!part) continue;
+          if (!part.trim()) {
+            frag.appendChild(document.createTextNode(part));
+            continue;
+          }
+          const span = document.createElement('span');
+          span.className = 'word-scrub-token';
+          span.setAttribute('aria-hidden', 'true');
+          span.textContent = part;
+          frag.appendChild(span);
+          tokens.push(span);
+        }
+        node.parentNode.replaceChild(frag, node);
+      });
+
+      el.dataset.scrubReady = 'true';
+      el.classList.add('is-word-scrub');
+      if (tokens.length) scrubBlocks.push({ el, tokens });
+    });
+  }
+
+  function updateWordScrub(vh, blocked) {
+    if (!scrubBlocks.length) return;
+    for (let b = 0; b < scrubBlocks.length; b++) {
+      const { el, tokens } = scrubBlocks[b];
+      if (blocked) {
+        for (let i = 0; i < tokens.length; i++) tokens[i].style.setProperty('--word-p', '1');
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.top > vh + 120 || rect.bottom < -120) continue;
+      const prog = clamp01((vh * 0.92 - rect.top) / Math.max(120, vh * 0.44));
+      const n = tokens.length;
+      const overlap = 2.4;
+      for (let i = 0; i < n; i++) {
+        const local = clamp01((prog * (n + overlap) - i) / overlap);
+        tokens[i].style.setProperty('--word-p', local.toFixed(3));
+      }
+    }
+  }
+
   function initScrollAtmosphere() {
     const { easeInOut } = window.GardenLib;
 
@@ -174,6 +261,8 @@
       }
 
       if (window.GardenPaintInkCheck) window.GardenPaintInkCheck();
+
+      updateWordScrub(vh, blocked);
 
       if (blocked) {
         resetCamera();
@@ -300,5 +389,10 @@
     render();
   }
 
-  window.GardenScrollStory = { initMaskedReveals, initScrollAtmosphere };
+  window.GardenScrollStory = {
+    initMaskedReveals,
+    initOffscreenObserver,
+    initWordScrubReveals,
+    initScrollAtmosphere,
+  };
 })();

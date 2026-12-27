@@ -36,7 +36,7 @@ window.SITE_CONFIG = {
     },
     telemetry: [
       { label: '花园状态', value: '持续浇灌中' },
-      { label: '随笔存档', value: '06 篇公开' },
+      { label: '随笔存档', value: '07 篇公开' },
       { label: '交互材质', value: '暗色液态玻璃' },
     ],
   },
@@ -79,6 +79,25 @@ window.SITE_CONFIG = {
       { id: 'seed', label: '萌芽想法' },
     ],
     items: [
+      {
+        id: 'quiet-garden-craft-chronicle',
+        shortTitle: '造物纪实',
+        links: ['small-tools-philosophy', 'silence-in-interfaces', 'dark-glass-restraint'],
+        stage: 'evergreen',
+        stageLabel: '常青笔记',
+        date: '2026.12',
+        readTime: '5 分钟',
+        vignette: './assets/illo-craft-vessel.svg',
+        title: '零构建数字花园造物记：从一纸平面图到京都茶阁',
+        excerpt: '为什么这座网站没有打包器、没有框架依赖，却能承载水墨长卷、和纸翻书与实时京都茶阁 3D 展馆？这是关于克制工程与长期可打开性的真实手记。',
+        tags: ['造物纪实', '零构建', '京都茶阁'],
+        content: [
+          '搭建「静谧花园」之初，我只定下一条硬规矩：任何时候双击本地的 index.html 或 pavilion.html，不需要启动构建服务器，也不依赖外部 CDN 的运行库，它都应该能完整地呼吸、落墨与展开。',
+          '因此全站放弃了现代前端常见的打包链与顶层模块拆分，用纯原生 HTML、CSS 与按需注入的独立脚本逐层搭起六卷叙事——晨雾杉林、湿墨松桥、案头展开手稿、烧杉光学实验室、山谷等高线测绘，再通往一座可以推门环视的京都町家茶阁。',
+          '真正耗时最长的并非堆砌更多效果，而是不断做减法：把离屏章节的动画与着色器全部休眠，给移动端自动收敛像素比与模糊层数，用零外部音频文件的 Web Audio 合成鹿威竹击与檐下雨声，确保花哨的材质绝不压过文字本身。',
+          '如果你也想在独立京都茶阁里走一圈，不妨开启「自由环视」与右上角「注记」，轻点茶案铁瓶、挂轴、石灯或竹制鹿威——这座居所里还藏着三枚等待拾取的东方印记。',
+        ],
+      },
       {
         id: 'dark-glass-restraint',
         shortTitle: '暗色玻璃',
