@@ -23,6 +23,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Stamp cache-busting query versions on static assets
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const v = (process.env.SHA || "").slice(0, 7) || Date.now().toString(36);
+            const re = /(href|src)="(\.\/(?:styles\/|data\/|scripts\/(?!vendor\/))[^"?]+)"/g;
+            for (const f of ["index.html", "pavilion.html"]) {
+              const before = fs.readFileSync(f, "utf8");
+              const after = before.replace(re, `$1="$2?v=${v}"`);
+              fs.writeFileSync(f, after, "utf8");
+            }
+          '
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static site artifact

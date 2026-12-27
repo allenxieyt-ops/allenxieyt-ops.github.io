@@ -10,6 +10,6 @@
    - `git push pages main`（线上站点 `allenxieyt-ops.github.io`，触发 GitHub Pages 自动部署）
    - `git push origin main`（主仓库 `quiet-garden`）
    - 严禁 `--force` 强推；若远端有分叉导致快进失败，先停下说明并请用户确认。
-4. **回执汇报**：在回复中简要给出 commit hash、改动文件范围与双远端推送结果。
+4. **回执汇报**：推送后可用 `gh run list -R allenxieyt-ops/allenxieyt-ops.github.io -L 1` 核验 GitHub Pages 部署完成，并在回复中简要给出 commit hash、改动文件范围与双远端推送结果。
 
 > 仅在用户明确要求「先不推 / 仅本地预览」或处于只读 `/plan` 阶段时跳过自动推送。
