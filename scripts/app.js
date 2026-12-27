@@ -871,6 +871,9 @@
                   <strong>${escapeHTML(item.name)}</strong>
                   <span class="craft-role">${escapeHTML(item.role)}</span>
                 </span>
+                <span class="craft-obj-thumb" aria-hidden="true">
+                  <canvas class="craft-obj-canvas" width="96" height="96" data-craft-code="${escapeHTML(item.code || `0${idx + 1}`)}"></canvas>
+                </span>
               </button>
             </li>
           `
@@ -878,6 +881,7 @@
         .join('');
       syncCraftDetail();
       if (window.GardenFlashlight) window.GardenFlashlight.refresh();
+      if (window.GardenCraftObjects) window.GardenCraftObjects.refresh();
     }
 
     toolsGridEl.addEventListener('click', (e) => {
@@ -1307,7 +1311,12 @@
       .then(() => window.GardenWaxSeal3D?.init())
       .catch(() => {});
   }, '0px 0px -10% 0px');
-  nearScene('tools', () => window.GardenPhotoRipples.init(cfg.hero.specimen));
+  nearScene('tools', () => {
+    window.GardenPhotoRipples.init(cfg.hero.specimen);
+    window.GardenLoadScript('./scripts/craft-objects-3d.js')
+      .then(() => window.GardenCraftObjects?.init())
+      .catch(() => {});
+  });
   nearScene('atlas', () => window.GardenTopography.init(cfg.atlas));
   if (window.GardenScrollStory) {
     window.GardenScrollStory.initMaskedReveals();

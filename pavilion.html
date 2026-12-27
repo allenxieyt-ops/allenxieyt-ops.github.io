@@ -49,6 +49,7 @@
         <button type="button" data-season="winter" aria-pressed="false">冬雪</button>
       </div>
       <button type="button" id="pav-rain" class="pav-btn" aria-pressed="false" aria-label="开启或关闭庭院夜雨">雨</button>
+      <button type="button" id="pav-map-btn" class="pav-btn" aria-pressed="false" aria-controls="pav-minimap" aria-label="展开或收起建筑平面导览图">平面图</button>
       <button type="button" id="pav-notes" class="pav-btn" aria-pressed="true" aria-label="显示或隐藏器物空间注记">注记</button>
       <button type="button" id="pav-res" class="pav-btn" aria-pressed="true" title="切换固定 200% Retina 渲染与自动分辨率">200%</button>
       <button type="button" id="pav-replay" class="pav-btn">重播折纸</button>
@@ -64,6 +65,46 @@
     <span class="intro-track"><span class="intro-fill" id="intro-fill"></span></span>
     <button type="button" id="intro-skip" class="intro-skip">跳过</button>
   </div>
+
+  <!-- Collapsible Architectural Floorplan Minimap (3d-virtual-tour) -->
+  <aside class="pav-minimap" id="pav-minimap" hidden aria-label="京都茶阁建筑平面导览图">
+    <div class="pav-minimap-head">
+      <span>MACHIYA PLAN · 1:100</span>
+      <button type="button" class="pav-minimap-close" id="pav-minimap-close" aria-label="收起平面图">×</button>
+    </div>
+    <svg class="pav-minimap-svg" viewBox="-52 -36 104 114" role="img" aria-label="京都町家平面图与实时相机朝向">
+      <!-- Courtyard boundary & Kenninji bamboo fence -->
+      <path d="M-46 -24 L54 -24 M-46 -24 L-46 20" fill="none" stroke="rgba(230,211,156,0.38)" stroke-width="1.4" stroke-dasharray="2.5 2"/>
+      <!-- Main 6-Mat Tatami Room -->
+      <rect x="-26" y="-22" width="52" height="37" fill="rgba(230,211,156,0.09)" stroke="rgba(236,232,216,0.52)" stroke-width="1.2"/>
+      <!-- Recessed Tokonoma & Chigaidana -->
+      <rect x="-26" y="-28" width="21" height="6" fill="rgba(200,105,63,0.16)" stroke="rgba(236,232,216,0.45)" stroke-width="0.9"/>
+      <rect x="-5" y="-26.5" width="14" height="4.5" fill="rgba(230,211,156,0.08)" stroke="rgba(236,232,216,0.35)" stroke-width="0.8"/>
+      <!-- Tatami mat joints -->
+      <path d="M-26 -3 L26 -3 M-9 -22 L-9 -3 M9 -22 L9 -3 M0 -3 L0 15" fill="none" stroke="rgba(236,232,216,0.22)" stroke-width="0.7"/>
+      <!-- Chabudai Low Tea Table -->
+      <rect x="-7" y="-6" width="14" height="10" rx="1.2" fill="rgba(230,211,156,0.22)" stroke="rgba(230,211,156,0.55)" stroke-width="0.8"/>
+      <!-- Planked Engawa Veranda -->
+      <rect x="-27" y="15" width="54" height="10.5" fill="rgba(181,130,79,0.16)" stroke="rgba(236,232,216,0.42)" stroke-width="0.9"/>
+      <path d="M-27 18.5 L27 18.5 M-27 22 L27 22" fill="none" stroke="rgba(236,232,216,0.16)" stroke-width="0.5"/>
+      <!-- Tsukubai Basin, Lantern & Black Pine -->
+      <circle cx="-19.5" cy="28.5" r="3.4" fill="rgba(143,196,184,0.28)" stroke="rgba(143,196,184,0.75)" stroke-width="0.8"/>
+      <polygon points="-31,19 -28.5,20.5 -28.5,23.5 -31,25 -33.5,23.5 -33.5,20.5" fill="rgba(246,196,112,0.32)" stroke="rgba(246,196,112,0.72)" stroke-width="0.7"/>
+      <circle cx="34" cy="12" r="8.5" fill="rgba(109,133,89,0.24)" stroke="rgba(138,176,120,0.48)" stroke-width="0.8" stroke-dasharray="2 1.8"/>
+      <!-- Live Camera FOV Cone & Marker (updated in pavilion-3d.js) -->
+      <g id="pav-map-cam" transform="translate(36.5 65.5) rotate(0)">
+        <path d="M0 0 L-9 -16 A18 18 0 0 1 9 -16 Z" fill="rgba(230,211,156,0.26)"/>
+        <circle cx="0" cy="0" r="2.8" fill="#ebd39c" stroke="#142119" stroke-width="1"/>
+      </g>
+    </svg>
+    <div class="pav-minimap-stations" id="pav-minimap-stations" role="group" aria-label="直达导览机位">
+      <button type="button" data-ch="0" aria-current="step">01 缘侧</button>
+      <button type="button" data-ch="1">02 床间</button>
+      <button type="button" data-ch="2">03 茶案</button>
+      <button type="button" data-ch="3">04 苔庭</button>
+      <button type="button" data-ch="4">05 月夜</button>
+    </div>
+  </aside>
 
   <!-- Vertical Chapter Rail -->
   <nav class="pav-rail" id="pav-rail" aria-label="展馆章节导航">
@@ -82,7 +123,10 @@
   <aside class="pav-inspect" id="pav-inspect" hidden role="dialog" aria-modal="false" aria-labelledby="pav-inspect-title">
     <div class="pav-inspect-head">
       <span class="pav-inspect-kicker" id="pav-inspect-kicker">ARTIFACT · 01</span>
-      <button type="button" class="pav-inspect-close" id="pav-inspect-close" aria-label="关闭器物志">×</button>
+      <div class="pav-inspect-tools">
+        <button type="button" class="pav-macro-btn" id="pav-macro-btn" aria-pressed="false" title="以 200% 微距与浅景深近观材质肌理">微距 2×</button>
+        <button type="button" class="pav-inspect-close" id="pav-inspect-close" aria-label="关闭器物志">×</button>
+      </div>
     </div>
     <h3 class="pav-inspect-title" id="pav-inspect-title"></h3>
     <p class="pav-inspect-sub" id="pav-inspect-sub"></p>
@@ -106,7 +150,10 @@
   <main class="pav-chapters" id="pav-chapters">
     <section class="pav-chapter align-bl" data-ch="0">
       <article class="pav-card">
-        <p class="pav-kicker">01 / 05 · KYOTO MACHIYA TEA-LOFT</p>
+        <div class="pav-card-kicker-row">
+          <p class="pav-kicker">01 / 05 · KYOTO MACHIYA TEA-LOFT</p>
+          <button type="button" class="origami-crest" data-origami-crest data-origami-tag="42° 折纸" aria-label="折纸徽标，点击触发折痕微动"></button>
+        </div>
         <h1>从一纸平面图折起的静谧茶阁</h1>
         <p>以 1:1 建筑平面图湿墨起笔，墙体、障子、榻榻米与茶案沿真实底边铰链折纸立起，再经金墨波前化为真实木石器物。向下滚动，穿行晨雾、午后、暮金与月夜。</p>
       </article>
@@ -154,6 +201,7 @@
   <script defer src="./scripts/pavilion-textures.js"></script>
   <script defer src="./scripts/pavilion-craft.js"></script>
   <script defer src="./scripts/pavilion-3d.js"></script>
+  <script defer src="./scripts/origami-crest.js"></script>
   <script defer src="./scripts/ink-cursor.js"></script>
 </body>
 </html>

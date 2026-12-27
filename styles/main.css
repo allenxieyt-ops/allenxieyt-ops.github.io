@@ -437,7 +437,7 @@ img, canvas {
   pointer-events: none;
 }
 
-/* Architectural Registration Squares & Diagonal Hairline Ticks (align-diagonal-guides) */
+/* Precision Architectural Diagonal Guides & Centered 6px Hollow Nodes (align-diagonal-guides) */
 .chapter-guides {
   position: absolute;
   inset: 0;
@@ -446,49 +446,77 @@ img, canvas {
   color: var(--paper-ink);
   pointer-events: none;
   z-index: 4;
+  overflow: hidden;
 }
 
 .chapter-guides.on-dark {
   color: var(--accent-ivory);
 }
 
-.guide-sq {
+.guide-diag {
   position: absolute;
+  width: max(0px, calc(var(--shell-pad) - var(--rail-inset) - 0.5px));
+  height: clamp(20px, 2.2vw, 34px);
+}
+
+.guide-diag.tl {
   top: 26px;
+  left: calc(var(--rail-inset) + 0.5px);
+}
+
+.guide-diag.tr {
+  top: 26px;
+  right: calc(var(--rail-inset) + 0.5px);
+}
+
+.guide-diag.bl {
+  bottom: 26px;
+  left: calc(var(--rail-inset) + 0.5px);
+}
+
+.guide-diag.br {
+  bottom: 26px;
+  right: calc(var(--rail-inset) + 0.5px);
+}
+
+.guide-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.guide-svg line {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.24;
+  vector-effect: non-scaling-stroke;
+}
+
+.guide-node {
+  position: absolute;
   width: 6px;
   height: 6px;
   border: 1px solid currentColor;
-  opacity: 0.32;
+  background: transparent;
+  opacity: 0.36;
+  transform: translate(-50%, -50%);
 }
 
-.guide-sq::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 22px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.45;
-}
+.guide-diag.tl .guide-node.outer { left: 0; top: 0; }
+.guide-diag.tl .guide-node.inner { left: 100%; top: 100%; }
+.guide-diag.tr .guide-node.outer { left: 100%; top: 0; }
+.guide-diag.tr .guide-node.inner { left: 0; top: 100%; }
+.guide-diag.bl .guide-node.outer { left: 0; top: 100%; }
+.guide-diag.bl .guide-node.inner { left: 100%; top: 0; }
+.guide-diag.br .guide-node.outer { left: 100%; top: 100%; }
+.guide-diag.br .guide-node.inner { left: 0; top: 0; }
 
-.guide-sq.tl {
-  left: calc(var(--rail-inset) - 3px);
-}
-
-.guide-sq.tl::after {
-  left: 5px;
-  transform-origin: left center;
-  transform: rotate(45deg);
-}
-
-.guide-sq.tr {
-  right: calc(var(--rail-inset) - 3px);
-}
-
-.guide-sq.tr::after {
-  right: 5px;
-  transform-origin: right center;
-  transform: rotate(-45deg);
+@media (max-width: 960px) {
+  .guide-diag {
+    display: none;
+  }
 }
 
 .scene-backdrop {
@@ -2179,16 +2207,65 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .craft-row-btn {
   width: 100%;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr) 54px;
   gap: 12px;
-  align-items: baseline;
+  align-items: center;
   text-align: left;
-  padding: 15px 8px;
+  padding: 13px 8px;
   border: 0;
   background: transparent;
   cursor: pointer;
   color: inherit;
   border-radius: inherit;
+}
+
+.craft-obj-thumb {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: radial-gradient(circle at 38% 30%, rgba(230, 211, 156, 0.10), rgba(14, 22, 18, 0.42));
+  border: 1px solid rgba(226, 232, 212, 0.14);
+  transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s var(--ease-out-expo);
+}
+
+.craft-plate-row:hover .craft-obj-thumb,
+.craft-plate-row.is-selected .craft-obj-thumb {
+  border-color: rgba(230, 211, 156, 0.34);
+}
+
+.craft-obj-canvas {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+/* Folded-Washi Origami Crest inside Chapter 2 Folio (fold-origami-lettering) */
+.origami-crest.is-paper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(64, 82, 66, 0.16);
+  background: rgba(242, 240, 230, 0.55);
+  cursor: pointer;
+  color: var(--paper-secondary);
+}
+
+.origami-crest.is-paper svg {
+  display: block;
+  width: 38px;
+  height: 20px;
+  overflow: visible;
+}
+
+.origami-crest.is-paper .origami-crest-tag {
+  font: 10px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--paper-muted);
 }
 
 .craft-row-btn:focus-visible {

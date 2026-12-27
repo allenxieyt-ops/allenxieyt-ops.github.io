@@ -161,8 +161,10 @@
     <section id="about" class="chapter ink-scroll-chapter" aria-labelledby="about-heading">
       <div class="washi-grain" aria-hidden="true"></div>
       <div class="chapter-guides" aria-hidden="true">
-        <span class="guide-sq tl"></span>
-        <span class="guide-sq tr"></span>
+        <span class="guide-diag tl"><svg class="guide-svg" aria-hidden="true"><line x1="0%" y1="0%" x2="100%" y2="100%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag tr"><svg class="guide-svg" aria-hidden="true"><line x1="100%" y1="0%" x2="0%" y2="100%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag bl"><svg class="guide-svg" aria-hidden="true"><line x1="0%" y1="100%" x2="100%" y2="0%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag br"><svg class="guide-svg" aria-hidden="true"><line x1="100%" y1="100%" x2="0%" y2="0%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
       </div>
       <div class="ink-drawing" aria-hidden="true">
         <img
@@ -303,6 +305,7 @@
               <div class="folio-colophon">
                 <img class="folio-exlibris" src="./assets/ex-libris-garden.svg" alt="静谧花园藏书票" width="46" height="46" loading="lazy" decoding="async">
                 <span id="folio-count-note"></span>
+                <button type="button" class="origami-crest is-paper" data-origami-crest data-origami-tone="paper" data-origami-tag="和纸折痕" aria-label="和纸折痕徽标，点击触发折纸微动"></button>
               </div>
               <div class="folio-nav-controls" aria-label="手稿前后翻页">
                 <button type="button" id="folio-prev-btn" class="folio-step-btn glass-press">
@@ -330,8 +333,10 @@
          ================================================================ -->
     <section id="tools" class="chapter stage gallery-stage" aria-labelledby="tools-heading">
       <div class="chapter-guides on-dark" aria-hidden="true">
-        <span class="guide-sq tl"></span>
-        <span class="guide-sq tr"></span>
+        <span class="guide-diag tl"><svg class="guide-svg" aria-hidden="true"><line x1="0%" y1="0%" x2="100%" y2="100%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag tr"><svg class="guide-svg" aria-hidden="true"><line x1="100%" y1="0%" x2="0%" y2="100%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag bl"><svg class="guide-svg" aria-hidden="true"><line x1="0%" y1="100%" x2="100%" y2="0%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
+        <span class="guide-diag br"><svg class="guide-svg" aria-hidden="true"><line x1="100%" y1="100%" x2="0%" y2="0%"/></svg><span class="guide-node outer"></span><span class="guide-node inner"></span></span>
       </div>
       <div class="scene-backdrop" aria-hidden="true">
         <img
@@ -653,6 +658,7 @@
   <script defer src="./scripts/scroll-timeline.js"></script>
   <script defer src="./scripts/app.js"></script>
   <script defer src="./scripts/journey.js"></script>
+  <script defer src="./scripts/origami-crest.js"></script>
   <script defer src="./scripts/ink-cursor.js"></script>
 </body>
 </html>

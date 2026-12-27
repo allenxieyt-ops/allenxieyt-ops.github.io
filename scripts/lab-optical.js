@@ -35,6 +35,7 @@
     uniform float uThickness;  // optical thickness factor (from slider)
     uniform float uAspect;     // image aspect ratio (w/h)
     uniform float uTime;
+    uniform float uRain;       // 0..1 Kyoto Night Rain wet-film coupling (refract-rain-glass)
     in vec2 vUv;
     out vec4 fragColor;
 
@@ -58,6 +59,30 @@
         ? normalize(max(q, vec2(0.0)))
         : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
       return g * s;
+    }
+
+    // Moving wet-film normal & sliding micro-droplets on glass face (refract-rain-glass)
+    vec3 rainFilmSample(vec2 localP, float t) {
+      vec2 nOff = vec2(
+        sin(localP.y * 42.0 + t * 2.4 + sin(localP.x * 26.0)) * 0.045,
+        cos(localP.x * 38.0 - t * 1.9) * 0.035
+      );
+      float glint = 0.0;
+      for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float px = -0.14 + fi * 0.095 + sin(t * 0.65 + fi * 2.1) * 0.018;
+        float py = 0.16 - fract(t * (0.14 + fi * 0.035) + fi * 0.27) * 0.34;
+        vec2 dp = localP - vec2(px, py);
+        dp.y *= 0.72; // Teardrop gravity elongation
+        float r = 0.022 + mod(fi, 2.0) * 0.009;
+        float d = length(dp);
+        if (d < r) {
+          float dome = sqrt(max(0.0, 1.0 - (d / r) * (d / r)));
+          nOff += (dp / max(r, 1e-4)) * (0.42 * dome);
+          glint += pow(max(0.0, dot(normalize(vec3(dp / r, dome)), normalize(vec3(-0.45, 0.62, 0.64)))), 14.0) * 0.55;
+        }
+      }
+      return vec3(nOff, glint);
     }
 
     void main() {
@@ -93,7 +118,9 @@
         float shoulder = 1.0 - smoothstep(0.0, lipWidth, max(0.0, -sdf));
         vec2 dir = gradRoundedBox(sheared, boxHalf, boxRad);
         float slope = shoulder * shoulder * (1.28 + uThickness * 0.82);
-        vec3 N = normalize(vec3(dir * slope, 1.0));
+
+        vec3 rainData = uRain > 0.01 ? rainFilmSample(sheared, uTime) * uRain : vec3(0.0);
+        vec3 N = normalize(vec3(dir * slope + rainData.xy, 1.0));
 
         // Exact Snell refraction (IOR 1.46) + crisp mild loupe magnification
         vec3 ray = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / 1.46);
@@ -101,8 +128,8 @@
         vec2 magOff = -d * (0.12 + uThickness * 0.14) * (1.0 - shoulder * 0.65);
         vec2 q = vUv + magOff + refractOff;
 
-        // Chromatic dispersion focused along the curved glass lip
-        vec2 disp = dir * (0.0072 * uThickness) * shoulder * shoulder;
+        // Chromatic dispersion focused along the curved glass lip + wet-film rain boost
+        vec2 disp = dir * (0.0072 * uThickness * (1.0 + 0.35 * uRain)) * shoulder * shoulder + rainData.xy * 0.012;
         vec3 trans;
         trans.r = texture(uScene, clamp(coverUv(q + disp), 0.002, 0.998)).r;
         trans.g = texture(uScene, clamp(coverUv(q), 0.002, 0.998)).g;
@@ -110,7 +137,7 @@
 
         // Grazing Fresnel rim reflection sampling surroundings further along the rim normal
         float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.2);
-        vec2 reflUv = clamp(coverUv(vUv + dir * 0.18), 0.002, 0.998);
+        vec2 reflUv = clamp(coverUv(vUv + dir * 0.18 + rainData.xy * 0.25), 0.002, 0.998);
         vec3 reflCol = texture(uScene, reflUv).rgb * 1.38 + vec3(0.14, 0.19, 0.17);
         vec3 glass = mix(trans * 1.04, reflCol, clamp(fresnel * 0.65, 0.0, 0.74));
 
@@ -119,9 +146,10 @@
         float keyArc = pow(max(0.0, dot(dir, normalize(vec2(-0.68, 0.74)))), 3.6) * rimBand;
         float rimArc = pow(max(0.0, dot(dir, normalize(vec2(0.66, -0.75)))), 4.6) * rimBand;
         float bezel = smoothstep(0.84, 0.995, shoulder);
-        glass += vec3(0.98, 0.96, 0.88) * keyArc * 0.62;
-        glass += vec3(0.64, 0.88, 0.82) * rimArc * 0.38;
+        glass += vec3(0.98, 0.96, 0.88) * keyArc * (0.62 + 0.16 * uRain);
+        glass += vec3(0.64, 0.88, 0.82) * rimArc * (0.38 + 0.20 * uRain);
         glass += vec3(0.90, 0.94, 0.86) * bezel * 0.28;
+        glass += vec3(0.84, 0.94, 0.90) * rainData.z;
 
         col = mix(col, glass, inLens);
       }
@@ -285,6 +313,12 @@
     // Refract spring state
     let lx = 0.5, ly = 0.5, tx = 0.5, ty = 0.5, vx = 0, vy = 0;
     let thickness = 1.0;
+    let rainTarget = document.documentElement.classList.contains('kyoto-rain-on') ? 1 : 0;
+    let rainMix = rainTarget;
+    window.addEventListener('garden:rainchange', (e) => {
+      rainTarget = e?.detail?.active ? 1 : 0;
+      wake();
+    });
 
     // Relight pointer state
     let ax = -0.35, ay = 0.28, tax = -0.35, tay = 0.28;
@@ -353,6 +387,7 @@
       if (activeKind === 'refract') {
         if (blocked) {
           lx = tx; ly = ty; vx = vy = 0;
+          rainMix = rainTarget;
         } else {
           // Spring-damped draggable glass motion
           const stiff = 120, damp = 15;
@@ -360,7 +395,16 @@
           vy += ((ty - ly) * stiff - vy * damp) * dt;
           lx += vx * dt;
           ly += vy * dt;
-          if (Math.hypot(tx - lx, ty - ly) > 0.0012 || Math.hypot(vx, vy) > 0.004) needsMore = true;
+          rainMix += (rainTarget - rainMix) * (1 - Math.exp(-3.2 * dt));
+          if (Math.abs(rainTarget - rainMix) < 0.002) rainMix = rainTarget;
+          if (
+            Math.hypot(tx - lx, ty - ly) > 0.0012 ||
+            Math.hypot(vx, vy) > 0.004 ||
+            rainMix > 0.005 ||
+            Math.abs(rainTarget - rainMix) > 0.002
+          ) {
+            needsMore = true;
+          }
         }
 
         gl.useProgram(refractProg);
@@ -373,6 +417,7 @@
         gl.uniform1f(gl.getUniformLocation(refractProg, 'uThickness'), thickness);
         gl.uniform1f(gl.getUniformLocation(refractProg, 'uAspect'), woodAspect);
         gl.uniform1f(gl.getUniformLocation(refractProg, 'uTime'), clock);
+        gl.uniform1f(gl.getUniformLocation(refractProg, 'uRain'), rainMix);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       } else if (activeKind === 'relight') {
         if (blocked) {

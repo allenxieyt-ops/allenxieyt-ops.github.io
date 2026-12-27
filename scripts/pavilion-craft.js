@@ -278,10 +278,18 @@
               '    col *= mix(1.0, 0.85 + 0.25 * sqrt(max(luma, 0.0)), urushi);',
               '  }',
               '  outCol = col;',
-              '  float wearZone = smoothstep(0.35, 0.85, abs(nrm.y)) * (0.45 + 0.55 * broad.r);',
-              '  outCol = mix(outCol, outCol * vec3(1.07, 1.04, 0.98), wearZone * 0.14);',
-              '  outRough = clamp(0.88 + late * 0.13 + pores * 0.19 + (broad.b - 0.5) * 0.18 - rays * 0.08 + endgrain * 0.14 - urushi * 0.14 - wearZone * 0.10, 0.32, 1.0);',
-              '  outH = (-pores * 0.42 + fibres * 0.12 - late * 0.16 - checks * 0.24) * (1.0 - smoothstep(0.06, 0.22, poreFw));',
+              '  // Kasumidera shared wear mask (3d-kasumidera-ultra-realism): split lacquer/oil finish from worn exposed cedar & edge scuffs',
+              '  float splashBand = 1.0 - smoothstep(0.18, 0.92, abs(pos.y));',
+              '  float edgeWear = smoothstep(0.42, 0.88, 1.0 - abs(nrm.y)) * smoothstep(0.54, 0.82, broad.r * 0.65 + curl.g * 0.35);',
+              '  float wearZone = clamp(smoothstep(0.35, 0.85, abs(nrm.y)) * (0.45 + 0.55 * broad.r) + edgeWear * (0.45 + 0.40 * splashBand), 0.0, 1.0);',
+              '  float chipMask = smoothstep(0.76, 0.92, curl.r * 0.6 + broad.b * 0.4) * wearZone;',
+              '  vec3 exposedTimber = mix(uWdPale * vec3(1.10, 1.02, 0.90), uWdDark * vec3(1.18, 1.06, 0.92), clamp(tone * 0.85, 0.0, 1.0));',
+              '  outCol = mix(outCol, exposedTimber, wearZone * (0.16 + urushi * 0.34));',
+              '  outCol *= 1.0 - chipMask * 0.14;',
+              '  // Worn areas lose glossy lacquer and become rougher bare wood; unbroken urushi stays satin',
+              '  float wornRoughLift = wearZone * (0.14 + urushi * 0.24) + chipMask * 0.16;',
+              '  outRough = clamp(0.86 + late * 0.13 + pores * 0.19 + (broad.b - 0.5) * 0.18 - rays * 0.08 + endgrain * 0.16 - urushi * 0.16 + wornRoughLift, 0.34, 1.0);',
+              '  outH = (-pores * 0.42 + fibres * 0.12 - late * 0.16 - checks * 0.24 - chipMask * 0.28) * (1.0 - smoothstep(0.06, 0.22, poreFw));',
               '}'
             ].join('\n')
           )
@@ -1354,12 +1362,19 @@
         '  float pulse = exp(-age * 1.4) * sin(r * 28.0 - age * 11.0) * smoothstep(0.0, 0.12, age) * 0.11;',
         '  float rainRing = 0.0;',
         '  if (uRain > 0.02) {',
+        '    // 4 staggered rain-dappled concentric ring harmonics (3d-harbour-water inspired)',
         '    float cycA = fract(uTime * 0.92);',
-        '    float cycB = fract(uTime * 0.78 + 0.43);',
+        '    float cycB = fract(uTime * 0.78 + 0.37);',
+        '    float cycC = fract(uTime * 1.08 + 0.68);',
+        '    float cycD = fract(uTime * 0.84 + 0.19);',
         '    float dA = length(p - vec2(0.32, 0.24));',
         '    float dB = length(p - vec2(-0.28, -0.34));',
-        '    rainRing += exp(-pow((dA - cycA * 0.75) * 16.0, 2.0)) * (1.0 - cycA) * 0.085 * uRain;',
-        '    rainRing += exp(-pow((dB - cycB * 0.72) * 16.0, 2.0)) * (1.0 - cycB) * 0.075 * uRain;',
+        '    float dC = length(p - vec2(-0.36, 0.29));',
+        '    float dD = length(p - vec2(0.24, -0.38));',
+        '    rainRing += exp(-pow((dA - cycA * 0.76) * 16.0, 2.0)) * sin((dA - cycA * 0.76) * 44.0 + 1.57) * (1.0 - cycA) * 0.088 * uRain;',
+        '    rainRing += exp(-pow((dB - cycB * 0.72) * 16.0, 2.0)) * sin((dB - cycB * 0.72) * 42.0 + 1.57) * (1.0 - cycB) * 0.078 * uRain;',
+        '    rainRing += exp(-pow((dC - cycC * 0.68) * 17.0, 2.0)) * sin((dC - cycC * 0.68) * 46.0 + 1.57) * (1.0 - cycC) * 0.070 * uRain;',
+        '    rainRing += exp(-pow((dD - cycD * 0.74) * 15.0, 2.0)) * sin((dD - cycD * 0.74) * 40.0 + 1.57) * (1.0 - cycD) * 0.068 * uRain;',
         '  }',
         '  float h = h0 + h1 + pulse + rainRing;',
         '  vec3 n = normalize(vec3(dFdx(h) * 26.0, 1.0, dFdy(h) * 26.0));',
@@ -1368,20 +1383,23 @@
         '  vec3 absorb = exp(-depth * vec3(5.6, 2.8, 2.2));',
         '  vec3 bedCol = vec3(0.11, 0.17, 0.14) * (0.75 + 0.25 * sin(p.x * 14.0 + p.y * 11.0));',
         '  vec3 body = mix(vec3(0.03, 0.08, 0.07), bedCol * absorb, 0.65);',
+        '  // Depth-attenuated stone-rim reflection darkening near granite lip (3d-harbour-water)',
+        '  float rimShadow = smoothstep(0.62, 0.98, r);',
+        '  vec3 rimRefl = mix(uSkyCol * 0.82, vec3(0.10, 0.12, 0.11), rimShadow * 0.62);',
         '  // Schlick Fresnel (freshwater F0 = 0.02)',
         '  float ndv = max(0.0, dot(n, V));',
         '  float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 4.2);',
         '  vec3 L = normalize(uSunDir);',
         '  vec3 H = normalize(L + V);',
         '  float spec = pow(max(0.0, dot(n, H)), 140.0) * 1.45;',
-        '  // Warm stone lantern reflection glint on grazing ripple facets',
+        '  // Warm stone lantern reflection glint broken into moving rain facets',
         '  vec3 lanDir = normalize(vec3(-3.1, 1.18, 2.2) - vWorldPos);',
         '  vec3 Hl = normalize(lanDir + V);',
-        '  float lanSpec = pow(max(0.0, dot(n, Hl)), 42.0) * 0.55 * uLanternInt;',
-        '  vec3 col = mix(body, uSkyCol * 0.82, clamp(fresnel * 1.15, 0.08, 0.88));',
+        '  float lanSpec = pow(max(0.0, dot(n, Hl)), mix(42.0, 26.0, uRain)) * (0.55 + 0.45 * uRain) * uLanternInt;',
+        '  vec3 col = mix(body, rimRefl, clamp(fresnel * 1.15, 0.08, 0.88));',
         '  col += uSunCol * spec + uLanternCol * lanSpec;',
-        '  // Soft capillary rim highlight near basin edge',
-        '  col += vec3(0.18, 0.24, 0.22) * smoothstep(0.86, 0.99, r) * 0.35;',
+        '  // Soft capillary rim meniscus highlight near basin edge',
+        '  col += vec3(0.18, 0.24, 0.22) * smoothstep(0.86, 0.99, r) * (0.35 + 0.22 * uRain);',
         '  gl_FragColor = vec4(col, 0.92);',
         '}'
       ].join('\n'),
@@ -1525,6 +1543,9 @@
       uExposure: { value: cfg.exposure != null ? cfg.exposure : 0.92 },
       uVignette: { value: 0.0 },
       uDither: { value: 0.003 },
+      uFocusBlur: { value: 0.0 },
+      uFocusCenter: { value: new T.Vector2(0.5, 0.5) },
+      uTexel: { value: new T.Vector2(1 / 1280, 1 / 720) },
     };
     const postMat = new T.ShaderMaterial({
       uniforms: postUniforms,
@@ -1544,6 +1565,9 @@
         'uniform float uExposure;',
         'uniform float uVignette;',
         'uniform float uDither;',
+        'uniform float uFocusBlur;',
+        'uniform vec2 uFocusCenter;',
+        'uniform vec2 uTexel;',
         'varying vec2 vUv;',
         'vec3 aces(vec3 x) {',
         '  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);',
@@ -1560,6 +1584,23 @@
         '}',
         'void main() {',
         '  vec3 col = max(vec3(0.0), texture2D(tDiffuse, vUv).rgb);',
+        '  // Photographic shallow-focus bokeh around inspected artifact (0 extra taps when idle)',
+        '  if (uFocusBlur > 0.005) {',
+        '    vec2 df = vUv - uFocusCenter;',
+        '    df.x *= uTexel.y / max(uTexel.x, 1e-6);',
+        '    float coc = smoothstep(0.18, 0.62, length(df)) * uFocusBlur;',
+        '    if (coc > 0.008) {',
+        '      vec2 rad = uTexel * (coc * 6.5);',
+        '      vec3 acc = col;',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
+        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
+        '      col = mix(col, acc / 7.0, clamp(coc * 1.15, 0.0, 0.92));',
+        '    }',
+        '  }',
         '  // Apply subtle vignette in linear HDR BEFORE ACES so highlights never clip flat',
         '  vec2 q = vUv - 0.5;',
         '  float vig = clamp(1.0 - dot(q, q) * 1.32, 0.0, 1.0);',
@@ -1594,11 +1635,18 @@
         curW = w;
         curH = h;
         rt.setSize(w, h);
+        postUniforms.uTexel.value.set(1 / w, 1 / h);
       },
       render(scene, camera, frameOpts) {
         const f = frameOpts || {};
         postUniforms.uVignette.value = f.vignette != null ? f.vignette : 0.16;
         if (f.exposure != null) postUniforms.uExposure.value = f.exposure;
+        postUniforms.uFocusBlur.value = f.focusBlur != null ? f.focusBlur : 0.0;
+        if (f.focusCenter) {
+          postUniforms.uFocusCenter.value.set(f.focusCenter.x, f.focusCenter.y);
+        } else {
+          postUniforms.uFocusCenter.value.set(0.5, 0.5);
+        }
         renderer.setRenderTarget(rt);
         renderer.render(scene, camera);
         renderer.setRenderTarget(null);

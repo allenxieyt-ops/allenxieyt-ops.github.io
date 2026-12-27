@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120" fill="none" role="img" aria-label="光学棱镜、折射波纹与和纸半调版画">
+  <defs>
+    <pattern id="hl-optics-dots-light" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.85" fill="#233026" opacity="0.28"/>
+    </pattern>
+    <pattern id="hl-optics-dots-dark" width="4.5" height="4.5" patternUnits="userSpaceOnUse">
+      <circle cx="2.2" cy="2.2" r="1.15" fill="#1d2820" opacity="0.48"/>
+    </pattern>
+  </defs>
+  <!-- Soft halftone shadow pool -->
+  <ellipse cx="120" cy="99" rx="84" ry="8" fill="url(#hl-optics-dots-light)"/>
+  <!-- Concentric water-ripple arcs on desk plane -->
+  <ellipse cx="120" cy="92" rx="68" ry="11" stroke="#233026" stroke-width="0.9" stroke-dasharray="4 3" opacity="0.42"/>
+  <ellipse cx="120" cy="92" rx="46" ry="7.5" stroke="#233026" stroke-width="1" opacity="0.58"/>
+  <!-- Glass triangular prism body (open-contour halftone line) -->
+  <path d="M84 88 L118 28 L152 88 Z" fill="#f3efe2" stroke="#1d2820" stroke-width="1.65" stroke-linejoin="round"/>
+  <path d="M118 28 L152 88 L130 92 L118 28 Z" fill="url(#hl-optics-dots-dark)"/>
+  <path d="M118 28 L130 92 L84 88" stroke="#1d2820" stroke-width="1.15" stroke-linejoin="round" opacity="0.72"/>
+  <!-- Incident and refracted optical rays -->
+  <path d="M26 68 L98 62" stroke="#1d2820" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M98 62 L139 58 L206 46" stroke="#233026" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="3 2.5" opacity="0.78"/>
+  <path d="M139 58 L210 62" stroke="#8f3626" stroke-width="1.25" stroke-linecap="round" opacity="0.88"/>
+  <path d="M139 58 L204 78" stroke="#233026" stroke-width="1" stroke-linecap="round" opacity="0.56"/>
+  <!-- Small optical droplet bead & vermilion chop -->
+  <path d="M58 46 C58 46 64 55 64 59 A6 6 0 1 1 52 59 C52 55 58 46 58 46 Z" fill="url(#hl-optics-dots-light)" stroke="#1d2820" stroke-width="1.25"/>
+  <rect x="192" y="84" width="14" height="14" rx="2" fill="#8f3626"/>
+  <path d="M196 88 H202 M199 88 V95 M196 94 H202" stroke="#f3efe2" stroke-width="1.15" stroke-linecap="round"/>
+</svg>

@@ -747,7 +747,50 @@
 
   // Structural dark timber floor frame & recessed under-joists
   addMesh(deckGrp.content, new T.BoxGeometry(5.44, 0.11, 3.78), cedarDarkMat, 0, 0.36, -0.32, { edge: true });
-  addMesh(deckGrp.content, new T.BoxGeometry(5.48, 0.09, 1.04), engawaMat, 0, 0.35, 2.06, { edge: true });
+  // Kasumidera-grade planked Engawa veranda deck: 7 cambered boards, staggered joints, bearers & pegs
+  const bearerGeo = new T.BoxGeometry(0.08, 0.065, 1.02);
+  const bearerInst = [];
+  for (const bx of [-2.48, -1.65, -0.82, 0.0, 0.82, 1.65, 2.48]) {
+    bearerInst.push({ x: bx, y: 0.305, z: 2.05 });
+  }
+  addInstanced(deckGrp.content, bearerGeo, cedarDarkMat, bearerInst);
+
+  // Subtle cambered plank cross-section (1.5mm crown along Z so grazing light reads each board)
+  function makeCamberedPlankGeo(lenX, thickness, widthZ) {
+    const geo = new T.BoxGeometry(lenX, thickness, widthZ, 1, 1, 4);
+    const gp = geo.attributes.position;
+    for (let i = 0; i < gp.count; i++) {
+      if (gp.getY(i) > 0) {
+        const zn = gp.getZ(i) / (widthZ * 0.5);
+        gp.setY(i, gp.getY(i) + (1 - zn * zn) * 0.0028);
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const plankCount = 7;
+  const plankDepth = 0.136;
+  const plankPitch = 0.144;
+  const pegMats = [];
+  const totalEngawaLen = 5.48;
+  for (let p = 0; p < plankCount; p++) {
+    const pz = 1.615 + p * plankPitch;
+    // Staggered butt joint alternating between structural bearers (-0.82, 0.82, 0.0)
+    const seamX = p % 3 === 0 ? -0.82 : (p % 3 === 1 ? 0.82 : 0.0);
+    const leftLen = (seamX - (-totalEngawaLen * 0.5)) - 0.005;
+    const rightLen = (totalEngawaLen * 0.5 - seamX) - 0.005;
+    const leftCx = -totalEngawaLen * 0.5 + leftLen * 0.5;
+    const rightCx = seamX + 0.005 + rightLen * 0.5;
+    const yOff = 0.354 + (p % 2 === 0 ? 0.001 : -0.001);
+    addMesh(deckGrp.content, makeCamberedPlankGeo(leftLen, 0.044, plankDepth), engawaMat, leftCx, yOff, pz, { edge: p === 0 || p === plankCount - 1 });
+    addMesh(deckGrp.content, makeCamberedPlankGeo(rightLen, 0.044, plankDepth), engawaMat, rightCx, yOff, pz, { edge: p === 0 || p === plankCount - 1 });
+    // Recessed wooden fastener pegs flanking each staggered butt joint
+    pegMats.push({ x: seamX - 0.05, y: yOff + 0.023, z: pz - 0.032 });
+    pegMats.push({ x: seamX - 0.05, y: yOff + 0.023, z: pz + 0.032 });
+    pegMats.push({ x: seamX + 0.05, y: yOff + 0.023, z: pz - 0.032 });
+    pegMats.push({ x: seamX + 0.05, y: yOff + 0.023, z: pz + 0.032 });
+  }
+  addInstanced(deckGrp.content, new T.CylinderGeometry(0.007, 0.007, 0.006, 6), cedarDarkMat, pegMats, false);
   // Front Engawa beveled nose beam (Kamachi) & perimeter sill rail
   addMesh(deckGrp.content, new T.BoxGeometry(5.52, 0.105, 0.09), hinokiMat, 0, 0.355, 2.56, { edge: true });
   addMesh(deckGrp.content, new T.BoxGeometry(5.46, 0.04, 0.09), hinokiMat, 0, 0.44, 1.54);
@@ -1538,10 +1581,10 @@
   });
   const seasonalFoliagePads = [];
   for (const [cx, cy, cz, rx, ry, rz] of [
-    [1.18, 1.98, 1.04, 0.74, 0.34, 0.64],
-    [-0.48, 2.62, 0.80, 0.68, 0.32, 0.58],
-    [1.34, 2.80, -0.06, 0.78, 0.36, 0.68],
-    [0.64, 2.66, 0.56, 0.84, 0.38, 0.72],
+    [1.14, 1.96, 1.08, 0.72, 0.32, 0.62],
+    [-0.54, 2.60, 0.84, 0.66, 0.30, 0.56],
+    [1.24, 2.74, -0.14, 0.70, 0.33, 0.62],
+    [0.58, 2.64, 0.58, 0.80, 0.36, 0.68],
   ]) {
     const pad = new T.Mesh(tuftGeo, seasonalFoliageMat);
     pad.position.set(cx, cy, cz);
@@ -1551,6 +1594,48 @@
     seasonalTreeGrp.add(pad);
     seasonalFoliagePads.push(pad);
   }
+
+  // Kasumidera midrib-folded individual near foliage leaves attached to fine twigs
+  const nearLeafGeo = new T.PlaneGeometry(0.135, 0.135, 2, 2);
+  const nlp = nearLeafGeo.attributes.position;
+  for (let i = 0; i < nlp.count; i++) {
+    const lx = nlp.getX(i), ly = nlp.getY(i);
+    // Crisp botanical V-fold along midrib (|lx|) + gentle tip droop
+    nlp.setZ(i, Math.abs(lx) * 0.34 - (ly + 0.067) * (ly + 0.067) * 0.85);
+  }
+  nearLeafGeo.computeVertexNormals();
+  const nearLeafMat = new T.MeshStandardMaterial({
+    map: tex.mapleLeaf,
+    color: 0xd44926,
+    alphaTest: 0.38,
+    roughness: 0.58,
+    side: T.DoubleSide,
+  });
+  const nearTwigLeaves = [];
+  const twigAnchors = [
+    [0.92, 1.76, 0.84], [1.18, 1.88, 1.06], [1.26, 1.94, 1.14],
+    [-0.18, 2.34, 0.70], [-0.46, 2.52, 0.82], [0.98, 2.52, 0.18],
+    [1.22, 2.62, -0.02], [0.68, 2.48, 0.58], [0.52, 2.36, 0.48],
+  ];
+  for (let tIdx = 0; tIdx < twigAnchors.length; tIdx++) {
+    const [ax, ay, az] = twigAnchors[tIdx];
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + tIdx * 0.73;
+      const rad = 0.14 + (k % 3) * 0.075;
+      nearTwigLeaves.push({
+        x: ax + Math.cos(ang) * rad,
+        y: ay + ((k % 3) - 1) * 0.075,
+        z: az + Math.sin(ang) * rad,
+        rx: 0.38 + (k % 3) * 0.24,
+        ry: ang + 0.4,
+        rz: ((k % 2) ? 1 : -1) * 0.28,
+        s: 0.78 + (k % 3) * 0.22,
+      });
+    }
+  }
+  const nearLeafInst = new T.InstancedMesh(nearLeafGeo, nearLeafMat, nearTwigLeaves.length);
+  nearLeafInst.castShadow = false;
+  seasonalTreeGrp.add(nearLeafInst);
 
   // Seasonal Courtyard 3D Falling Leaves (3d-falling-leaves: cambered dual-face mesh + 90-deg slip/tumble coupling)
   const leafCount = isCompactDevice ? 40 : 60;
@@ -1661,6 +1746,21 @@
       const s = decScale * introGrow;
       pad.visible = s > 0.04;
       pad.scale.copy(pad.userData.baseScale).multiplyScalar(Math.max(0.001, s));
+    }
+    nearLeafMat.color.copy(seasonalFoliageMat.color).multiplyScalar(1.08);
+    nearLeafMat.emissive.copy(seasonalFoliageMat.emissive);
+    const nearLeafVis = decScale * introGrow;
+    nearLeafInst.visible = nearLeafVis > 0.04;
+    if (nearLeafInst.visible) {
+      for (let i = 0; i < nearTwigLeaves.length; i++) {
+        const nl = nearTwigLeaves[i];
+        dummy.position.set(nl.x, nl.y, nl.z);
+        dummy.rotation.set(nl.rx, nl.ry, nl.rz);
+        dummy.scale.setScalar(nl.s * nearLeafVis);
+        dummy.updateMatrix();
+        nearLeafInst.setMatrixAt(i, dummy.matrix);
+      }
+      nearLeafInst.instanceMatrix.needsUpdate = true;
     }
     seasonalTreeGrp.visible = introDone || introTime > 4.4;
 
@@ -2014,11 +2114,64 @@
   const notesBtn = document.getElementById('pav-notes');
   const rainBtn = document.getElementById('pav-rain');
   const lensReadout = document.getElementById('pav-lens-readout');
+  const mapBtn = document.getElementById('pav-map-btn');
+  const minimapEl = document.getElementById('pav-minimap');
+  const minimapClose = document.getElementById('pav-minimap-close');
+  const minimapCam = document.getElementById('pav-map-cam');
+  const minimapBtns = [...document.querySelectorAll('#pav-minimap-stations button')];
+  const macroBtn = document.getElementById('pav-macro-btn');
 
   let showCallouts = !isCompactDevice;
+  let showMinimap = false;
   let activeArtifactId = null;
+  let macroInspect = false;
+  let curZoom = 1.0;
+  let curFocusBlur = 0.0;
+  const focusCenterUv = { x: 0.5, y: 0.5 };
   let rainActive = false;
   let rainWeight = 0;
+
+  function setMinimap(open) {
+    showMinimap = !!open;
+    if (minimapEl) minimapEl.hidden = !showMinimap;
+    mapBtn?.setAttribute('aria-pressed', String(showMinimap));
+    if (showMinimap) updateMinimapCamera();
+  }
+  mapBtn?.addEventListener('click', () => setMinimap(!showMinimap));
+  minimapClose?.addEventListener('click', () => setMinimap(false));
+  minimapBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      if (!introDone) { introTime = INTRO_DUR; applyIntro(INTRO_DUR); }
+      if (orbitMode) setOrbitMode(false);
+      setMacroInspect(false);
+      chapters[idx]?.scrollIntoView({ behavior: isBlocked() ? 'instant' : 'smooth' });
+      requestRenderOnce();
+    });
+  });
+
+  function setMacroInspect(on) {
+    macroInspect = !!(on && activeArtifactId && activeArtifactId !== 'colophon');
+    macroBtn?.setAttribute('aria-pressed', String(macroInspect));
+    if (macroBtn) macroBtn.textContent = macroInspect ? '复位 1×' : '微距 2×';
+    requestRenderOnce();
+  }
+  macroBtn?.addEventListener('click', () => setMacroInspect(!macroInspect));
+
+  const mapLookDir = new T.Vector3();
+  let lastMapTransform = '';
+  function updateMinimapCamera() {
+    if (!showMinimap || !minimapCam) return;
+    const mx = clamp(camera.position.x * 10, -48, 48);
+    const mz = clamp(camera.position.z * 10, -32, 74);
+    camera.getWorldDirection(mapLookDir);
+    // SVG local cone points along -Y (world -Z); clockwise degrees around +Y is atan2(dx, -dz)
+    const deg = (Math.atan2(mapLookDir.x, -mapLookDir.z) * 180) / Math.PI;
+    const tf = `translate(${mx.toFixed(1)} ${mz.toFixed(1)}) rotate(${deg.toFixed(1)})`;
+    if (tf !== lastMapTransform) {
+      lastMapTransform = tf;
+      minimapCam.setAttribute('transform', tf);
+    }
+  }
 
   // Lightweight invisible raycast hit spheres for clicking 3D artifacts directly
   const hitMeshes = [];
@@ -2085,7 +2238,9 @@
     if (inspectTitle) inspectTitle.textContent = art.title;
     if (inspectSub) inspectSub.textContent = art.sub;
     if (inspectBody) inspectBody.textContent = art.body;
+    if (macroBtn) macroBtn.hidden = false;
     inspectCard.hidden = false;
+    document.body.classList.add('inspect-open');
     syncMarkBadges();
     requestRenderOnce();
   }
@@ -2093,18 +2248,23 @@
   function openHiddenColophon() {
     if (!inspectCard) return;
     activeArtifactId = 'colophon';
+    setMacroInspect(false);
+    if (macroBtn) macroBtn.hidden = true;
     if (inspectKicker) inspectKicker.textContent = HIDDEN_COLOPHON.kicker;
     if (inspectTitle) inspectTitle.textContent = HIDDEN_COLOPHON.title;
     if (inspectSub) inspectSub.textContent = HIDDEN_COLOPHON.sub;
     if (inspectBody) inspectBody.textContent = HIDDEN_COLOPHON.body;
     inspectCard.hidden = false;
+    document.body.classList.add('inspect-open');
     window.GardenAudio?.play('bell', { step: 2 });
     syncMarkBadges();
   }
 
   inspectClose?.addEventListener('click', () => {
     if (inspectCard) inspectCard.hidden = true;
+    document.body.classList.remove('inspect-open');
     activeArtifactId = null;
+    setMacroInspect(false);
     syncMarkBadges();
   });
   colophonBtn?.addEventListener('click', openHiddenColophon);
@@ -2504,6 +2664,10 @@
           if (i === chIdx) b.setAttribute('aria-current', 'step');
           else b.removeAttribute('aria-current');
         });
+        minimapBtns.forEach((b, i) => {
+          if (i === chIdx) b.setAttribute('aria-current', 'step');
+          else b.removeAttribute('aria-current');
+        });
       }
 
       const targetPos = camCurvePos.getPoint(sp);
@@ -2512,7 +2676,11 @@
       const frac = chFloat - i0;
       const targetFov = lerp(KEYFRAMES[i0].fov, KEYFRAMES[i1].fov, frac);
       const targetFocal = lerp(KEYFRAMES[i0].focalMm, KEYFRAMES[i1].focalMm, frac);
-      const nextLensText = `${Math.round(targetFocal)}mm`;
+      const inspectedArt = (activeArtifactId && activeArtifactId !== 'colophon')
+        ? ARTIFACTS.find((a) => a.id === activeArtifactId)
+        : null;
+      const effectiveFocal = macroInspect ? targetFocal * 1.85 : targetFocal;
+      const nextLensText = `${Math.round(effectiveFocal)}mm`;
       if (lensReadout && nextLensText !== lastLensText) {
         lastLensText = nextLensText;
         lensReadout.textContent = nextLensText;
@@ -2522,7 +2690,8 @@
 
       const k = blocked ? 1 : 1 - Math.exp(-dt * 6.8);
       curPos.lerp(targetPos, k);
-      curTarget.lerp(targetLook, k);
+      const desiredLook = inspectedArt && macroInspect ? inspectedArt.anchor : targetLook;
+      curTarget.lerp(desiredLook, k);
       curFov += (targetFov - curFov) * k;
       curMood += (targetMood - curMood) * k;
 
@@ -2534,6 +2703,31 @@
       }
       applyMoodBlend(curMood, clock);
     }
+
+    // Photographic Macro 2x zoom & shallow-focus center pull (control-camera-lenses + Kasumidera 200% inspect)
+    const targetZoom = macroInspect ? 1.85 : 1.0;
+    const zoomK = blocked ? 1 : 1 - Math.exp(-dt * 7.5);
+    curZoom += (targetZoom - curZoom) * zoomK;
+    if (Math.abs(curZoom - targetZoom) < 0.002) curZoom = targetZoom;
+    if (Math.abs(camera.zoom - curZoom) > 0.001) {
+      camera.zoom = curZoom;
+      camera.updateProjectionMatrix();
+    }
+    const activeArtObj = (activeArtifactId && activeArtifactId !== 'colophon')
+      ? ARTIFACTS.find((a) => a.id === activeArtifactId)
+      : null;
+    const targetFocusBlur = activeArtObj ? (macroInspect ? 0.56 : 0.24) : 0.0;
+    curFocusBlur += (targetFocusBlur - curFocusBlur) * zoomK;
+    if (Math.abs(curFocusBlur - targetFocusBlur) < 0.002) curFocusBlur = targetFocusBlur;
+    if (activeArtObj && curFocusBlur > 0.005) {
+      projNdc.copy(activeArtObj.anchor).project(camera);
+      focusCenterUv.x = clamp(projNdc.x * 0.5 + 0.5, 0.12, 0.88);
+      focusCenterUv.y = clamp(projNdc.y * 0.5 + 0.5, 0.12, 0.88);
+    } else {
+      focusCenterUv.x = 0.5;
+      focusCenterUv.y = 0.5;
+    }
+    updateMinimapCamera();
 
     // Living micro-animations: tea steam wisps, Tsukubai shallow-water optics, Shishi-odoshi bamboo dip, candle pulse & leaves
     const steamBoost = clock < steamBoostUntil ? 1.55 : 1.0;
@@ -2657,7 +2851,11 @@
 
     if (hdrPost && hdrPost.enabled) {
       const realW = introDone ? 1 : smoothstep(3.15, 4.55, introTime);
-      hdrPost.render(scene, camera, { vignette: realW * 0.22 });
+      hdrPost.render(scene, camera, {
+        vignette: realW * 0.22,
+        focusBlur: curFocusBlur,
+        focusCenter: focusCenterUv,
+      });
     } else {
       renderer.render(scene, camera);
     }
@@ -2680,6 +2878,8 @@
     },
     setSeason,
     setRain,
+    setMinimap,
+    setMacroInspect,
     inspectArtifact,
     openHiddenColophon,
     setMood(m) {

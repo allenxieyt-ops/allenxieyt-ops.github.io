@@ -131,6 +131,8 @@
     const modeWrap = document.querySelector('.topo-mode-tabs');
     let lastSelected = 0;
     let readoutSeq = 0;
+    let surveyFront = 0.5;
+    let surveyEnergy = 0;
 
     function syncPillGlider(container, activeBtn) {
       if (!container || !activeBtn) return;
@@ -486,6 +488,58 @@
 
       ctx.drawImage(base, 0, 0, w, h);
 
+      // Bidirectional Scroll-Scrubbed Warm-Brass Topology Survey Band (scroll-mesh-survey)
+      if (surveyEnergy > 0.006 && !isMotionBlocked()) {
+        const bandY = surveyFront * h;
+        const bandH = Math.max(46, h * 0.13);
+        const alpha = surveyEnergy * 0.42;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, bandY - bandH, w, bandH * 2);
+        ctx.clip();
+
+        // Warm brass & pale ink vertical survey wash centered on wavefront
+        const grad = ctx.createLinearGradient(0, bandY - bandH, 0, bandY + bandH);
+        grad.addColorStop(0, 'rgba(230, 211, 156, 0)');
+        grad.addColorStop(0.5, `rgba(230, 211, 156, ${(alpha * 0.22).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(230, 211, 156, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, bandY - bandH, w, bandH * 2);
+
+        // Retrace actual contour linework inside the moving wavefront band
+        ctx.beginPath();
+        for (const seg of levels.values()) {
+          for (const [a, b] of seg) {
+            const p = project(a, mode === 1);
+            if (Math.abs(p[1] - bandY) > bandH) continue;
+            const q = project(b, mode === 1);
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(q[0], q[1]);
+          }
+        }
+        ctx.strokeStyle = `rgba(235, 214, 156, ${(alpha * 0.92).toFixed(3)})`;
+        ctx.lineWidth = 1.05;
+        ctx.stroke();
+
+        // Hairline brass survey scan axis & fine tick graduations
+        ctx.beginPath();
+        ctx.moveTo(0, bandY);
+        ctx.lineTo(w, bandY);
+        const tickStep = Math.max(36, Math.round(w / 24));
+        for (let tx = tickStep; tx < w; tx += tickStep) {
+          ctx.moveTo(tx, bandY - 3.5);
+          ctx.lineTo(tx, bandY + 3.5);
+        }
+        ctx.strokeStyle = `rgba(230, 211, 156, ${(alpha * 0.55).toFixed(3)})`;
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+        ctx.restore();
+
+        surveyEnergy *= 0.90;
+        if (surveyEnergy < 0.008) surveyEnergy = 0;
+        else schedule();
+      }
+
       if (aim && !isMotionBlocked()) {
         ctx.save();
         const glowR = Math.min(w, h) * 0.22;
@@ -741,6 +795,21 @@
       visible = true;
       schedule();
     }
+
+    const atlasSection = document.getElementById('atlas') || canvas;
+
+    function onSurveyScroll() {
+      if (!visible || isMotionBlocked() || ascent > 0.02) return;
+      const rect = atlasSection.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const nextFront = Math.max(0, Math.min(1, (vh - rect.top) / Math.max(1, vh + rect.height)));
+      if (Math.abs(nextFront - surveyFront) > 0.0015) {
+        surveyFront = nextFront;
+        surveyEnergy = Math.min(1, Math.max(surveyEnergy, 0.88));
+        schedule();
+      }
+    }
+    window.addEventListener('scroll', onSurveyScroll, { passive: true });
 
     reducedMotion.addEventListener('change', syncMotion);
     window.GardenTopographySync = syncMotion;
