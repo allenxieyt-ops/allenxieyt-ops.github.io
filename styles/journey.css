@@ -811,6 +811,10 @@ html.motion-paused {
   font: 14px var(--font-sans);
 }
 
+#power-name {
+  min-width: 3em;
+}
+
 #power {
   min-width: 40px;
   flex: 1;
@@ -818,17 +822,28 @@ html.motion-paused {
 }
 
 #power-value {
-  min-width: 4ch;
+  min-width: 4.5ch;
+  text-align: right;
   font-family: var(--font-mono);
 }
 
 .lab-actions {
   margin-top: 12px;
+  min-height: 44px;
+}
+
+#lab-play {
+  min-width: 6.4em;
 }
 
 #lab-tip {
   color: #ced4c7;
   font-size: 13px;
+  line-height: 1.45;
+  flex: 1 1 160px;
+  min-height: 2.9em;
+  display: flex;
+  align-items: center;
 }
 
 #lab-read,

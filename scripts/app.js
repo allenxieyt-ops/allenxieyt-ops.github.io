@@ -365,6 +365,7 @@
 
     const bodyEl = document.getElementById('folio-body');
     if (bodyEl) {
+      bodyEl.scrollTop = 0;
       const cls = animate ? 'folio-enter' : '';
       bodyEl.innerHTML = note.content
         .map((p, i) => `<p class="${cls}" style="--enter-delay:${125 + i * 60}ms">${escapeHTML(p)}</p>`)

@@ -1238,7 +1238,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 }
 
 .ink-prose {
-  min-height: 148px;
+  min-height: 212px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1492,6 +1492,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .manuscript-spread {
   display: grid;
   grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.18fr);
+  height: clamp(660px, 78vh, 730px);
   border: 1px solid rgba(206, 188, 152, 0.36);
   box-shadow: 0 34px 90px rgba(8, 12, 9, 0.56);
   border-radius: 4px;
@@ -1501,6 +1502,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 
 .manuscript-spread > * {
   min-width: 0;
+  min-height: 0;
 }
 
 /* Left Smoked-Cedar Ledger Index (adapted from design-neoclassical-pages .account) */
@@ -1510,6 +1512,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   -webkit-backdrop-filter: blur(18px);
   color: #f4eedc;
   padding: clamp(22px, 2.8vw, 34px);
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1565,6 +1568,12 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   position: relative;
   list-style: none;
   padding: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214, 202, 176, 0.24) transparent;
   display: flex;
   flex-direction: column;
 }
@@ -1647,10 +1656,10 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   overflow: hidden;
   background: linear-gradient(90deg, #ede5d2 0%, #f6f0e2 5%, #f7f2e5 92%, #efe7d5 100%);
   color: #26221c;
-  padding: clamp(28px, 4vw, 50px) clamp(26px, 4.4vw, 56px);
+  padding: clamp(26px, 3.4vw, 44px) clamp(26px, 4.2vw, 52px);
+  height: 100%;
   display: flex;
   flex-direction: column;
-  min-height: 520px;
 }
 
 /* Turning page optical sheen sweep (book-serif-index + project-scan-ui) */
@@ -1715,14 +1724,15 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .folio-meta-row {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding-bottom: 16px;
+  padding-bottom: 15px;
   border-bottom: 1px solid rgba(114, 96, 68, 0.28);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .folio-meta-left {
@@ -1806,22 +1816,25 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .folio-title {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
   font-family: var(--font-serif);
-  font-size: clamp(24px, 2.8vw, 34px);
+  font-size: clamp(22px, 2.25vw, 29px);
   font-weight: 500;
-  line-height: 1.28;
+  line-height: 1.32;
   letter-spacing: -0.015em;
+  text-wrap: balance;
   color: #1f1b16;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .folio-tags {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .folio-tags span {
@@ -1838,12 +1851,28 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 15px;
   font-family: var(--font-serif);
-  font-size: 16.5px;
-  line-height: 1.92;
+  font-size: 16px;
+  line-height: 1.88;
   color: #322c24;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 8px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(114, 96, 68, 0.28) transparent;
+}
+
+.folio-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.folio-body::-webkit-scrollbar-thumb {
+  background: rgba(114, 96, 68, 0.26);
+  border-radius: 999px;
 }
 
 .folio-body p:first-child::first-letter {
@@ -1856,7 +1885,8 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .folio-bottom-note {
   position: relative;
   z-index: 2;
-  margin-top: 28px;
+  flex-shrink: 0;
+  margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid rgba(114, 96, 68, 0.2);
   display: flex;
@@ -2219,6 +2249,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .craft-detail-strip {
   margin-top: 10px;
   padding: 12px 8px 4px;
+  min-height: 58px;
   border-top: 1px dashed rgba(232, 228, 214, 0.2);
   display: flex;
   flex-wrap: wrap;
@@ -2369,6 +2400,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .topo-hint {
   font-size: 14px;
   line-height: 1.65;
+  min-height: 46px;
   color: rgba(212, 222, 206, 0.78);
 }
 
@@ -2385,6 +2417,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
 }
 
 .topo-years[hidden],
@@ -2398,7 +2431,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 106px;
+  min-height: 126px;
   transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
@@ -2990,13 +3023,27 @@ html.motion-paused .moss-rim-btn::after {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .ink-drawing {
-    width: 82vw;
-    opacity: 0.72;
+  .manuscript-spread {
+    height: auto;
+  }
+
+  .manuscript-catalog,
+  .manuscript-folio {
+    height: auto;
   }
 
   .manuscript-folio {
-    min-height: auto;
+    min-height: 480px;
+  }
+
+  .folio-body {
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .ink-drawing {
+    width: 82vw;
+    opacity: 0.72;
   }
 
   .folio-spine-shadow {
@@ -3041,22 +3088,35 @@ html.motion-paused .moss-rim-btn::after {
   }
 
   .dock-shell {
-    padding: 12px 12px;
-    gap: 8px;
+    padding: 10px 8px;
+    gap: 6px;
   }
 
   .dock-brand {
-    padding: 6px 10px;
+    padding: 5px 8px;
+    flex-shrink: 0;
   }
 
   .dock-brand .brand-name {
     display: none;
   }
 
+  .field-dock {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .field-dock::-webkit-scrollbar {
+    display: none;
+  }
+
   .field-dock a,
   .dock-motion-btn {
-    padding: 6px 8px;
-    font-size: 12px;
+    padding: 5px 6px;
+    font-size: 11.5px;
+    flex-shrink: 0;
   }
 
   .folio-bar {
