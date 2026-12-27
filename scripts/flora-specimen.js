@@ -319,8 +319,8 @@
       const n2 = mr.n2, n3 = mr.n3;
       const px = nx * r * MOUND_R;
       const pz = nz * r * MOUND_R;
-      let py = ny >= 0 ? ny * r * MOUND_H : ny * r * 0.085 - 0.012;
-      if (py < -0.045) py = -0.045 - (py + 0.045) * 0.2;
+      let py = ny >= 0 ? ny * r * MOUND_H : ny * r * 0.030 - 0.006;
+      if (py < -0.018) py = -0.018 - (py + 0.018) * 0.12;
       pos.setXYZ(i, px, py, pz);
 
       const hN = clamp01((ny + 0.35) / 1.2);
@@ -373,7 +373,7 @@
     return g;
   }
 
-  function buildSprigs(T, count) {
+  function buildSprigs(T, count, blockers) {
     const geo = makeSprigGeometry(T);
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: T.DoubleSide });
     const inst = new T.InstancedMesh(geo, mat, count);
@@ -388,7 +388,18 @@
     for (let i = 0; i < count; i++) {
       const ang = i * 2.399963 + hash(i * 1.31, 2.7, 9.1) * 0.7;
       const rr = Math.sqrt((i + 0.5) / count) * 0.99;
-      const x = Math.cos(ang) * rr, z = Math.sin(ang) * rr;
+      const rim = rr > 0.90 ? (rr - 0.90) / 0.09 : 0; // 0..1 toward the edge
+      const rrS = rim > 0 ? 0.955 : rr;
+      const rrOut = rrS + rim * 0.045 * hash(i * 4.3, 1.1, 7.7);
+      const x = Math.cos(ang) * rrS, z = Math.sin(ang) * rrS;
+      if (blockers) {
+        let blocked = false;
+        for (const b of blockers) {
+          const bx = (x - b.x) / (b.sx * 1.30), bz = (z - b.z) / (b.sz * 1.30);
+          if (bx * bx + bz * bz < 1) { blocked = true; break; }
+        }
+        if (blocked) continue;
+      }
       const y = moundSurface(x, z);
       if (y <= 0.004) continue;
       const e = 0.03;
@@ -396,11 +407,15 @@
       const dz = (moundSurface(x, z + e) - moundSurface(x, z - e)) / (2 * e);
       n.set(-dx, 1, -dz).normalize();
       const r1 = hash(i * 0.73, 4.1, 1.9), r2 = hash(i * 2.11, 7.3, 3.3), r3 = hash(i * 3.7, 1.3, 6.1);
-      dummy.position.set(x, y - 0.004, z);
-      dir.copy(n).lerp(up, 0.35 + r3 * 0.25).normalize();
+      dummy.position.set(
+        rim > 0 ? Math.cos(ang) * rrOut : x,
+        y - 0.004 - rim * 0.018,
+        rim > 0 ? Math.sin(ang) * rrOut : z
+      );
+      dir.copy(n).lerp(up, (0.35 + r3 * 0.25) * (1 - rim * 0.75)).normalize();
       dummy.quaternion.setFromUnitVectors(up, dir);
       dummy.rotateY(r1 * TAU);
-      const rimBoost = rr > 0.86 ? 1.28 : 1;
+      const rimBoost = rim > 0 ? 1.25 : rr > 0.78 ? 1.12 : 1;
       const sc = (0.026 + r2 * 0.024) * rimBoost;
       dummy.scale.set(sc * (0.95 + r3 * 0.4), sc * (0.75 + r1 * 0.55), sc * (0.95 + r3 * 0.4));
       dummy.updateMatrix();
@@ -527,7 +542,7 @@
     for (let i = 0; i <= SEG; i++) {
       const s = i / SEG;
       const p = P.clone().addScaledVector(dir, len * 0.92 * s);
-      p.y -= 0.22 * len * s * s;
+      p.y -= 0.30 * len * s * s;
       pts.push(p);
     }
     const curve = new T.CatmullRomCurve3(pts);
@@ -1084,16 +1099,16 @@
     const uWind = { value: 0.9 };
     const W = new T.Vector3(0.94, 0, 0.34).normalize(); // shared wind direction
 
-    // 1 · moss mound + dense sprigs
-    specimen.add(buildMossMound(T));
-    specimen.add(buildSprigs(T, 3000));
-
-    // 2 · river stones resting on the moss
+    // 1 · river stones resting on the moss (defined first so moss avoids their footprints)
     const stoneDefs = [
       { x: -0.30, z: 0.44, sx: 0.165, sy: 0.125, sz: 0.145, seed: 2.2 },
       { x: 0.34, z: 0.38, sx: 0.135, sy: 0.102, sz: 0.120, seed: 5.6 },
       { x: 0.02, z: 0.63, sx: 0.080, sy: 0.062, sz: 0.074, seed: 8.1 },
     ];
+    // 2 · moss mound + dense sprigs
+    specimen.add(buildMossMound(T));
+    specimen.add(buildSprigs(T, 3200, stoneDefs));
+
     const stoneGeos = stoneDefs.map((s) => {
       const cy = moundSurface(s.x, s.z) - s.sy * 0.16;
       return buildStoneGeo(T, s.sx, s.sy, s.sz, s.seed, s.x, cy, s.z);
@@ -1138,7 +1153,7 @@
         const sideAxis = new T.Vector3().crossVectors(Tn, UP).normalize().multiplyScalar(lf.side);
         const dir = sideAxis.multiplyScalar(0.86)
           .addScaledVector(Tn, 0.30)
-          .add(new T.Vector3(0, -0.15, 0.24))
+          .add(new T.Vector3(0, -0.32, 0.26))
           .normalize();
         addLeaf(T, greenB, P, dir, lf.len, phase, W, lf.t, seedBase + lf.t * 9);
       }
@@ -1150,10 +1165,9 @@
         ctrl: [[0.03, 0.24, 0.02], [0.05, 0.56, 0.045], [0.09, 0.86, 0.085], [0.13, 1.05, 0.10]],
         normal: [0.20, 0.34, 0.92], radius: 0.315, seed: 1.7, spin: 0.35,
         leaves: [
-          { t: 0.20, side: 1, len: 0.52 }, { t: 0.25, side: -1, len: 0.48 },
-          { t: 0.30, side: -1, len: 0.44 }, { t: 0.28, side: 1, len: 0.44 },
-          { t: 0.38, side: -1, len: 0.42 }, { t: 0.48, side: 1, len: 0.38 },
-          { t: 0.58, side: -1, len: 0.34 }, { t: 0.70, side: 1, len: 0.28 },
+          { t: 0.20, side: 1, len: 0.50 }, { t: 0.26, side: -1, len: 0.46 },
+          { t: 0.32, side: -1, len: 0.40 }, { t: 0.38, side: 1, len: 0.38 },
+          { t: 0.46, side: -1, len: 0.34 }, { t: 0.54, side: 1, len: 0.28 },
         ],
       },
       {
@@ -1161,21 +1175,19 @@
         ctrl: [[-0.10, 0.24, 0.04], [-0.20, 0.45, 0.075], [-0.34, 0.60, 0.115], [-0.43, 0.72, 0.14]],
         normal: [-0.44, 0.24, 0.86], radius: 0.29, seed: 4.3, spin: 0.1,
         leaves: [
-          { t: 0.20, side: -1, len: 0.50 }, { t: 0.25, side: 1, len: 0.46 },
-          { t: 0.30, side: 1, len: 0.42 }, { t: 0.32, side: -1, len: 0.42 },
-          { t: 0.44, side: 1, len: 0.38 }, { t: 0.56, side: -1, len: 0.34 },
-          { t: 0.70, side: 1, len: 0.28 },
+          { t: 0.20, side: -1, len: 0.48 }, { t: 0.26, side: 1, len: 0.44 },
+          { t: 0.32, side: 1, len: 0.38 }, { t: 0.38, side: -1, len: 0.36 },
+          { t: 0.46, side: 1, len: 0.32 }, { t: 0.54, side: -1, len: 0.26 },
         ],
       },
       {
         key: 'magenta', color: 'magenta', phase: 2.35,
-        ctrl: [[0.10, 0.24, 0.06], [0.24, 0.36, 0.115], [0.40, 0.43, 0.175], [0.54, 0.47, 0.215]],
-        normal: [0.40, 0.20, 0.89], radius: 0.265, seed: 7.9, spin: -0.2,
+        ctrl: [[0.10, 0.24, 0.06], [0.23, 0.38, 0.115], [0.39, 0.465, 0.175], [0.52, 0.52, 0.215]],
+        normal: [0.42, 0.26, 0.87], radius: 0.265, seed: 7.9, spin: -0.2,
         leaves: [
-          { t: 0.20, side: 1, len: 0.48 }, { t: 0.25, side: -1, len: 0.44 },
-          { t: 0.30, side: -1, len: 0.40 }, { t: 0.30, side: 1, len: 0.40 },
-          { t: 0.42, side: -1, len: 0.36 }, { t: 0.56, side: 1, len: 0.32 },
-          { t: 0.70, side: -1, len: 0.26 },
+          { t: 0.20, side: 1, len: 0.46 }, { t: 0.26, side: -1, len: 0.42 },
+          { t: 0.32, side: -1, len: 0.36 }, { t: 0.38, side: 1, len: 0.34 },
+          { t: 0.46, side: -1, len: 0.30 }, { t: 0.54, side: 1, len: 0.24 },
         ],
       },
     ];
@@ -1209,13 +1221,13 @@
     const budDefs = [
       {
         phase: 0.95, size: 0.043, tint: 'pink',
-        ctrl: [[-0.05, 0.24, 0.02], [-0.13, 0.50, 0.04], [-0.21, 0.76, 0.055], [-0.265, 0.93, 0.06]],
-        leaves: [{ t: 0.45, side: 1, len: 0.22 }],
+        ctrl: [[-0.05, 0.24, 0.02], [-0.16, 0.52, 0.03], [-0.28, 0.82, 0.035], [-0.36, 1.02, 0.04]],
+        leaves: [{ t: 0.45, side: 1, len: 0.20 }],
       },
       {
         phase: 2.9, size: 0.038, tint: 'green',
-        ctrl: [[0.11, 0.24, 0.05], [0.24, 0.44, 0.07], [0.38, 0.63, 0.07], [0.465, 0.74, 0.065]],
-        leaves: [{ t: 0.40, side: -1, len: 0.22 }],
+        ctrl: [[0.11, 0.24, 0.05], [0.26, 0.46, 0.06], [0.42, 0.68, 0.055], [0.50, 0.80, 0.05]],
+        leaves: [{ t: 0.40, side: -1, len: 0.20 }],
       },
     ];
     const budSph = new T.SphereGeometry(1, 14, 12);
@@ -1312,10 +1324,10 @@
 
     // Perch anchor: upper-left petal of the pink cosmos (specimen-local)
     const pf = pinkInfo.frame;
-    const phi = 2.50;
+    const phi = 2.70;
     const rad = new T.Vector3().addScaledVector(pf.X, Math.cos(phi)).addScaledVector(pf.Y, Math.sin(phi));
-    const perchBase = pf.C.clone().addScaledVector(rad, pinkInfo.radius * 0.74).addScaledVector(pf.N, 0.050);
-    const PERCH_BEND = 1.06;
+    const perchBase = pf.C.clone().addScaledVector(rad, pinkInfo.radius * 0.94).addScaledVector(pf.N, 0.012);
+    const PERCH_BEND = 1.15;
 
     // ── flight state machine ──
     let state = 'perched'; // perched | takeoff | cruise | approach
@@ -1336,7 +1348,8 @@
       state = 'takeoff';
       stateT = 0;
       cooldown = 1.6;
-      bVel.set(0.35, 0.95, 0.25);
+      const ol = Math.hypot(perchWorld.x, perchWorld.z) || 1;
+      bVel.set((perchWorld.x / ol) * 0.42, 0.95, (perchWorld.z / ol) * 0.42 + 0.12);
     }
 
     return {
@@ -1360,15 +1373,15 @@
           bfly.position.copy(bPos);
           bfly.rotation.set(0.08, specimen.rotation.y + 1.2, 0);
           for (const w of wings) {
-            w.fPivot.rotation.z = w.side * 0.84;
-            w.hPivot.rotation.z = w.side * 0.76;
+            w.fPivot.rotation.z = w.side * 0.76;
+            w.hPivot.rotation.z = w.side * 0.68;
           }
           return true;
         }
 
         cooldown = Math.max(0, cooldown - dt);
         stateT += dt;
-        let flapFreq = 1.6, flapAmp = 0.055, wingBase = 0.82;
+        let flapFreq = 1.6, flapAmp = 0.05, wingBase = 0.74;
 
         if (state === 'perched') {
           bPos.copy(perchWorld);
@@ -1405,16 +1418,21 @@
           }
         } else if (state === 'approach') {
           flapFreq = 10; flapAmp = 0.72; wingBase = 0.42;
-          const dx = perchWorld.x - bPos.x, dy = perchWorld.y - bPos.y, dz = perchWorld.z - bPos.z;
-          const dist = Math.hypot(dx, dy, dz);
-          const k = Math.min(1, dt * 3.4);
+          const dist = Math.hypot(perchWorld.x - bPos.x, perchWorld.y - bPos.y, perchWorld.z - bPos.z);
+          const fade = Math.min(1, dist / 0.45);
+          const ol = Math.hypot(perchWorld.x, perchWorld.z) || 1;
+          const tx = perchWorld.x + (perchWorld.x / ol) * 0.22 * fade;
+          const ty = perchWorld.y + 0.28 * fade;
+          const tz = perchWorld.z + (perchWorld.z / ol) * 0.22 * fade;
+          const dx = tx - bPos.x, dy = ty - bPos.y, dz = tz - bPos.z;
+          const k = Math.min(1, dt * 3.6);
           bPos.x += dx * k;
           bPos.y += dy * k;
           bPos.z += dz * k;
-          if (dist > 0.04) bfly.rotation.y = Math.atan2(dx, dz);
+          if (Math.hypot(dx, dz) > 0.02) bfly.rotation.y = Math.atan2(dx, dz);
           bfly.rotation.z *= 0.88;
           bfly.rotation.x = 0.1;
-          if (dist < 0.035 || stateT > 2.2) {
+          if (dist < 0.04 || stateT > 2.6) {
             state = 'perched';
             stateT = 0;
           }
