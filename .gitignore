@@ -7,3 +7,9 @@ desktop.ini
 .idea/
 .workbuddy-ai/
 node_modules/
+
+# Local reference packs, scratch workbenches & session files (never publish to GitHub Pages)
+butterfly-references/
+butterfly-references.zip
+prototypes/
+*.miora
