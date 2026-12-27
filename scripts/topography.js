@@ -168,7 +168,9 @@
       }
       const tag = document.getElementById('atlas-coord-tag');
       if (tag) {
-        tag.textContent = `NODE 0${selected + 1} · ${st.year}`;
+        const splitEl = document.getElementById('atlas-split');
+        const splitPct = splitEl ? Math.round(Number(splitEl.split ?? splitEl.getAttribute('split') ?? 48)) : 48;
+        tag.textContent = `等高 ${splitPct}% · 星空 ${100 - splitPct}% · ${st.year}`;
       }
 
       const paintContent = () => {
@@ -814,6 +816,7 @@
     reducedMotion.addEventListener('change', syncMotion);
     window.GardenTopographySync = syncMotion;
     window.GardenTopographyAscend = ascendToSky;
+    window.GardenTopographyYear = () => stations[selected]?.year || '2022';
     window.GardenTopographyState = () => ({ mode, selected, ascent });
 
     new ResizeObserver(() => {

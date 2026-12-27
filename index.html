@@ -425,72 +425,87 @@
          ================================================================ -->
     <div class="reel night">
     <section id="atlas" class="chapter stage observatory-stage" aria-labelledby="atlas-heading">
-      <!-- Full-bleed Interactive Contour & Relief Canvas -->
-      <canvas id="topography-canvas" class="observatory-canvas" role="img" aria-label="全幅宽屏个人数字花园演进等高线与高程浮雕地形图"></canvas>
-      <div class="starlight" aria-hidden="true"></div>
-      <div class="observatory-vignette" aria-hidden="true"></div>
-
       <div class="shell observatory-shell">
         <div class="chapter-bar on-dark">
           <span class="chapter-kicker on-dark">
             <span class="kicker-dot" aria-hidden="true"></span>
-            卷四 · 山谷等高线与演进坐标
+            卷四 · 山谷等高与知识星图
           </span>
-          <button id="sky-toggle" aria-pressed="false" aria-controls="sky"><strong data-ink="✧ 知识星图">✧ 知识星图</strong></button>
+          <button id="sky-toggle" aria-pressed="false" aria-controls="atlas-split"><strong data-ink="✧ 展开星图">✧ 展开星图</strong></button>
         </div>
 
-        <div id="sky" hidden>
-          <div class="sky-index"><p class="meta-mono">04 / 05　·　CONSTELLATION</p><h3>手稿星图</h3><p>沿着连线探索手稿，选择星点阅读。</p><div id="sky-list"></div></div>
-          <div id="sky-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
-        </div>
-        <div class="observatory-stage-body">
-          <!-- Floating Moss-Glass Field Observatory Ledger (over full-bleed contours) -->
-          <div class="observatory-ledger flashlight-card">
-            <span class="lamp" aria-hidden="true"></span>
+        <motion-season-split
+          id="atlas-split"
+          class="atlas-season-split"
+          split="48"
+          left-label="等高 · 地形"
+          right-label="星空 · 星图"
+          hint="按住查看百分比 · 左右滑动分割等高与星空 · 双击居中"
+        >
+          <!-- LEFT WORLD: Live Topographic Contours & Elevation Relief -->
+          <div slot="left" class="atlas-pane atlas-pane-topo">
+            <canvas id="topography-canvas" class="observatory-canvas" role="img" aria-label="个人数字花园演进等高线与高程浮雕地形图"></canvas>
+            <div class="observatory-vignette" aria-hidden="true"></div>
+            <div class="observatory-stage-body">
+              <!-- Floating Moss-Glass Field Observatory Ledger -->
+              <div class="observatory-ledger flashlight-card">
+                <span class="lamp" aria-hidden="true"></span>
 
-            <div class="ledger-header-row">
-              <span class="meta-mono">CONTOUR OBSERVATORY · 2M</span>
-              <div class="topo-mode-tabs" role="group" aria-label="等高线视图切换">
-                <button type="button" class="pill-toggle sm glass-press" data-topo-mode="0" aria-pressed="true">
-                  <span class="btn-wave-layer" aria-hidden="true"></span>
-                  <strong data-ink="平面脉络">平面脉络</strong>
-                </button>
-                <button type="button" class="pill-toggle sm glass-press" data-topo-mode="1" aria-pressed="false">
-                  <span class="btn-wave-layer" aria-hidden="true"></span>
-                  <strong data-ink="高程浮雕">高程浮雕</strong>
-                </button>
+                <div class="ledger-header-row">
+                  <span class="meta-mono">CONTOUR OBSERVATORY · 2M</span>
+                  <div class="topo-mode-tabs" role="group" aria-label="等高线视图切换">
+                    <button type="button" class="pill-toggle sm glass-press" data-topo-mode="0" aria-pressed="true">
+                      <span class="btn-wave-layer" aria-hidden="true"></span>
+                      <strong data-ink="平面脉络">平面脉络</strong>
+                    </button>
+                    <button type="button" class="pill-toggle sm glass-press" data-topo-mode="1" aria-pressed="false">
+                      <span class="btn-wave-layer" aria-hidden="true"></span>
+                      <strong data-ink="高程浮雕">高程浮雕</strong>
+                    </button>
+                  </div>
+                </div>
+
+                <h2 id="atlas-heading" class="observatory-title masked-reveal" data-masked-reveal data-bind="atlas.title">
+                  花园脉络与演进坐标
+                </h2>
+
+                <p class="topo-hint" id="topo-hint" aria-live="polite">
+                  移动指针照亮山谷等高线，或切换年份查看 2022–2026 的花园轨迹。
+                </p>
+
+                <div class="observatory-controls">
+                  <div class="topo-years" id="topo-years" role="group" aria-label="选择创作年份节点"></div>
+                  <button type="button" id="topo-pulse-btn" class="moss-rim-btn sm glass-press" hidden>
+                    <span class="btn-wave-layer" aria-hidden="true"></span>
+                    <strong data-ink="释放地震波">释放地震波</strong>
+                    <span class="btn-well" aria-hidden="true">◌</span>
+                  </button>
+                </div>
+
+                <div class="observatory-readout" id="topo-readout" aria-live="polite"></div>
+
+                <!-- Compact Horizontal Progress Track across the 3 real years -->
+                <div class="year-progress-track" aria-hidden="true">
+                  <span class="year-progress-fill" id="year-progress-fill"></span>
+                </div>
               </div>
             </div>
+          </div>
 
-            <h2 id="atlas-heading" class="observatory-title masked-reveal" data-masked-reveal data-bind="atlas.title">
-              花园脉络与演进坐标
-            </h2>
-
-            <p class="topo-hint" id="topo-hint" aria-live="polite">
-              移动指针照亮山谷等高线，或切换年份查看 2022–2026 的花园轨迹。
-            </p>
-
-            <div class="observatory-controls">
-              <div class="topo-years" id="topo-years" role="group" aria-label="选择创作年份节点"></div>
-              <button type="button" id="topo-pulse-btn" class="moss-rim-btn sm glass-press" hidden>
-                <span class="btn-wave-layer" aria-hidden="true"></span>
-                <strong data-ink="释放地震波">释放地震波</strong>
-                <span class="btn-well" aria-hidden="true">◌</span>
-              </button>
-            </div>
-
-            <div class="observatory-readout" id="topo-readout" aria-live="polite"></div>
-
-            <!-- Compact Horizontal Progress Track across the 3 real years -->
-            <div class="year-progress-track" aria-hidden="true">
-              <span class="year-progress-fill" id="year-progress-fill"></span>
+          <!-- RIGHT WORLD: Deep Midnight Starfield & Interactive Knowledge Constellation -->
+          <div slot="right" class="atlas-pane atlas-pane-stars">
+            <canvas id="starfield-canvas" class="starfield-canvas" aria-hidden="true"></canvas>
+            <div class="starlight" aria-hidden="true"></div>
+            <div id="sky">
+              <div class="sky-index"><p class="meta-mono">04 / 05　·　CONSTELLATION</p><h3>手稿星图</h3><p>沿着连线探索手稿，选择星点阅读。</p><div id="sky-list"></div></div>
+              <div id="sky-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
             </div>
           </div>
-        </div>
+        </motion-season-split>
 
         <div class="folio-bar on-dark">
-          <span>在「高程浮雕」视图中点击任意山谷位置，释放穿透 1650 颗微粒的地震波</span>
-          <span id="atlas-coord-tag">NODE 01 · 2022</span>
+          <span id="atlas-split-caption">左右滑动光影分界探索等高地形与知识星空，双击滑块回正</span>
+          <span id="atlas-coord-tag">等高 48% · 星空 52% · NODE 01</span>
         </div>
       </div>
     </section>
@@ -652,6 +667,7 @@
   <script defer src="./scripts/paper-cinder.js"></script>
   <script defer src="./scripts/photo-ripples.js"></script>
   <script defer src="./scripts/lab-optical.js"></script>
+  <script defer src="./scripts/season-split.js"></script>
   <script defer src="./scripts/topography.js"></script>
   <script defer src="./scripts/particles.js"></script>
   <script defer src="./scripts/falling-leaves.js"></script>

@@ -2426,8 +2426,8 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 18px;
   padding-bottom: 28px;
-  pointer-events: none;
 }
 
 .observatory-shell .chapter-bar,
@@ -2437,23 +2437,27 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 }
 
 .observatory-stage-body {
+  position: relative;
+  z-index: 2;
+  height: 100%;
   display: flex;
   align-items: center;
-  padding-block: clamp(16px, 4vh, 42px);
+  padding: 58px 24px 48px;
+  pointer-events: none;
 }
 
 .observatory-ledger {
-  width: min(100%, 450px);
-  padding: clamp(24px, 3vw, 34px);
-  border-radius: 6px;
-  background: rgba(15, 25, 19, 0.88);
+  width: min(100%, 408px);
+  padding: clamp(20px, 2.4vw, 28px);
+  border-radius: 10px;
+  background: rgba(15, 25, 19, 0.84);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(226, 232, 212, 0.22);
-  box-shadow: 0 28px 70px rgba(4, 9, 6, 0.52);
+  box-shadow: 0 24px 64px rgba(4, 9, 6, 0.48);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .ledger-header-row {

@@ -741,48 +741,158 @@
     }
   }
 
+  // ── 2b. Procedural Deep-Night Twinkling Starfield Canvas (Right Pane of Season Split) ──
+  const starCanvas = $('starfield-canvas');
+  if (starCanvas) {
+    const sCtx = starCanvas.getContext('2d');
+    let sSeed = 202612;
+    const sRand = () => {
+      sSeed = (Math.imul(sSeed, 1664525) + 1013904223) >>> 0;
+      return sSeed / 4294967296;
+    };
+    const starPalette = ['#eef5ff', '#d6e6ff', '#ffeec8', '#b8d7ff', '#ffffff'];
+    const stars = Array.from({ length: 168 }, () => ({
+      x: sRand(),
+      y: sRand(),
+      r: 0.45 + Math.pow(sRand(), 2.4) * 1.65,
+      baseAlpha: 0.25 + sRand() * 0.65,
+      speed: 0.65 + sRand() * 1.9,
+      phase: sRand() * Math.PI * 2,
+      col: starPalette[Math.floor(sRand() * starPalette.length)],
+      cross: sRand() > 0.92,
+    }));
+
+    let sw = 1, sh = 1, sVisible = false, sRaf = 0;
+
+    function resizeStars() {
+      sw = Math.max(1, starCanvas.clientWidth || atlas.clientWidth || 800);
+      sh = Math.max(1, starCanvas.clientHeight || atlas.clientHeight || 560);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      starCanvas.width = Math.round(sw * dpr);
+      starCanvas.height = Math.round(sh * dpr);
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawStars(performance.now(), true);
+    }
+
+    function drawStars(now, once) {
+      sRaf = 0;
+      sCtx.clearRect(0, 0, sw, sh);
+
+      // Soft midnight cedar-blue nebula wash anchoring the constellation map
+      const neb = sCtx.createRadialGradient(sw * 0.72, sh * 0.42, sw * 0.04, sw * 0.72, sh * 0.42, Math.max(sw, sh) * 0.62);
+      neb.addColorStop(0, 'rgba(56, 105, 184, 0.20)');
+      neb.addColorStop(0.45, 'rgba(53, 73, 91, 0.12)');
+      neb.addColorStop(1, 'rgba(17, 25, 36, 0)');
+      sCtx.fillStyle = neb;
+      sCtx.fillRect(0, 0, sw, sh);
+
+      const t = paused() ? 0 : (now || 0) * 0.001;
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const sx = st.x * sw;
+        const sy = st.y * sh;
+        const tw = paused() ? 0.85 : 0.52 + 0.48 * Math.sin(t * st.speed + st.phase);
+        const alpha = st.baseAlpha * tw;
+        sCtx.globalAlpha = alpha;
+        sCtx.fillStyle = st.col;
+        sCtx.beginPath();
+        sCtx.arc(sx, sy, st.r, 0, Math.PI * 2);
+        sCtx.fill();
+
+        if (st.cross && tw > 0.72) {
+          const arm = st.r * 3.8;
+          sCtx.strokeStyle = st.col;
+          sCtx.lineWidth = 0.65;
+          sCtx.globalAlpha = alpha * 0.45;
+          sCtx.beginPath();
+          sCtx.moveTo(sx - arm, sy);
+          sCtx.lineTo(sx + arm, sy);
+          sCtx.moveTo(sx, sy - arm);
+          sCtx.lineTo(sx, sy + arm);
+          sCtx.stroke();
+        }
+      }
+      sCtx.globalAlpha = 1;
+
+      if (!once && sVisible && !document.hidden && !paused()) {
+        sRaf = requestAnimationFrame(drawStars);
+      }
+    }
+
+    function wakeStars() {
+      if (sVisible && !document.hidden && !paused() && !sRaf) {
+        sRaf = requestAnimationFrame(drawStars);
+      } else {
+        drawStars(performance.now(), true);
+      }
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resizeStars).observe(starCanvas);
+    }
+    if (typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver(([entry]) => {
+        sVisible = !!entry.isIntersecting;
+        if (!sVisible && sRaf) {
+          cancelAnimationFrame(sRaf);
+          sRaf = 0;
+        } else if (sVisible) {
+          wakeStars();
+        }
+      }, { threshold: 0.02 }).observe(atlas);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && sRaf) { cancelAnimationFrame(sRaf); sRaf = 0; }
+      else if (!document.hidden && sVisible) wakeStars();
+    });
+    window.addEventListener('garden:motionchange', wakeStars);
+    reduce.addEventListener('change', wakeStars);
+    resizeStars();
+  }
+
+  // ── 2c. Bidirectional Sync between <motion-season-split> and #sky-toggle ──
+  const atlasSplit = $('atlas-split');
+  const coordTag = $('atlas-coord-tag');
   let skyOpen = false;
-  function applyAscentVisuals(p) {
-    atlas.style.setProperty('--ascent', p.toFixed(4));
-    const skyReveal = Math.max(0, Math.min(1, (p - 0.46) / 0.5));
-    const valleyFade = Math.max(0, Math.min(1, 1 - p / 0.38));
-    atlas.style.setProperty('--sky-reveal', skyReveal.toFixed(4));
-    atlas.style.setProperty('--valley-vis', valleyFade.toFixed(4));
+
+  function syncAtlasSplitUi(pct) {
+    const rounded = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)));
+    skyOpen = rounded <= 20;
+    atlas.classList.toggle('star-focus', skyOpen);
+    atlas.classList.toggle('star-view', skyOpen);
+    atlas.classList.toggle('topo-narrow', rounded < 36);
+    atlas.classList.toggle('topo-focus', rounded >= 68);
+    atlas.classList.toggle('sky-index-open', rounded <= 14);
+    if (sky) sky.inert = rounded >= 95;
+    if (topoBody) topoBody.inert = rounded <= 5;
+    skyToggle.setAttribute('aria-pressed', String(skyOpen));
+    setGlassLabel(skyToggle, skyOpen ? '回到等高对分' : '✧ 展开星图');
+    if (coordTag) {
+      const yearText = window.GardenTopographyYear ? window.GardenTopographyYear() : '2022';
+      coordTag.textContent = `等高 ${rounded}% · 星空 ${100 - rounded}% · ${yearText}`;
+    }
   }
 
   function showSky(on) {
     skyOpen = !!on;
-    sky.inert = !skyOpen;
-    if (topoBody) topoBody.inert = skyOpen;
-    skyToggle.setAttribute('aria-pressed', String(skyOpen));
-    setGlassLabel(skyToggle, skyOpen ? '返回等高线' : '✧ 知识星图');
-
-    if (window.GardenTopographyAscend) {
-      atlas.classList.add('is-ascending');
-      if (skyOpen) atlas.classList.add('star-view');
-      else atlas.classList.remove('star-view');
-      window.GardenTopographyAscend(
-        skyOpen,
-        (p) => applyAscentVisuals(p),
-        (settledSky) => {
-          atlas.classList.remove('is-ascending');
-          atlas.classList.toggle('star-view', settledSky);
-          applyAscentVisuals(settledSky ? 1 : 0);
-          window.GardenScrollSync?.();
-        }
-      );
-    } else {
-      atlas.classList.remove('is-ascending');
-      atlas.classList.toggle('star-view', skyOpen);
-      applyAscentVisuals(skyOpen ? 1 : 0);
-      if (!skyOpen) window.GardenTopographySync?.();
-      window.GardenScrollSync?.();
+    const targetPct = skyOpen ? 0 : 48;
+    if (atlasSplit && typeof atlasSplit.springTo === 'function') {
+      atlasSplit.springTo(targetPct);
+    } else if (atlasSplit) {
+      atlasSplit.setAttribute('split', String(targetPct));
     }
+    syncAtlasSplitUi(targetPct);
   }
 
-  sky.inert = true;
+  if (atlasSplit) {
+    atlasSplit.addEventListener('split-change', (e) => {
+      const pct = e?.detail?.split;
+      if (typeof pct === 'number') syncAtlasSplitUi(pct);
+    });
+  }
+
   sky.hidden = false;
-  applyAscentVisuals(0);
+  syncAtlasSplitUi(atlasSplit ? Number(atlasSplit.getAttribute('split') || 48) : 48);
   skyToggle.onclick = () => showSky(!skyOpen);
 
   // ── 3. Full-Site Search with Single-Step Exact Craft Location ──

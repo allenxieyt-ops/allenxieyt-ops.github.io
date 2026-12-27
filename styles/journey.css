@@ -871,61 +871,109 @@ html.motion-paused {
 }
 
 /* --------------------------------------------------------------------------
-   Chapter 4 Shared Stage: Valley Topography <-> 3D Ascended Constellation
+   Chapter 4 Season Split Stage: Topography (Left) <-> Starry Constellation (Right)
    -------------------------------------------------------------------------- */
-#sky {
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: 38% 1fr;
-  align-items: center;
-  gap: 5%;
-  padding-block: 36px;
-}
-
 #atlas .observatory-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  align-items: start;
-  align-content: start;
+  grid-template-rows: auto minmax(560px, 1fr) auto;
+  align-items: stretch;
+  gap: 16px;
 }
 
 #atlas .chapter-bar {
   margin-bottom: 0;
+  position: relative;
+  z-index: 6;
 }
 
 #atlas .folio-bar {
   grid-row: 3;
+  position: relative;
+  z-index: 6;
 }
 
-#sky,
-.observatory-stage-body {
-  grid-area: 2 / 1;
-  align-self: start;
-  padding-block: clamp(30px, 6vh, 72px);
+.atlas-season-split {
+  grid-row: 2;
+  width: 100%;
+  min-height: clamp(540px, 72svh, 730px);
+  height: 100%;
+  border-radius: 18px;
+  border: 1px solid rgba(226, 232, 212, 0.18);
+  box-shadow: 0 32px 84px rgba(3, 8, 6, 0.56);
+  position: relative;
+  z-index: 4;
 }
 
-/* Synchronized directly to the 3D ascent altitude progress */
-#sky {
-  opacity: var(--sky-reveal, 0);
-  transform: translate3d(0, calc((1 - var(--sky-reveal, 0)) * -22px), 0)
-    scale(calc(0.97 + var(--sky-reveal, 0) * 0.03));
-  visibility: visible;
+.atlas-pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  overflow: hidden;
 }
 
-#atlas:not(.star-view):not(.is-ascending) #sky {
-  visibility: hidden;
+.atlas-pane-topo {
+  background: #0f1b15;
+}
+
+.atlas-pane-stars {
+  background: radial-gradient(circle at 72% 38%, rgba(56, 105, 184, 0.24), #111924 58%, #0b1119 100%);
+}
+
+.starfield-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
   pointer-events: none;
 }
 
-#atlas .observatory-stage-body,
-#atlas .folio-bar {
-  opacity: var(--valley-vis, 1);
-  transform: translate3d(0, calc((1 - var(--valley-vis, 1)) * 28px), 0);
+.atlas-pane-stars .starlight {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.92;
+  pointer-events: none;
 }
 
-#atlas.star-view:not(.is-ascending) :is(.observatory-stage-body, .folio-bar) {
-  visibility: hidden;
+#sky {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(250px, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 3vw, 44px);
+  padding: 58px clamp(18px, 3vw, 40px) 48px clamp(56px, 5.2vw, 72px);
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+
+#atlas .sky-index {
+  opacity: 0;
+  transform: translate3d(-14px, 0, 0);
+  pointer-events: none;
+  transition: opacity 0.34s ease, transform 0.34s var(--ease-out-expo);
+}
+
+#atlas.sky-index-open .sky-index {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+#atlas .observatory-ledger {
+  transition: opacity 0.28s ease, transform 0.28s var(--ease-out-expo);
+}
+
+#atlas.topo-narrow .observatory-ledger {
+  opacity: 0;
+  transform: translate3d(-12px, 0, 0);
   pointer-events: none;
 }
 
@@ -939,37 +987,8 @@ html.motion-paused {
   transition-duration: 0.22s;
 }
 
-#atlas.star-view .observatory-canvas,
-#atlas.is-ascending .observatory-canvas {
-  opacity: 1;
-}
-
-#atlas.star-view .observatory-canvas {
-  pointer-events: none;
-}
-
-#atlas.star-view .starlight {
-  opacity: 1;
-}
-
-#atlas.is-ascending .starlight {
-  opacity: calc(0.28 + var(--ascent, 0) * 0.72);
-  transform: scale(calc(1.16 - var(--ascent, 0) * 0.16));
-}
-
-.star-view #sky-map line {
-  animation: trace-path 0.72s ease-out both;
-}
-
-@keyframes trace-path {
-  from {
-    stroke-dashoffset: 12;
-    opacity: 0;
-  }
-  to {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
+#sky-map line {
+  stroke-dasharray: 1 0.62;
 }
 
 /* Continuous dark bridge from Chapter 3 gallery -> Chapter 4 valley -> Chapter 5 dusk */
@@ -979,7 +998,7 @@ html.motion-paused {
   content: '';
   position: absolute;
   inset: auto 0 0;
-  height: clamp(90px, 16vh, 180px);
+  height: clamp(72px, 12vh, 140px);
   pointer-events: none;
   background: linear-gradient(transparent, #0d1812);
 }
@@ -992,15 +1011,77 @@ html.motion-paused {
 
 #atlas::after {
   z-index: 2;
-  height: clamp(64px, 12vh, 132px);
+  height: clamp(56px, 10vh, 112px);
   background: linear-gradient(transparent, #0b1610);
 }
 
 @media (max-width: 980px) {
-  #atlas:not(.star-view):not(.is-ascending) #sky,
-  #atlas.star-view:not(.is-ascending) .observatory-stage-body {
-    position: absolute;
+  .atlas-season-split {
+    min-height: clamp(460px, 68svh, 620px);
+  }
+  #sky {
+    grid-template-columns: 100%;
+    align-content: center;
+    padding: 50px 16px 44px;
+  }
+  #atlas .sky-index {
+    display: none;
+  }
+  #atlas.sky-index-open .sky-index {
+    display: block;
+    margin-top: 10px;
+  }
+  .observatory-stage-body {
+    padding: 50px 14px 44px;
+    align-items: flex-end;
+  }
+  /* On narrow mobile, show pure topography vs pure starfield at 50/50 split; reveal ledger cleanly when expanded right */
+  #atlas:not(.topo-focus) .observatory-ledger {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    pointer-events: none;
+  }
+  #atlas.topo-focus .observatory-ledger {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    pointer-events: auto;
+  }
+  .observatory-ledger {
+    width: min(100%, 340px);
+    padding: 16px;
+    gap: 10px;
+  }
+  .observatory-ledger .topo-hint {
+    display: none;
+  }
+  .observatory-readout {
+    min-height: 92px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .atlas-season-split {
+    min-height: 440px;
+    border-radius: 14px;
+  }
+  .observatory-stage-body {
+    padding: 42px 10px 42px;
+  }
+  .observatory-ledger {
     width: 100%;
+    padding: 12px;
+    gap: 8px;
+  }
+  .observatory-title {
+    font-size: 20px;
+  }
+  .observatory-readout strong {
+    font-size: 16px;
+  }
+  .observatory-readout span {
+    font-size: 12.5px;
+    line-height: 1.55;
   }
 }
 
