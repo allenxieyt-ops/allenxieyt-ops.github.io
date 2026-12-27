@@ -379,8 +379,7 @@ html.motion-paused {
   margin: 0;
 }
 
-#hits button,
-#sky-list button {
+#hits button {
   display: block;
   text-align: left;
   width: 100%;
@@ -388,6 +387,16 @@ html.motion-paused {
   line-height: 1.55;
   border-bottom: 1px solid #cfdab928;
   padding: 12px 8px;
+}
+
+#sky-list button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.42;
+  border-bottom: 1px solid #cfdab928;
+  padding: 7.5px 8px;
 }
 
 #hits span {
@@ -1122,17 +1131,28 @@ html.motion-paused {
   }
 }
 
+.sky-index {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
 .sky-index h3 {
-  font: 36px/1.6 var(--font-serif);
+  font: 32px/1.45 var(--font-serif);
 }
 
 .sky-index > p {
   color: #c8d3bd;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 #sky-list {
-  margin-top: 16px;
+  margin-top: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-bottom: 6px;
 }
 
 #sky-map {

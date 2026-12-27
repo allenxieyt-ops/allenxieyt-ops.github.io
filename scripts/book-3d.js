@@ -80,11 +80,14 @@
     const padX = 88;
     const innerW = W - padX * 2;
 
+    const curNo = String(idx + 1).padStart(2, '0');
+    const totNo = String(total).padStart(2, '0');
+
     if (side === 'left') {
       // Left page: Archival chapter folio plate, botanical emblem, excerpt, tags & links
       g.fillStyle = '#6c5f4c';
       g.font = '500 20px "JetBrains Mono", monospace';
-      g.fillText(`FOLIO 0${idx + 1} / 0${total}  ·  ${note.date}`, padX, 118);
+      g.fillText(`FOLIO ${curNo} / ${totNo}  ·  ${note.date}`, padX, 118);
 
       // Decorative seal pill
       g.fillStyle = note.stage === 'evergreen' ? '#365840' : note.stage === 'bud' ? '#8c652c' : '#4a6e77';
@@ -156,7 +159,7 @@
       // Right page: Full essay typography
       g.fillStyle = '#756854';
       g.font = '500 18px "JetBrains Mono", monospace';
-      g.fillText(`QUIET GARDEN MANUSCRIPT · 0${idx + 1}`, padX, 114);
+      g.fillText(`QUIET GARDEN MANUSCRIPT · ${curNo}`, padX, 114);
 
       g.fillStyle = '#201b14';
       g.font = '600 32px "Noto Serif SC", Georgia, serif';
@@ -189,7 +192,7 @@
       g.fillStyle = '#7a6c58';
       g.font = '500 18px "JetBrains Mono", monospace';
       g.textAlign = 'right';
-      g.fillText(`— 0${idx + 1} / 0${total} —`, W - padX, H - 94);
+      g.fillText(`— ${curNo} / ${totNo} —`, W - padX, H - 94);
       g.textAlign = 'left';
     }
 

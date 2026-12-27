@@ -51,7 +51,7 @@
       param: '波幅',
       play: '释放水波',
       tip: '轻点标本，观察折射',
-      note: 'tactile-motion-physics',
+      note: 'guitar-and-late-listening',
     },
     {
       id: 'glass',
@@ -60,7 +60,7 @@
       param: '折射',
       play: '滑动透镜',
       tip: '拖拽或移动真 1.46 折射玻璃透镜',
-      note: 'dark-glass-restraint',
+      note: 'mirror-personality-notes',
     },
     {
       id: 'relight',
@@ -69,7 +69,7 @@
       param: '光强',
       play: '切换光位',
       tip: '移动指针为深度标本实时打光',
-      note: 'dark-glass-restraint',
+      note: 'interpersonal-dissection',
     },
     {
       id: 'ink',
@@ -78,7 +78,7 @@
       param: '笔锋',
       play: '试笔',
       tip: '在宣纸上拖动，切出后仍保留笔迹',
-      note: 'ink-and-screen-craft',
+      note: 'persona-masks-and-plot',
     },
     {
       id: 'dither',
@@ -87,7 +87,7 @@
       param: '光圈',
       play: '固定对比',
       tip: '零 WebGL 暖砂抖动与 ASCII 印版，移动指针透视',
-      note: 'ink-and-screen-craft',
+      note: 'cynicism-and-boundaries',
     },
     {
       id: 'inspect',
@@ -96,7 +96,7 @@
       param: '消融',
       play: '拿起把玩',
       tip: '悬停吹散粒子，轻点拿起 360° 把玩',
-      note: 'small-tools-philosophy',
+      note: 'vibe-coding-hand-and-mirror',
     },
     {
       id: 'paper',
@@ -105,7 +105,7 @@
       param: '透光',
       play: '微距细看',
       tip: '移动观楮皮毛边，调滑杆透竹影',
-      note: 'ink-and-screen-craft',
+      note: 'subjectivity-and-openness',
     },
     {
       id: 'flora',
@@ -114,7 +114,7 @@
       param: '微风',
       play: '惊起蓝闪蝶',
       tip: '指针靠近花瓣，惊起停落的蓝青燕尾凤蝶',
-      note: 'silence-in-interfaces',
+      note: 'pitch-and-midnight-matches',
     },
   ];
 
@@ -717,7 +717,7 @@
   const coords = new Map(
     notes.map((note, i) => {
       const a = (Math.PI * 2 * i) / notes.length - 0.95;
-      return [note.id, [50 + 34 * Math.cos(a), 49 + 34 * Math.sin(a)]];
+      return [note.id, [50 + 33 * Math.cos(a), 45 + 33 * Math.sin(a)]];
     })
   );
   for (const [i, note] of notes.entries()) {
