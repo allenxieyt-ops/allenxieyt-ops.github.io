@@ -2987,11 +2987,13 @@ main section.chapter.is-offscreen *::after {
 }
 
 /* Scroll-Scrubbed Word Reveal (scroll-scrubbed-word-reveal) */
+.is-word-scrub .word-scrub-visual {
+  display: inline;
+}
 .is-word-scrub .word-scrub-token {
   display: inline-block;
   opacity: calc(0.26 + 0.74 * var(--word-p, 1));
   transform: translate3d(0, calc((1 - var(--word-p, 1)) * 0.14em), 0);
-  will-change: opacity, transform;
 }
 html.motion-paused .is-word-scrub .word-scrub-token {
   opacity: 1 !important;
@@ -3256,7 +3258,10 @@ html.motion-paused .moss-rim-btn::after {
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
+    padding-right: 20px;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
   }
 
   .field-dock::-webkit-scrollbar {

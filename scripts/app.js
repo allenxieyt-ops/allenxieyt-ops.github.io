@@ -520,7 +520,7 @@
 
     renderLinks(document.getElementById('dialog-body'), note);
     if (dialogCounter && idx >= 0) {
-      dialogCounter.textContent = `0${idx + 1} / 0${visibleList.length}`;
+      dialogCounter.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(visibleList.length).padStart(2, '0')}`;
     }
     if (dialogPrevBtn) dialogPrevBtn.disabled = idx <= 0;
     if (dialogNextBtn) dialogNextBtn.disabled = idx < 0 || idx >= visibleList.length - 1;
@@ -1179,48 +1179,65 @@
     });
   });
 
-  function syncDockNav() {
+  let lastActiveDockId = '';
+  let dockNavRaf = 0;
+  let dockGliderDirty = true;
+
+  function syncDockNav(forceGlider = false) {
+    dockNavRaf = 0;
     if (!destinations.length) return;
+    const vh = window.innerHeight || 900;
     let active = destinations[0];
     for (const sec of destinations) {
-      if (sec.getBoundingClientRect().top <= window.innerHeight * 0.45) {
+      if (sec.getBoundingClientRect().top <= vh * 0.45) {
         active = sec;
       }
     }
-    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) {
+    if (window.scrollY + vh >= document.documentElement.scrollHeight - 4) {
       active = destinations[destinations.length - 1];
     }
-    let activeLink = dockLinks[0];
-    for (const a of dockLinks) {
-      if (a.getAttribute('href') === '#' + active.id) {
-        a.setAttribute('aria-current', 'location');
-        activeLink = a;
-      } else {
-        a.removeAttribute('aria-current');
+    const changed = active.id !== lastActiveDockId;
+    if (changed || forceGlider || dockGliderDirty) {
+      lastActiveDockId = active.id;
+      dockGliderDirty = false;
+      let activeLink = dockLinks[0];
+      for (const a of dockLinks) {
+        if (a.getAttribute('href') === '#' + active.id) {
+          a.setAttribute('aria-current', 'location');
+          activeLink = a;
+        } else {
+          a.removeAttribute('aria-current');
+        }
       }
+      const meta = chapterMeta.get(active.id);
+      if (meta) {
+        if (chapterPillNum) chapterPillNum.textContent = meta.num;
+        if (chapterPillName) chapterPillName.textContent = meta.name;
+        if (chapterPill) chapterPill.setAttribute('aria-label', `展开顶部导航 · 当前章节 ${meta.num} ${meta.name}`);
+      }
+      syncDockGlider(fieldDockEl, activeLink);
     }
-    const meta = chapterMeta.get(active.id);
-    if (meta) {
-      if (chapterPillNum) chapterPillNum.textContent = meta.num;
-      if (chapterPillName) chapterPillName.textContent = meta.name;
-      if (chapterPill) chapterPill.setAttribute('aria-label', `展开顶部导航 · 当前章节 ${meta.num} ${meta.name}`);
-    }
-    syncDockGlider(fieldDockEl, activeLink);
     updateNavVisibility();
   }
-  window.addEventListener('scroll', syncDockNav, { passive: true });
-  window.addEventListener('scrollend', syncDockNav, { passive: true });
+  function scheduleDockNav(forceGlider = false) {
+    if (forceGlider) dockGliderDirty = true;
+    if (!dockNavRaf) {
+      dockNavRaf = requestAnimationFrame(() => syncDockNav(false));
+    }
+  }
+  window.addEventListener('scroll', () => scheduleDockNav(false), { passive: true });
+  window.addEventListener('scrollend', () => scheduleDockNav(false), { passive: true });
   window.addEventListener('hashchange', () => {
     navHoldUntil = performance.now() + 650;
     setNavHidden(false);
-    requestAnimationFrame(syncDockNav);
+    scheduleDockNav(true);
   });
-  window.addEventListener('resize', syncDockNav);
+  window.addEventListener('resize', () => scheduleDockNav(true));
   window.GardenRevealNav = () => {
     navHoldUntil = performance.now() + 800;
     setNavHidden(false);
   };
-  requestAnimationFrame(syncDockNav);
+  scheduleDockNav(true);
 
   /* 9. Boot All MengTo/Skills Visual & Physics Modules */
   if (window.GardenFlashlight) window.GardenFlashlight.refresh();
@@ -1228,21 +1245,29 @@
   if (window.GardenParticles) window.GardenParticles.init();
   if (window.GardenFallingLeaves) window.GardenFallingLeaves.init();
   // On-demand script & Three.js lazy loader (classic <script> works in both http:// and file://)
+  const assetVersion = (document.querySelector('meta[name="asset-version"]')?.getAttribute('content') || '').trim();
   const scriptCache = new Map();
   window.GardenLoadScript = (src) => {
-    if (scriptCache.has(src)) return scriptCache.get(src);
+    const versioned =
+      assetVersion &&
+      location.protocol !== 'file:' &&
+      !src.includes('?') &&
+      !src.includes('/vendor/')
+        ? `${src}?v=${encodeURIComponent(assetVersion)}`
+        : src;
+    if (scriptCache.has(versioned)) return scriptCache.get(versioned);
     const p = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = src;
+      s.src = versioned;
       s.async = true;
       s.onload = () => resolve(true);
       s.onerror = () => {
-        scriptCache.delete(src);
-        reject(new Error('Failed to load ' + src));
+        scriptCache.delete(versioned);
+        reject(new Error('Failed to load ' + versioned));
       };
       document.head.append(s);
     });
-    scriptCache.set(src, p);
+    scriptCache.set(versioned, p);
     return p;
   };
   window.GardenLoadThree = async () => {
@@ -1293,13 +1318,13 @@
   if (initialHashNoteId && notesSection) {
     requestAnimationFrame(() => {
       notesSection.scrollIntoView({ behavior: 'instant' });
-      syncDockNav();
+      scheduleDockNav(true);
     });
   }
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       window.dispatchEvent(new Event('resize'));
-      syncDockNav();
+      scheduleDockNav(true);
     });
   }
 })();

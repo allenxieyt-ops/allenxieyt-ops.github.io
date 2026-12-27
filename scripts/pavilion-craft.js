@@ -544,7 +544,11 @@
       uniforms: dustUniforms,
       transparent: true,
       depthWrite: false,
-      blending: T.AdditiveBlending,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneFactor,
       vertexShader: [
         'uniform float uTime, uDpr;',
         'attribute vec3 aSeed;',
@@ -646,6 +650,7 @@
       resolution: { value: new T.Vector2(1, 1) },
       amount: { value: 0 },
       nightMix: { value: 0 },
+      linearHdr: { value: 0 },
     };
 
     const mat = new T.ShaderMaterial({
@@ -695,7 +700,7 @@
       ].join('\n'),
       fragmentShader: [
         'precision highp float;',
-        'uniform float amount, nightMix;',
+        'uniform float amount, nightMix, linearHdr;',
         'varying vec2 crystal, trail;',
         'varying float coc;',
         'varying vec4 surface;',
@@ -725,7 +730,7 @@
         '  float a = (coverage / max(normW, 1.0)) * surface.w * amount;',
         '  if (a < 0.004) discard;',
         '  vec3 hdrIce = mix(vec3(2.45, 2.70, 3.05), vec3(1.18, 1.72, 2.55), nightMix);',
-        '  vec3 col = pow(aces(hdrIce), vec3(1.0 / 2.2));',
+        '  vec3 col = linearHdr > 0.5 ? hdrIce : pow(aces(hdrIce), vec3(1.0 / 2.2));',
         '  gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));',
         '}'
       ].join('\n'),
@@ -758,6 +763,7 @@
         uniforms.resolution.value.set(Math.max(1, width), Math.max(1, height));
         uniforms.amount.value = amt;
         uniforms.nightMix.value = o.night || 0;
+        uniforms.linearHdr.value = o.linearHdr ? 1.0 : 0.0;
         uniforms.shutter.value = stepDt > 0 ? 0.034 : 0.0;
         const areaScale = Math.max(0.45, Math.min(1.25, Math.sqrt((width * height) / (2560 * 1440))));
         flakes.instanceCount = Math.min(maxFlakes, Math.round((mobile ? 480 : 880) * areaScale));
@@ -1463,6 +1469,149 @@
     };
   }
 
+  /* ── 12. Linear HDR HalfFloat MSAA + Final ACES + Anti-Banding Dither Pass (3d-wood-lighting-scorecard) ── */
+  function createHdrPostPipeline(T, renderer, opts) {
+    const cfg = opts || {};
+    const gl = renderer.getContext();
+    const isWebGL2 = !!(renderer.capabilities && renderer.capabilities.isWebGL2);
+    const hasHalfFloatRender = isWebGL2 && !!(
+      gl.getExtension('EXT_color_buffer_float') ||
+      gl.getExtension('EXT_color_buffer_half_float')
+    );
+
+    if (!hasHalfFloatRender || !T.HalfFloatType) {
+      return {
+        enabled: false,
+        samples: 0,
+        resize() {},
+        render(scene, camera) {
+          renderer.render(scene, camera);
+        },
+        dispose() {},
+      };
+    }
+
+    const maxSamples = (renderer.capabilities && renderer.capabilities.maxSamples) || 0;
+    const desiredSamples = Math.min(cfg.samples != null ? cfg.samples : 4, maxSamples);
+
+    let rt = null;
+    try {
+      rt = new T.WebGLRenderTarget(1, 1, {
+        type: T.HalfFloatType,
+        format: T.RGBAFormat,
+        colorSpace: T.LinearSRGBColorSpace,
+        minFilter: T.LinearFilter,
+        magFilter: T.LinearFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+        samples: desiredSamples,
+      });
+    } catch {
+      return {
+        enabled: false,
+        samples: 0,
+        resize() {},
+        render(scene, camera) {
+          renderer.render(scene, camera);
+        },
+        dispose() {},
+      };
+    }
+
+    const postScene = new T.Scene();
+    const postCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const postUniforms = {
+      tDiffuse: { value: rt.texture },
+      uExposure: { value: cfg.exposure != null ? cfg.exposure : 0.92 },
+      uVignette: { value: 0.0 },
+      uDither: { value: 0.003 },
+    };
+    const postMat = new T.ShaderMaterial({
+      uniforms: postUniforms,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'uniform sampler2D tDiffuse;',
+        'uniform float uExposure;',
+        'uniform float uVignette;',
+        'uniform float uDither;',
+        'varying vec2 vUv;',
+        'vec3 aces(vec3 x) {',
+        '  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);',
+        '}',
+        'vec3 linearToSrgb(vec3 c) {',
+        '  vec3 lo = c * 12.92;',
+        '  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;',
+        '  return mix(lo, hi, step(vec3(0.0031308), c));',
+        '}',
+        'float hash12(vec2 p) {',
+        '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
+        '}',
+        'void main() {',
+        '  vec3 col = max(vec3(0.0), texture2D(tDiffuse, vUv).rgb);',
+        '  // Apply subtle vignette in linear HDR BEFORE ACES so highlights never clip flat',
+        '  vec2 q = vUv - 0.5;',
+        '  float vig = clamp(1.0 - dot(q, q) * 1.32, 0.0, 1.0);',
+        '  col *= mix(1.0, 0.76 + 0.24 * vig, uVignette);',
+        '  col = aces(col * uExposure);',
+        '  col = linearToSrgb(col);',
+        '  // +-0.0015 hash dither after sRGB encode removes 8-bit dark-wall banding',
+        '  col += (hash12(gl_FragCoord.xy) - 0.5) * uDither;',
+        '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
+        '}',
+      ].join('\n'),
+    });
+    const postQuad = new T.Mesh(new T.PlaneGeometry(2, 2), postMat);
+    postQuad.frustumCulled = false;
+    postScene.add(postQuad);
+
+    renderer.toneMapping = T.NoToneMapping;
+    if (T.LinearSRGBColorSpace) {
+      renderer.outputColorSpace = T.LinearSRGBColorSpace;
+    }
+
+    let curW = 1;
+    let curH = 1;
+
+    return {
+      enabled: true,
+      samples: desiredSamples,
+      resize(physW, physH) {
+        const w = Math.max(1, Math.round(physW));
+        const h = Math.max(1, Math.round(physH));
+        if (w === curW && h === curH) return;
+        curW = w;
+        curH = h;
+        rt.setSize(w, h);
+      },
+      render(scene, camera, frameOpts) {
+        const f = frameOpts || {};
+        postUniforms.uVignette.value = f.vignette != null ? f.vignette : 0.16;
+        if (f.exposure != null) postUniforms.uExposure.value = f.exposure;
+        renderer.setRenderTarget(rt);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(postScene, postCam);
+      },
+      dispose() {
+        rt.dispose();
+        postQuad.geometry.dispose();
+        postMat.dispose();
+      },
+    };
+  }
+
   window.PavilionCraft = {
     bakeWoodNoiseField,
     buildStudioEnv,
@@ -1476,5 +1625,6 @@
     createAtmosphericSky,
     createShallowWaterBasin,
     createCourtyardRain,
+    createHdrPostPipeline,
   };
 })();

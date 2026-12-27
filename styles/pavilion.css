@@ -160,7 +160,7 @@ body {
 .pav-callouts {
   position: fixed;
   inset: 0;
-  z-index: 16;
+  z-index: 8;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.4s ease;
@@ -568,9 +568,12 @@ body.orbit-mode .pav-chapters {
     overflow-x: auto;
     scrollbar-width: none;
     gap: 4px;
+    padding-right: 22px;
     justify-content: flex-start;
     max-width: calc(100vw - 118px);
     -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
   }
   .pav-controls::-webkit-scrollbar {
     display: none;
@@ -629,14 +632,48 @@ body.orbit-mode .pav-chapters {
 
 .ink-interactive-heading {
   transform: translate3d(var(--head-x, 0px), var(--head-y, 0px), 0);
-  will-change: transform;
 }
 
 .ink-glyph {
   display: inline-block;
-  will-change: transform;
   transform-origin: center 72%;
   transition: color 0.3s ease, text-shadow 0.3s ease;
+}
+
+/* Static Fallback when WebGL / Three.js is unavailable */
+.pav-webgl-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    linear-gradient(160deg, rgba(14, 24, 19, 0.74), rgba(14, 24, 19, 0.90)),
+    url("../assets/kyoto-study-scene.webp") center / cover no-repeat;
+}
+.pav-fallback-card {
+  max-width: 460px;
+  padding: 26px 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(230, 211, 156, 0.24);
+  background: rgba(18, 29, 23, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #f3efe2;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.pav-fallback-card h2 {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+.pav-fallback-card p:not(.pav-kicker) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: rgba(232, 236, 222, 0.86);
 }
 
 .ink-interactive-heading[data-ink-scene='spring'] .ink-glyph.is-wet {

@@ -23,18 +23,42 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Stamp cache-busting query versions on static assets
+      - name: Build clean static bundle & stamp cache-busting versions
         env:
           SHA: ${{ github.sha }}
         run: |
           node -e '
             const fs = require("fs");
+            const path = require("path");
             const v = (process.env.SHA || "").slice(0, 7) || Date.now().toString(36);
+            const out = "_site";
+            fs.rmSync(out, { recursive: true, force: true });
+            fs.mkdirSync(out, { recursive: true });
+
+            const copyEntries = [
+              "index.html",
+              "pavilion.html",
+              ".nojekyll",
+              "styles",
+              "scripts",
+              "assets",
+            ];
+            for (const entry of copyEntries) {
+              if (fs.existsSync(entry)) {
+                fs.cpSync(entry, path.join(out, entry), { recursive: true });
+              }
+            }
+            fs.mkdirSync(path.join(out, "data"), { recursive: true });
+            fs.copyFileSync(path.join("data", "site-config.js"), path.join(out, "data", "site-config.js"));
+
             const re = /(href|src)="(\.\/(?:styles\/|data\/|scripts\/(?!vendor\/))[^"?]+)"/g;
+            const metaRe = /<meta\s+name="asset-version"\s+content="[^"]*"\s*\/?>/;
             for (const f of ["index.html", "pavilion.html"]) {
-              const before = fs.readFileSync(f, "utf8");
-              const after = before.replace(re, `$1="$2?v=${v}"`);
-              fs.writeFileSync(f, after, "utf8");
+              const target = path.join(out, f);
+              let html = fs.readFileSync(target, "utf8");
+              html = html.replace(re, `$1="$2?v=${v}"`);
+              html = html.replace(metaRe, `<meta name="asset-version" content="${v}">`);
+              fs.writeFileSync(target, html, "utf8");
             }
           '
       - name: Setup GitHub Pages
@@ -42,7 +66,7 @@ jobs:
       - name: Upload static site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "_site"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

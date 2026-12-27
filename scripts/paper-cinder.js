@@ -290,8 +290,17 @@
     if (st === undefined) {
       st = createGLState(canvas);
       states.set(canvas, st);
+      if (st && !canvas.dataset.cinderCtxBound) {
+        canvas.dataset.cinderCtxBound = 'true';
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          states.delete(canvas);
+          canvas.style.display = 'none';
+        }, false);
+      }
     }
-    if (!st) {
+    if (!st || (st.gl.isContextLost && st.gl.isContextLost())) {
+      states.delete(canvas);
       canvas.style.display = 'none';
       return;
     }

@@ -815,6 +815,16 @@
   add('3D', '京都茶阁 3D 展馆', '平面图 折纸 建筑 漫游 茶室 Three.js', () => {
     window.location.href = './pavilion.html';
   });
+  add('氛围', '京都夜雨氛围（切换）', '夜雨 下雨 雨丝 雨滴 玻璃水珠 雨声 氛围 开关', () => {
+    window.GardenRevealNav?.();
+    window.GardenKyotoRain?.toggle?.();
+    $('rain-toggle')?.focus({ preventScroll: true });
+  });
+  add('氛围', '东方环境拟音（切换）', '声音 音效 拟音 鹿威 水滴 翻页 静音 开关', () => {
+    window.GardenRevealNav?.();
+    $('audio-toggle')?.click();
+    $('audio-toggle')?.focus({ preventScroll: true });
+  });
   add('星图', '知识星图', '关系 双链 星空 测绘 三维升空', () => {
     showSky(true);
     jump(skyToggle);

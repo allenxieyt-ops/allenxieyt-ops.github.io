@@ -767,9 +767,10 @@
       renderer.setSize(size, size, false);
     }
 
+    let contextLost = false;
     function drawFrame(now) {
       raf = 0;
-      if (!activeKey || canvas.hidden || !visible || document.hidden || isDialogOpen()) return;
+      if (contextLost || !activeKey || canvas.hidden || !visible || document.hidden || isDialogOpen()) return;
       resize();
       const dt = prev ? Math.min(1 / 30, (now - prev) / 1000) : 0.016;
       prev = now;
@@ -788,12 +789,23 @@
     }
 
     function wake() {
-      if (!activeKey || canvas.hidden || !visible || document.hidden || isDialogOpen()) return;
+      if (contextLost || !activeKey || canvas.hidden || !visible || document.hidden || isDialogOpen()) return;
       if (!raf) {
         prev = 0;
         raf = requestAnimationFrame(drawFrame);
       }
     }
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      contextLost = true;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      contextLost = false;
+      resize();
+      wake();
+    }, false);
 
     new ResizeObserver(() => { resize(); if (activeKey) drawFrame(performance.now()); }).observe(canvas);
     new IntersectionObserver(([entry]) => {

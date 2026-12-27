@@ -638,7 +638,6 @@ html.motion-paused {
 
 .ink-interactive-heading {
   transform: translate3d(var(--head-x, 0px), var(--head-y, 0px), 0);
-  will-change: transform;
 }
 
 .ink-interactive-heading.ink-unclipped .word-mask {
@@ -647,7 +646,6 @@ html.motion-paused {
 
 .ink-glyph {
   display: inline-block;
-  will-change: transform;
   transform-origin: center 72%;
   transition: color 0.3s ease, text-shadow 0.3s ease;
 }
@@ -687,7 +685,7 @@ html.motion-paused {
 }
 
 .hero-brush-img {
-  will-change: transform;
+  transform-origin: center center;
 }
 
 @media (prefers-reduced-motion: reduce) {

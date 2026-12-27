@@ -540,40 +540,55 @@
     const openDlg = document.querySelector('dialog[open]');
     let keepAlive = false;
 
+    // Phase 1: batch all layout reads before any style writes (prevents per-button forced reflow)
+    const magBatch = [];
     for (const [el, st] of magStates) {
       if (!el.isConnected) {
         magStates.delete(el);
         continue;
       }
       if (blocked || !finePointer.matches || el.disabled) {
+        magBatch.push({ el, st, reset: true, rect: null, allowShift: false });
+        continue;
+      }
+      const lockedByDialog = openDlg && !openDlg.contains(el);
+      const allowShift = isMagneticCandidate(el);
+      let rect = null;
+      if (magPointer && !lockedByDialog && el.offsetWidth > 0 && el.offsetHeight > 0) {
+        rect = el.getBoundingClientRect();
+      }
+      magBatch.push({ el, st, reset: false, rect, allowShift });
+    }
+
+    // Phase 2: compute springs & batch all style writes
+    for (let i = 0; i < magBatch.length; i++) {
+      const { el, st, reset, rect, allowShift } = magBatch[i];
+      if (reset) {
         if (st.cx || st.cy || st.ga) clearMagnetic(el, st);
         continue;
       }
 
       const dt = st.prev ? Math.min(0.04, (now - st.prev) / 1000) : 0.016;
       st.prev = now;
-      const lockedByDialog = openDlg && !openDlg.contains(el);
-      const allowShift = isMagneticCandidate(el);
 
-      if (magPointer && !lockedByDialog && el.offsetWidth > 0 && el.offsetHeight > 0) {
-        const r = el.getBoundingClientRect();
+      if (rect) {
         const isPrimary = el.classList.contains('moss-rim-btn') || el.classList.contains('sumi-btn');
         const prox = allowShift ? (isPrimary ? 30 : 14) : 0;
-        const dxOut = Math.max(0, r.left - magPointer.x, magPointer.x - r.right);
-        const dyOut = Math.max(0, r.top - magPointer.y, magPointer.y - r.bottom);
+        const dxOut = Math.max(0, rect.left - magPointer.x, magPointer.x - rect.right);
+        const dyOut = Math.max(0, rect.top - magPointer.y, magPointer.y - rect.bottom);
         const distOut = Math.hypot(dxOut, dyOut);
         const inside = dxOut === 0 && dyOut === 0;
 
         if (inside || (prox > 0 && distOut < prox)) {
           const pull = inside ? 1 : Math.pow(1 - distOut / prox, 1.45);
-          const nx = Math.max(-1, Math.min(1, (magPointer.x - (r.left + r.width * 0.5)) / (r.width * 0.5 + prox)));
-          const ny = Math.max(-1, Math.min(1, (magPointer.y - (r.top + r.height * 0.5)) / (r.height * 0.5 + prox)));
+          const nx = Math.max(-1, Math.min(1, (magPointer.x - (rect.left + rect.width * 0.5)) / (rect.width * 0.5 + prox)));
+          const ny = Math.max(-1, Math.min(1, (magPointer.y - (rect.top + rect.height * 0.5)) / (rect.height * 0.5 + prox)));
           const maxX = isPrimary ? 5.5 : 3.2;
           const maxY = isPrimary ? 3.8 : 2.2;
           st.tx = allowShift ? nx * maxX * pull : 0;
           st.ty = allowShift ? ny * maxY * pull : 0;
-          st.gx = Math.max(0, Math.min(r.width, magPointer.x - r.left));
-          st.gy = Math.max(0, Math.min(r.height, magPointer.y - r.top));
+          st.gx = Math.max(0, Math.min(rect.width, magPointer.x - rect.left));
+          st.gy = Math.max(0, Math.min(rect.height, magPointer.y - rect.top));
           st.tga = inside ? 1 : pull * 0.55;
         } else {
           st.tx = 0;
@@ -666,13 +681,23 @@
     waveRaf = 0;
     const blocked = isMotionBlocked();
 
+    // Phase 1: read all button & ink rects before writing any style properties
+    const waveBatch = [];
     for (const [el, state] of activeWaves) {
+      const rect = el.getBoundingClientRect();
+      const ink = el.querySelector('strong[data-ink]');
+      const inkRect = ink ? ink.getBoundingClientRect() : null;
+      waveBatch.push({ el, state, rect, ink, inkRect });
+    }
+
+    // Phase 2: apply wave physics & style updates
+    for (let i = 0; i < waveBatch.length; i++) {
+      const { el, state, rect, ink, inkRect } = waveBatch[i];
       const dt = state.prev ? Math.min(0.04, (now - state.prev) / 1000) : 0.016;
       state.prev = now;
       state.hold += (state.targetHold - state.hold) * (1 - Math.exp(-dt * 24));
       if (blocked) state.hold = state.targetHold;
 
-      const rect = el.getBoundingClientRect();
       const cx = rect.width * state.contact[0];
       const cy = rect.height * state.contact[1];
       const reach = Math.hypot(
@@ -698,9 +723,7 @@
       el.style.setProperty('--wave-r', Math.max(1, front).toFixed(1) + 'px');
       el.style.setProperty('--wave-alpha', alpha.toFixed(3));
 
-      const ink = el.querySelector('strong[data-ink]');
-      if (ink) {
-        const inkRect = ink.getBoundingClientRect();
+      if (ink && inkRect) {
         ink.style.setProperty('--rx', Math.max(1, front).toFixed(1) + 'px');
         ink.style.setProperty('--ry', Math.max(1, front / 1.18).toFixed(1) + 'px');
         ink.style.setProperty('--contact-x', (rect.left + cx - inkRect.left).toFixed(1) + 'px');

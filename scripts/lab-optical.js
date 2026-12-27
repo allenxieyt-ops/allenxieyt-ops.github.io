@@ -403,8 +403,21 @@
       }
     }
 
+    let contextLost = false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      contextLost = true;
+      ready = false;
+      loading = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      contextLost = false;
+      ensureLoaded().then((ok) => { if (ok) wake(); });
+    }, false);
+
     function wake() {
-      if (!activeKind || canvas.hidden || document.hidden || isDialogOpen()) return;
+      if (contextLost || !activeKind || canvas.hidden || document.hidden || isDialogOpen()) return;
       if (!ready) {
         ensureLoaded();
         return;

@@ -486,9 +486,22 @@
       renderer.render(scene, camera);
     }
 
+    let contextLost = false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      contextLost = true;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (statusEl) statusEl.textContent = '3D 上下文已暂停，正在恢复或可切换平铺静读。';
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      contextLost = false;
+      if (statusEl) statusEl.textContent = '';
+      wake();
+    }, false);
+
     function tick(now) {
       raf = 0;
-      if (disposed || !dlg.open || document.hidden) return;
+      if (disposed || contextLost || !dlg.open || document.hidden) return;
       const dt = prevTime ? Math.min(1 / 30, (now - prevTime) / 1000) : 0.016;
       prevTime = now;
       renderOnce(dt);
@@ -503,7 +516,7 @@
     }
 
     function wake() {
-      if (!disposed && dlg.open && !raf) {
+      if (!disposed && !contextLost && dlg.open && !raf) {
         prevTime = 0;
         raf = requestAnimationFrame(tick);
       }

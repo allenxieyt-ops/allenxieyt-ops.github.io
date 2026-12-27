@@ -439,9 +439,11 @@
 
     const heroBrushImg = document.querySelector('#hero-heading .hero-brush-img');
     const heroState = { rx: 0, ry: 0, tx: 0, ty: 0 };
+    let heroBrushRect = null;
 
     function measureVisibleRects() {
       rectsDirty = false;
+      heroBrushRect = heroBrushImg ? heroBrushImg.getBoundingClientRect() : null;
       for (let i = 0; i < headingEntries.length; i++) {
         const entry = headingEntries[i];
         const hr = entry.el.getBoundingClientRect();
@@ -746,9 +748,9 @@
         }
       }
 
-      // 5. Hero Brush Calligraphy Image Gentle 3D Perspective Tilt (GPU-only transform, zero filter lag!)
-      if (heroBrushImg) {
-        const br = heroBrushImg.getBoundingClientRect();
+      // 5. Hero Brush Calligraphy Image Gentle 3D Perspective Tilt (uses cached rect — zero forced reflow!)
+      if (heroBrushImg && heroBrushRect) {
+        const br = heroBrushRect;
         if (br.bottom > 0 && br.top < vh) {
           let trx = 0, tryy = 0, ttx = 0, tty = 0;
           if (allowGlyphs) {

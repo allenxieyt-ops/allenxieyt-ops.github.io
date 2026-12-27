@@ -287,9 +287,22 @@
       renderer.render(scene, camera);
     }
 
+    let contextLost = false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      contextLost = true;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      sealEl.classList.remove('has-3d-wax');
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      contextLost = false;
+      sealEl.classList.add('has-3d-wax');
+      sync();
+    }, false);
+
     function tick(now) {
       raf = 0;
-      if (!visible || document.hidden || isDialogOpen()) return;
+      if (contextLost || !visible || document.hidden || isDialogOpen()) return;
       const dt = prev ? Math.min(1 / 30, (now - prev) / 1000) : 0.016;
       prev = now;
       renderOnce(dt);
@@ -303,7 +316,7 @@
     }
 
     function sync() {
-      if (visible && !document.hidden && !isDialogOpen()) {
+      if (!contextLost && visible && !document.hidden && !isDialogOpen()) {
         renderOnce(0);
         if (!isMotionBlocked() && !raf) {
           prev = 0;

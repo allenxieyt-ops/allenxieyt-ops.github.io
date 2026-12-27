@@ -8,7 +8,32 @@
   'use strict';
   const T = window.THREE;
   const canvas = document.getElementById('pavilion-canvas');
-  if (!T || !canvas || !window.PavilionTextures) return;
+
+  function showWebGLFallback(reason) {
+    window.GardenFireLoader?.current?.()?.done?.();
+    if (document.getElementById('pav-webgl-fallback')) return;
+    const panel = document.createElement('div');
+    panel.id = 'pav-webgl-fallback';
+    panel.className = 'pav-webgl-fallback';
+    panel.setAttribute('role', 'status');
+    panel.innerHTML =
+      '<div class="pav-fallback-card">' +
+        '<p class="pav-kicker">KYOTO PAVILION · STATIC FALLBACK</p>' +
+        '<h2>京都茶阁 3D 展馆暂未启用硬件渲染</h2>' +
+        '<p>' + (reason || '当前浏览器或显卡环境暂不可用 WebGL，已为您切换为静态展陈提示。') + '</p>' +
+        '<div class="pav-card-actions">' +
+          '<button type="button" class="pav-btn accent" id="pav-fallback-reload">重新尝试加载</button>' +
+          '<a href="./index.html" class="pav-btn">返回静谧花园 ↗</a>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(panel);
+    panel.querySelector('#pav-fallback-reload')?.addEventListener('click', () => location.reload());
+  }
+
+  if (!T || !canvas || !window.PavilionTextures) {
+    showWebGLFallback('三维渲染引擎脚本未能就绪，请检查网络连接或本地脚本完整性。');
+    return;
+  }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let userPaused = false;
@@ -122,11 +147,12 @@
     return geo;
   }
 
-  // ── Renderer & Fixed 200% Retina HiDPI Pipeline (3d-retina-resolution) ──
+  // ── Renderer & Fixed 200% Retina HiDPI Pipeline (3d-retina-resolution + 3d-wood-lighting-scorecard) ──
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch {
+    showWebGLFallback('当前设备或浏览器禁用了 WebGL 硬件加速，暂时无法呈现实时 3D 茶阁。');
     return;
   }
   const glCtx = renderer.getContext();
@@ -151,6 +177,9 @@
   fireLoader?.step(0.32);
 
   const craft = window.PavilionCraft || null;
+  const hdrPost = craft && craft.createHdrPostPipeline
+    ? craft.createHdrPostPipeline(T, renderer, { samples: isCompactDevice ? 2 : 4, exposure: 0.92 })
+    : null;
   const woodNoise = craft ? craft.bakeWoodNoiseField(T, renderer) : null;
   const studioEnv = craft ? craft.buildStudioEnv(T, renderer) : null;
   fireLoader?.step(0.55);
@@ -1601,6 +1630,7 @@
       applySeasonalVisuals();
       applyMoodBlend(curMood, clock);
     }
+    requestRenderOnce();
     return true;
   }
   seasonBtns.forEach((btn) => btn.addEventListener('click', () => setSeason(btn.dataset.season)));
@@ -1669,6 +1699,11 @@
   ];
 
   const tmpCol = new T.Color();
+  const moodBgSpr = new T.Color(0x2a3330);
+  const moodBgWin = new T.Color(0x1b2631);
+  const moodFogSpr = new T.Color(0x3a3c3c);
+  const moodFogWin = new T.Color(0x283542);
+  const moodHemiWin = new T.Color(0xd2e4f6);
   function applyMoodBlend(moodFloat, clockSec = 0) {
     const m = clamp(moodFloat, 0, MOODS.length - 1);
     const i0 = Math.floor(m);
@@ -1679,13 +1714,13 @@
 
     tmpCol.copy(A.bg).lerp(B.bg, u);
     // Subtle seasonal atmosphere offset computed fresh from Time-of-Day base (zero drift)
-    if (wSpr > 0.01) tmpCol.lerp(new T.Color(0x2a3330), wSpr * 0.26);
-    if (wWin > 0.01) tmpCol.lerp(new T.Color(0x1b2631), wWin * 0.42);
+    if (wSpr > 0.01) tmpCol.lerp(moodBgSpr, wSpr * 0.26);
+    if (wWin > 0.01) tmpCol.lerp(moodBgWin, wWin * 0.42);
     scene.background.copy(tmpCol);
 
     scene.fog.color.copy(A.fog).lerp(B.fog, u);
-    if (wSpr > 0.01) scene.fog.color.lerp(new T.Color(0x3a3c3c), wSpr * 0.25);
-    if (wWin > 0.01) scene.fog.color.lerp(new T.Color(0x283542), wWin * 0.44);
+    if (wSpr > 0.01) scene.fog.color.lerp(moodFogSpr, wSpr * 0.25);
+    if (wWin > 0.01) scene.fog.color.lerp(moodFogWin, wWin * 0.44);
     panoUniforms.uFogCol.value.copy(scene.fog.color);
     panoUniforms.uDusk.value = lerp(A.dusk, B.dusk, u);
 
@@ -1701,7 +1736,7 @@
       lerp(A.sunPos[1], B.sunPos[1], u),
       lerp(A.sunPos[2], B.sunPos[2], u)
     );
-    hemiLight.color.copy(A.hemiSky).lerp(B.hemiSky, u).lerp(new T.Color(0xd2e4f6), wWin * 0.45);
+    hemiLight.color.copy(A.hemiSky).lerp(B.hemiSky, u).lerp(moodHemiWin, wWin * 0.45);
     hemiLight.intensity = lerp(A.hemiInt, B.hemiInt, u) * (1.04 * wSpr + 1.0 * wSum + 0.98 * wFal + 1.12 * wWin);
 
     const flicker = 1 + Math.sin(clockSec * 5.7) * 0.04 + Math.cos(clockSec * 9.3) * 0.025;
@@ -1871,6 +1906,7 @@
       orbYaw = orbTargetYaw = Math.atan2(offset.x, offset.z);
       orbPitch = orbTargetPitch = clamp(Math.asin(clamp(offset.y / orbDist, -0.9, 0.9)), 0.12, 1.05);
     }
+    requestRenderOnce();
   }
 
   const activePointers = new Map();
@@ -2051,6 +2087,7 @@
     if (inspectBody) inspectBody.textContent = art.body;
     inspectCard.hidden = false;
     syncMarkBadges();
+    requestRenderOnce();
   }
 
   function openHiddenColophon() {
@@ -2079,6 +2116,7 @@
   notesBtn?.addEventListener('click', () => {
     showCallouts = !showCallouts;
     syncCalloutsToggle();
+    requestRenderOnce();
   });
   syncCalloutsToggle();
   syncMarkBadges();
@@ -2088,6 +2126,7 @@
     rainBtn?.setAttribute('aria-pressed', String(rainActive));
     rainBtn?.classList.toggle('is-rain-on', rainActive);
     window.GardenAudio?.setRain?.(rainActive);
+    requestRenderOnce();
   }
   rainBtn?.addEventListener('click', () => setRain(!rainActive));
 
@@ -2143,6 +2182,7 @@
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       if (prevPinchDist > 4 && dist > 4) {
         orbTargetDist = clamp(orbTargetDist * (prevPinchDist / dist), 2.6, 12.2);
+        requestRenderOnce();
       }
       prevPinchDist = dist;
       return;
@@ -2151,6 +2191,7 @@
     orbTargetYaw -= (e.clientX - orbPrev.x) * 0.0065;
     orbTargetPitch = clamp(orbTargetPitch + (e.clientY - orbPrev.y) * 0.005, 0.12, 1.05);
     orbPrev = { x: e.clientX, y: e.clientY };
+    requestRenderOnce();
   });
   function releasePointer(e) {
     if (introDone && downClient && e.isPrimary && e.type === 'pointerup') {
@@ -2193,12 +2234,14 @@
     if (!orbitMode) return;
     e.preventDefault();
     orbTargetDist = clamp(orbTargetDist * Math.exp(e.deltaY * 0.001), 2.6, 12.2);
+    requestRenderOnce();
   }, { passive: false });
 
   // ── UI Wiring ──
   document.getElementById('intro-skip')?.addEventListener('click', () => {
     introTime = INTRO_DUR;
     applyIntro(INTRO_DUR);
+    requestRenderOnce();
   });
   document.getElementById('pav-replay')?.addEventListener('click', () => {
     if (orbitMode) setOrbitMode(false);
@@ -2206,6 +2249,7 @@
     introTime = isBlocked() ? INTRO_DUR : 0;
     introDone = introTime >= INTRO_DUR;
     applyIntro(introTime);
+    requestRenderOnce();
   });
   document.getElementById('pav-orbit')?.addEventListener('click', () => setOrbitMode(!orbitMode));
   document.getElementById('pav-enter-orbit')?.addEventListener('click', () => setOrbitMode(true));
@@ -2222,9 +2266,15 @@
     document.documentElement.classList.toggle('motion-paused', userPaused);
     motionBtn.textContent = userPaused ? '动' : '静';
     window.dispatchEvent(new Event('garden:motionchange'));
-    if (userPaused && !introDone) {
-      introTime = INTRO_DUR;
-      applyIntro(INTRO_DUR);
+    if (userPaused) {
+      if (!introDone) {
+        introTime = INTRO_DUR;
+        applyIntro(INTRO_DUR);
+      }
+      stopLoop();
+      requestRenderOnce();
+    } else {
+      scheduleLoop();
     }
   });
 
@@ -2233,6 +2283,7 @@
     btn.addEventListener('click', () => {
       userMood = btn.dataset.mood;
       moodBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      requestRenderOnce();
     });
   });
 
@@ -2240,19 +2291,56 @@
     btn.addEventListener('click', () => {
       if (!introDone) { introTime = INTRO_DUR; applyIntro(INTRO_DUR); }
       chapters[idx]?.scrollIntoView({ behavior: isBlocked() ? 'instant' : 'smooth' });
+      requestRenderOnce();
     });
   });
 
-  // ── Main Loop (Intro + Scroll Tour + Living Courtyard Micro-Animations) ──
+  // ── Main Loop (Intro + Scroll Tour + Living Courtyard Micro-Animations + On-Demand Sleep) ──
   let curPos = KEYFRAMES[0].pos.clone();
   let curTarget = KEYFRAMES[0].target.clone();
   let curFov = KEYFRAMES[0].fov;
   let curMood = 0;
   let clock = 0;
   let last = 0;
+  let rafId = 0;
+  let contextLost = false;
+  let cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  let lastRailIdx = -1;
+  let lastLensText = '';
 
   let autoAdaptiveCap = isCompactDevice ? 1.5 : 2;
   let slowFrames = 0;
+
+  function shouldRunContinuous() {
+    return !contextLost && !document.hidden && !isBlocked();
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    last = 0;
+  }
+
+  function scheduleLoop() {
+    if (!rafId && shouldRunContinuous()) {
+      last = 0;
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function requestRenderOnce() {
+    if (contextLost || document.hidden) return;
+    if (shouldRunContinuous()) {
+      scheduleLoop();
+      return;
+    }
+    if (!rafId) {
+      last = 0;
+      rafId = requestAnimationFrame(frame);
+    }
+  }
 
   // Synchronized Fixed 200% / Auto Retina Resize Pipeline (3d-retina-resolution + optimize-threejs-games)
   const resBtn = document.getElementById('pav-res');
@@ -2261,6 +2349,7 @@
     const w = Math.round(rect.width || window.innerWidth);
     const h = Math.round(rect.height || window.innerHeight);
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+    cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const desired = resMode === 'fixed200' ? 2 : Math.min(window.devicePixelRatio || 1, autoAdaptiveCap);
     const maxSafe = Math.min(maxGpuDim / w, maxGpuDim / h);
     const ratio = Math.max(0.5, Math.min(desired, maxSafe));
@@ -2270,6 +2359,9 @@
     effectiveRatio = ratio;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
+    if (hdrPost && hdrPost.enabled) {
+      hdrPost.resize(renderer.domElement.width, renderer.domElement.height);
+    }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (resBtn) {
@@ -2280,6 +2372,7 @@
         ? `当前固定 ${pct}% Retina 高分渲染（点击切为自动）`
         : `当前自动分辨率 ${pct}%（点击切为固定 200%）`;
     }
+    requestRenderOnce();
   }
   resBtn?.addEventListener('click', () => {
     resMode = resMode === 'fixed200' ? 'auto' : 'fixed200';
@@ -2289,6 +2382,38 @@
     new ResizeObserver(() => resize3D()).observe(canvas);
   }
   window.addEventListener('resize', () => resize3D());
+  window.addEventListener('scroll', () => {
+    if (isBlocked() && !orbitMode) requestRenderOnce();
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLoop();
+    } else if (shouldRunContinuous()) {
+      scheduleLoop();
+    } else {
+      requestRenderOnce();
+    }
+  });
+  reducedMotion.addEventListener('change', () => {
+    if (isBlocked()) {
+      if (!introDone) { introTime = INTRO_DUR; applyIntro(INTRO_DUR); }
+      stopLoop();
+      requestRenderOnce();
+    } else {
+      scheduleLoop();
+    }
+  });
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    stopLoop();
+  }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    resize3D(true);
+    if (shouldRunContinuous()) scheduleLoop();
+    else requestRenderOnce();
+  }, false);
   let dprMql = null;
   function watchDpr() {
     if (dprMql) dprMql.onchange = null;
@@ -2307,11 +2432,11 @@
   let fpsAvg = 60;
 
   function frame(now) {
-    requestAnimationFrame(frame);
-    if (document.hidden) { last = 0; return; }
+    rafId = 0;
+    if (contextLost || document.hidden) { last = 0; return; }
     const rawDt = last ? Math.max(0.001, (now - last) / 1000) : 0.016;
     const dt = last ? Math.min(1 / 30, rawDt) : 0.016;
-    if (last && rawDt < 0.25) {
+    if (last && rawDt < 0.25 && shouldRunContinuous()) {
       fpsAvg = fpsAvg * 0.92 + (1 / rawDt) * 0.08;
       // Gentle adaptive DPR step-down in Auto mode if sustained frame budget exceeds 30ms
       if (introDone && resMode === 'auto' && rawDt > 0.030) {
@@ -2370,14 +2495,16 @@
       curMood += (targetM - curMood) * (blocked ? 1 : 1 - Math.exp(-dt * 5));
       applyMoodBlend(curMood, clock);
     } else {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const sp = clamp(window.scrollY / maxScroll, 0, 1);
+      const sp = clamp(window.scrollY / cachedMaxScroll, 0, 1);
       const chFloat = sp * (KEYFRAMES.length - 1);
       const chIdx = Math.min(KEYFRAMES.length - 1, Math.round(chFloat));
-      railBtns.forEach((b, i) => {
-        if (i === chIdx) b.setAttribute('aria-current', 'step');
-        else b.removeAttribute('aria-current');
-      });
+      if (chIdx !== lastRailIdx) {
+        lastRailIdx = chIdx;
+        railBtns.forEach((b, i) => {
+          if (i === chIdx) b.setAttribute('aria-current', 'step');
+          else b.removeAttribute('aria-current');
+        });
+      }
 
       const targetPos = camCurvePos.getPoint(sp);
       const targetLook = camCurveTarget.getPoint(sp);
@@ -2385,7 +2512,11 @@
       const frac = chFloat - i0;
       const targetFov = lerp(KEYFRAMES[i0].fov, KEYFRAMES[i1].fov, frac);
       const targetFocal = lerp(KEYFRAMES[i0].focalMm, KEYFRAMES[i1].focalMm, frac);
-      if (lensReadout) lensReadout.textContent = `${Math.round(targetFocal)}mm`;
+      const nextLensText = `${Math.round(targetFocal)}mm`;
+      if (lensReadout && nextLensText !== lastLensText) {
+        lastLensText = nextLensText;
+        lensReadout.textContent = nextLensText;
+      }
       const scrollMood = lerp(KEYFRAMES[i0].mood, KEYFRAMES[i1].mood, frac);
       const targetMood = userMood === 'auto' ? scrollMood : Number(userMood);
 
@@ -2514,6 +2645,7 @@
         wind: 0.58,
         focus: focusDist,
         night: nightAmt,
+        linearHdr: !!(hdrPost && hdrPost.enabled),
         blocked,
       });
     }
@@ -2523,11 +2655,20 @@
       wagtail.update(dt, clock, introDone || introTime > 5.0, blocked);
     }
 
-    renderer.render(scene, camera);
+    if (hdrPost && hdrPost.enabled) {
+      const realW = introDone ? 1 : smoothstep(3.15, 4.55, introTime);
+      hdrPost.render(scene, camera, { vignette: realW * 0.22 });
+    } else {
+      renderer.render(scene, camera);
+    }
 
     if (!firstFrameDone) {
       firstFrameDone = true;
       fireLoader?.done();
+    }
+
+    if (shouldRunContinuous()) {
+      rafId = requestAnimationFrame(frame);
     }
   }
 
@@ -2535,6 +2676,7 @@
     setIntroTime(sec) {
       introTime = clamp(sec, 0, INTRO_DUR);
       applyIntro(introTime);
+      requestRenderOnce();
     },
     setSeason,
     setRain,
@@ -2547,6 +2689,7 @@
         curMood = Number(m);
         applyMoodBlend(curMood, clock);
       }
+      requestRenderOnce();
     },
     triggerWagtail: () => wagtail?.triggerHop(),
     resolution: () => ({
@@ -2568,6 +2711,9 @@
       shadowRes,
       resMode,
       ratio: effectiveRatio,
+      hdrPost: !!(hdrPost && hdrPost.enabled),
+      hdrSamples: hdrPost ? hdrPost.samples : 0,
+      loopActive: !!rafId,
     }),
     state: () => ({
       introTime,
@@ -2582,5 +2728,9 @@
     }),
   };
 
-  requestAnimationFrame(frame);
+  if (shouldRunContinuous()) {
+    scheduleLoop();
+  } else {
+    requestRenderOnce();
+  }
 })();

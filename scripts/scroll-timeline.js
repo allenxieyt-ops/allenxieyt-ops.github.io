@@ -102,7 +102,7 @@
     sections.forEach((sec) => io.observe(sec));
   }
 
-  // Scroll-scrubbed word-by-word reveal preserving semantics & inline markup (scroll-scrubbed-word-reveal)
+  // Scroll-scrubbed word-by-word reveal preserving screen-reader semantics (.sr-only + visual mirror)
   const scrubBlocks = [];
   function initWordScrubReveals() {
     const targets = [...document.querySelectorAll('[data-word-scrub]')];
@@ -112,9 +112,17 @@
       if (el.dataset.scrubReady === 'true') return;
       const raw = el.textContent.trim();
       if (!raw) return;
-      el.setAttribute('aria-label', raw);
 
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      const sr = document.createElement('span');
+      sr.className = 'sr-only';
+      sr.textContent = raw;
+
+      const visual = document.createElement('span');
+      visual.className = 'word-scrub-visual';
+      visual.setAttribute('aria-hidden', 'true');
+      while (el.firstChild) visual.appendChild(el.firstChild);
+
+      const walker = document.createTreeWalker(visual, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           const p = node.parentElement;
           if (!p || p.closest('script, style, [data-no-split]')) return NodeFilter.FILTER_REJECT;
@@ -137,36 +145,45 @@
           }
           const span = document.createElement('span');
           span.className = 'word-scrub-token';
-          span.setAttribute('aria-hidden', 'true');
           span.textContent = part;
           frag.appendChild(span);
-          tokens.push(span);
+          tokens.push({ el: span, lastP: -1 });
         }
         node.parentNode.replaceChild(frag, node);
       });
 
+      el.appendChild(sr);
+      el.appendChild(visual);
       el.dataset.scrubReady = 'true';
       el.classList.add('is-word-scrub');
       if (tokens.length) scrubBlocks.push({ el, tokens });
     });
   }
 
-  function updateWordScrub(vh, blocked) {
+  function updateWordScrub(vh, blocked, scrubRects) {
     if (!scrubBlocks.length) return;
     for (let b = 0; b < scrubBlocks.length; b++) {
-      const { el, tokens } = scrubBlocks[b];
+      const { tokens } = scrubBlocks[b];
       if (blocked) {
-        for (let i = 0; i < tokens.length; i++) tokens[i].style.setProperty('--word-p', '1');
+        for (let i = 0; i < tokens.length; i++) {
+          if (tokens[i].lastP !== 1) {
+            tokens[i].lastP = 1;
+            tokens[i].el.style.setProperty('--word-p', '1');
+          }
+        }
         continue;
       }
-      const rect = el.getBoundingClientRect();
-      if (rect.top > vh + 120 || rect.bottom < -120) continue;
+      const rect = scrubRects[b];
+      if (!rect || rect.top > vh + 120 || rect.bottom < -120) continue;
       const prog = clamp01((vh * 0.92 - rect.top) / Math.max(120, vh * 0.44));
       const n = tokens.length;
       const overlap = 2.4;
       for (let i = 0; i < n; i++) {
         const local = clamp01((prog * (n + overlap) - i) / overlap);
-        tokens[i].style.setProperty('--word-p', local.toFixed(3));
+        if (Math.abs(local - tokens[i].lastP) >= 0.004) {
+          tokens[i].lastP = local;
+          tokens[i].el.style.setProperty('--word-p', local.toFixed(3));
+        }
       }
     }
   }
@@ -262,14 +279,15 @@
 
       if (window.GardenPaintInkCheck) window.GardenPaintInkCheck();
 
-      updateWordScrub(vh, blocked);
+      // Batch ALL layout reads (word-scrub + sections) before writing any inline styles
+      const scrubRects = blocked ? null : scrubBlocks.map((b) => b.el.getBoundingClientRect());
 
       if (blocked) {
+        updateWordScrub(vh, true, null);
         resetCamera();
         return;
       }
 
-      // Read all section rects once before writing styles
       const heroRect = heroSec ? heroSec.getBoundingClientRect() : null;
       const aboutRect = aboutSec ? aboutSec.getBoundingClientRect() : null;
       const notesRect = notesSec ? notesSec.getBoundingClientRect() : null;
@@ -277,6 +295,8 @@
       const nightRect = night ? night.getBoundingClientRect() : null;
       const nightProg = night ? sceneProgress(night) : 0;
       const duskRect = duskSec ? duskSec.getBoundingClientRect() : null;
+
+      updateWordScrub(vh, false, scrubRects);
 
       // ── CHAPTER 0: Woodland Hero — always stays intact & legible; subtle depth parallax only ──
       if (heroRect && heroRect.bottom > -120) {
