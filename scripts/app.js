@@ -895,9 +895,9 @@
                   <strong>${escapeHTML(item.name)}</strong>
                   <span class="craft-role">${escapeHTML(item.role)}</span>
                 </span>
-                <span class="craft-obj-thumb" aria-hidden="true">
-                  <canvas class="craft-obj-canvas" width="96" height="96" data-craft-code="${escapeHTML(item.code || `0${idx + 1}`)}"></canvas>
-                </span>
+              </button>
+              <button type="button" class="craft-obj-thumb" aria-label="放大查看${escapeHTML(item.name)}三维模型" aria-haspopup="dialog" disabled>
+                <canvas class="craft-obj-canvas" style="--figure-x:${idx * 50}%;--figure-y:${activeGroup * 50}%" width="192" height="192" data-craft-code="${escapeHTML(item.code || `0${idx + 1}`)}"></canvas>
               </button>
             </li>
           `
@@ -1337,7 +1337,10 @@
   }, '0px 0px -10% 0px');
   nearScene('tools', () => {
     window.GardenPhotoRipples.init(cfg.hero.specimen);
-    window.GardenLoadScript('./scripts/craft-objects-3d.js')
+    Promise.all([
+      window.GardenLoadScript('./scripts/craft-models.js'),
+      window.GardenLoadScript('./scripts/craft-objects-3d.js'),
+    ])
       .then(() => window.GardenCraftObjects?.init())
       .catch(() => {});
   });

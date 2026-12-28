@@ -2246,6 +2246,9 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 }
 
 .craft-plate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   position: relative;
   border-radius: 6px;
   transition: background-color 0.2s ease;
@@ -2258,7 +2261,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .craft-row-btn {
   width: 100%;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 54px;
+  grid-template-columns: 56px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
   text-align: left;
@@ -2271,8 +2274,12 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 }
 
 .craft-obj-thumb {
-  width: 52px;
-  height: 52px;
+  width: clamp(68px, 6vw, 88px);
+  aspect-ratio: 1;
+  margin: 5px 6px;
+  padding: 0;
+  cursor: zoom-in;
+  position: relative;
   display: grid;
   place-items: center;
   border-radius: 10px;
@@ -2286,11 +2293,62 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   border-color: rgba(230, 211, 156, 0.34);
 }
 
-.craft-obj-canvas {
-  width: 48px;
-  height: 48px;
-  display: block;
+.craft-obj-thumb:disabled { cursor: default; opacity: 1; }
+.craft-obj-thumb:disabled canvas {
+  background: url('../assets/craft-shelf.webp') var(--figure-x) var(--figure-y) / 300% 300% no-repeat;
 }
+.craft-obj-thumb:enabled::after {
+  content: "＋";
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  color: #f4dfae;
+  font: 13px/1.2 var(--font-mono);
+}
+.craft-obj-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 4px 4px #0007);
+}
+.craft-view {
+  width: min(92vw, 76svh, 680px);
+  padding: 16px;
+  margin: auto;
+  border: 1px solid #dfca924f;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 42% 38%, #363932, #121b18 76%);
+  color: #f7eace;
+}
+.craft-view::backdrop { background: rgba(3, 9, 7, .82); }
+html:has(.craft-view[open]) { overflow: hidden; }
+.craft-view header, .craft-view footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 13px/1.5 var(--font-serif);
+}
+.craft-view header { font-size: clamp(14px, 2vw, 19px); }
+.craft-view button {
+  flex-shrink: 0;
+  color: inherit;
+  background: transparent;
+  padding: 6px 12px;
+  border: 1px solid #dfca9252;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.craft-view canvas {
+  display: block;
+  width: min(100%, 100svh - 130px);
+  height: auto;
+  margin: auto;
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 18px 18px #0006);
+}
+.craft-view canvas:active { cursor: grabbing; }
 
 /* Folded-Washi Origami Crest inside Chapter 2 Folio (fold-origami-lettering) */
 .origami-crest.is-paper {
@@ -2429,7 +2487,8 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
     display: none;
   }
   .craft-row-btn {
-    grid-template-columns: 50px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
     padding: 14px 4px;
   }
 }
