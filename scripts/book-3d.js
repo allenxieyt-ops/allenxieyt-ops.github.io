@@ -179,13 +179,20 @@
       g.font = '400 23px "Noto Serif SC", Georgia, serif';
       y += 28;
       for (const para of note.content) {
-        const lines = wrapLines(g, '　　' + para, innerW);
+        const isHeading = para.startsWith('## ');
+        const text = isHeading ? para.slice(3) : '　　' + para;
+        g.fillStyle = isHeading ? '#1e1812' : '#2c261d';
+        g.font = isHeading
+          ? '600 24px "Noto Serif SC", Georgia, serif'
+          : '400 23px "Noto Serif SC", Georgia, serif';
+        if (isHeading) y += 6;
+        const lines = wrapLines(g, text, innerW);
         for (const ln of lines) {
           if (y > H - 118) break;
           g.fillText(ln, padX, y);
           y += 38;
         }
-        y += 14;
+        y += isHeading ? 10 : 14;
         if (y > H - 118) break;
       }
 

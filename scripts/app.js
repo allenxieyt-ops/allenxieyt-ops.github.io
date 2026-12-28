@@ -374,15 +374,28 @@
         `<img class="folio-vignette" src="${vignetteSrc}" alt="" width="240" height="120" decoding="async">` +
         `<span class="folio-vignette-code">${escapeHTML(note.date)} · ${escapeHTML(note.stageLabel)}</span>` +
         `</figure>`;
-      bodyEl.innerHTML = vignetteHtml + note.content
-        .map((p, i) => {
-          const delay = 125 + Math.min(i, 6) * 55;
-          if (p.startsWith('## ')) {
-            return `<h4 class="note-subhead ${cls}" style="--enter-delay:${delay}ms">${escapeHTML(p.slice(3))}</h4>`;
-          }
-          return `<p class="${cls}" style="--enter-delay:${delay}ms">${escapeHTML(p)}</p>`;
-        })
+      const firstSubIdx = note.content.findIndex((p) => p.startsWith('## '));
+      const leadPool = firstSubIdx > 0 ? note.content.slice(0, firstSubIdx) : note.content.slice(0, 2);
+      const previewBlocks = leadPool.length > 1 && leadPool[0].length < 145
+        ? leadPool.slice(0, 2)
+        : leadPool.slice(0, 1);
+      const hasMore = note.content.length > previewBlocks.length;
+      const sectionCount = note.content.filter((p) => p.startsWith('## ')).length;
+      const previewHtml = previewBlocks
+        .map((p, i) => `<p class="${cls}" style="--enter-delay:${125 + i * 55}ms">${escapeHTML(p)}</p>`)
         .join('');
+      const readMoreHtml = hasMore
+        ? `<div class="folio-readmore ${cls}" style="--enter-delay:${125 + previewBlocks.length * 55}ms">` +
+            `<span class="folio-readmore-meta">正文共 ${sectionCount} 节 · 约 ${escapeHTML(note.readTime)}</span>` +
+            `<button type="button" class="folio-readmore-btn" data-open-dialog="${escapeHTML(note.id)}">全屏静读全文 ↗</button>` +
+          `</div>`
+        : '';
+      bodyEl.innerHTML = vignetteHtml + previewHtml + readMoreHtml;
+
+      const readMoreBtn = bodyEl.querySelector('.folio-readmore-btn');
+      if (readMoreBtn) {
+        readMoreBtn.addEventListener('click', () => openNoteDialog(note.id, readMoreBtn));
+      }
     }
 
     renderLinks(bodyEl, note);
