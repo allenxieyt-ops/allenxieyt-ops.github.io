@@ -1910,6 +1910,18 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   padding-right: 2px;
 }
 
+.folio-body .note-subhead {
+  margin: 12px 0 -2px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(114, 96, 68, 0.24);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: #241d15;
+}
+
 .folio-bottom-note {
   position: relative;
   z-index: 2;
@@ -3010,6 +3022,18 @@ dialog::backdrop {
   font-size: clamp(16.5px, 1.4vw, 17.5px);
   line-height: 1.96;
   color: #2c261f;
+}
+
+.dialog-body .note-subhead {
+  margin: 18px 0 -4px;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(114, 96, 68, 0.26);
+  font-family: var(--font-serif);
+  font-size: clamp(19px, 1.8vw, 21px);
+  font-weight: 600;
+  line-height: 1.48;
+  letter-spacing: 0.02em;
+  color: #1f1912;
 }
 
 .dialog-footer-nav {

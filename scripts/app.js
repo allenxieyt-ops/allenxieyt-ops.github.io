@@ -375,7 +375,13 @@
         `<span class="folio-vignette-code">${escapeHTML(note.date)} · ${escapeHTML(note.stageLabel)}</span>` +
         `</figure>`;
       bodyEl.innerHTML = vignetteHtml + note.content
-        .map((p, i) => `<p class="${cls}" style="--enter-delay:${125 + i * 60}ms">${escapeHTML(p)}</p>`)
+        .map((p, i) => {
+          const delay = 125 + Math.min(i, 6) * 55;
+          if (p.startsWith('## ')) {
+            return `<h4 class="note-subhead ${cls}" style="--enter-delay:${delay}ms">${escapeHTML(p.slice(3))}</h4>`;
+          }
+          return `<p class="${cls}" style="--enter-delay:${delay}ms">${escapeHTML(p)}</p>`;
+        })
         .join('');
     }
 
@@ -515,7 +521,12 @@
       .map((t) => `<span>${escapeHTML(t)}</span>`)
       .join('');
     document.getElementById('dialog-body').innerHTML = note.content
-      .map((para) => `<p>${escapeHTML(para)}</p>`)
+      .map((para) => {
+        if (para.startsWith('## ')) {
+          return `<h2 class="note-subhead">${escapeHTML(para.slice(3))}</h2>`;
+        }
+        return `<p>${escapeHTML(para)}</p>`;
+      })
       .join('');
 
     renderLinks(document.getElementById('dialog-body'), note);
