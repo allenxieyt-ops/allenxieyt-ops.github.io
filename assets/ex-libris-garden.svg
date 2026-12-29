@@ -54,6 +54,6 @@
   <ellipse cx="120" cy="165" rx="22" ry="3.2" fill="#f8f0e3" opacity="0.92"/>
 
   <!-- Condensed Archival Wordmark & Serif Tagline -->
-  <text x="120" y="201" text-anchor="middle" font-family="'Inter','Noto Serif SC',sans-serif" font-size="16" font-weight="700" letter-spacing="3.2" fill="#1f2b25">EX LIBRIS · 静谧</text>
-  <text x="120" y="218" text-anchor="middle" font-family="'Newsreader','Noto Serif SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">XINGSU ARCHIVAL FOLIO</text>
+  <text x="120" y="201" text-anchor="middle" font-family="'Inter','LXGW WenKai Local','LXGW WenKai','Kaiti SC',sans-serif" font-size="16" font-weight="700" letter-spacing="3.2" fill="#1f2b25">EX LIBRIS · 静谧</text>
+  <text x="120" y="218" text-anchor="middle" font-family="'Newsreader','LXGW WenKai Local','LXGW WenKai','Kaiti SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">XINGSU ARCHIVAL FOLIO</text>
 </svg>

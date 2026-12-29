@@ -471,14 +471,14 @@
     // Calligraphy ink stroke with organic fiber wicking on washi
     cg.save();
     cg.fillStyle = 'rgba(28, 36, 30, 0.86)';
-    cg.font = '500 84px "Noto Serif SC", "Songti SC", Georgia, serif';
+    cg.font = '500 84px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", "Songti SC", Georgia, serif';
     cg.textAlign = 'center';
     cg.fillText('和', W * 0.5, H * 0.42);
     cg.fillText('紙', W * 0.5, H * 0.58);
     cg.fillStyle = 'rgba(164, 48, 34, 0.85)';
     cg.fillRect(W * 0.62, H * 0.62, 34, 34);
     cg.fillStyle = '#f5eedc';
-    cg.font = '600 18px "Noto Serif SC", serif';
+    cg.font = '600 18px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", serif';
     cg.fillText('楮', W * 0.62 + 17, H * 0.62 + 23);
     cg.restore();
 
@@ -687,6 +687,13 @@
 
     const T = await window.GardenLoadThree();
     if (!T) return null;
+
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([
+        document.fonts.load('500 84px "LXGW WenKai Local"', '和紙楮'),
+        new Promise((r) => setTimeout(r, 1200)),
+      ]);
+    }
 
     let renderer;
     try {

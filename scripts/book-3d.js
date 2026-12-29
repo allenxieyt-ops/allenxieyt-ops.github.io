@@ -93,7 +93,7 @@
       g.fillStyle = note.stage === 'evergreen' ? '#365840' : note.stage === 'bud' ? '#8c652c' : '#4a6e77';
       g.fillRect(padX, 146, 128, 36);
       g.fillStyle = '#faf5e8';
-      g.font = '500 20px "Noto Serif SC", Georgia, serif';
+      g.font = '500 20px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
       g.fillText(note.stageLabel, padX + 20, 171);
 
       // Fine ink illustration motif (minimalist botanical pine branch & circle)
@@ -124,13 +124,13 @@
       g.fillStyle = '#9e2b1d';
       g.fillRect(54, 34, 34, 34);
       g.fillStyle = '#f8f2e4';
-      g.font = '600 18px "Noto Serif SC", serif';
+      g.font = '600 18px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", serif';
       g.fillText('静', 62, 57);
       g.restore();
 
       // Excerpt block
       g.fillStyle = '#332c22';
-      g.font = '500 28px "Noto Serif SC", Georgia, serif';
+      g.font = '500 28px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
       let y = 556;
       for (const line of wrapLines(g, note.title, innerW)) {
         g.fillText(line, padX, y);
@@ -144,7 +144,7 @@
       g.stroke();
 
       g.fillStyle = '#53493a';
-      g.font = '400 22px "Noto Serif SC", Georgia, serif';
+      g.font = '400 22px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
       y += 44;
       for (const line of wrapLines(g, note.excerpt, innerW)) {
         g.fillText(line, padX, y);
@@ -153,7 +153,7 @@
 
       // Tags footer
       g.fillStyle = '#7b6d58';
-      g.font = '500 18px "JetBrains Mono", monospace';
+      g.font = '500 18px "JetBrains Mono", "LXGW WenKai Local", "LXGW WenKai", monospace';
       g.fillText(`# ${note.tags.join('   # ')}   ·   约 ${note.readTime}`, padX, H - 96);
     } else {
       // Right page: Full essay typography
@@ -162,7 +162,7 @@
       g.fillText(`QUIET GARDEN MANUSCRIPT · ${curNo}`, padX, 114);
 
       g.fillStyle = '#201b14';
-      g.font = '600 32px "Noto Serif SC", Georgia, serif';
+      g.font = '600 32px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
       let y = 172;
       for (const line of wrapLines(g, note.title, innerW)) {
         g.fillText(line, padX, y);
@@ -176,15 +176,15 @@
       g.stroke();
 
       g.fillStyle = '#2c261d';
-      g.font = '400 23px "Noto Serif SC", Georgia, serif';
+      g.font = '400 23px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
       y += 28;
       for (const para of note.content) {
         const isHeading = para.startsWith('## ');
         const text = isHeading ? para.slice(3) : '　　' + para;
         g.fillStyle = isHeading ? '#1e1812' : '#2c261d';
         g.font = isHeading
-          ? '600 24px "Noto Serif SC", Georgia, serif'
-          : '400 23px "Noto Serif SC", Georgia, serif';
+          ? '600 24px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif'
+          : '400 23px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", Georgia, serif';
         if (isHeading) y += 6;
         const lines = wrapLines(g, text, innerW);
         for (const ln of lines) {
@@ -244,6 +244,17 @@
     } catch {
       if (statusEl) statusEl.textContent = '3D 引擎未能加载，请使用平铺静读。';
       return;
+    }
+
+    // Ensure LXGW WenKai local subsets are decoded before painting page Canvas textures
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([
+        Promise.allSettled([
+          document.fonts.load('400 23px "LXGW WenKai Local"', '静谧花园'),
+          document.fonts.load('600 28px "LXGW WenKai Local"', '静谧花园'),
+        ]),
+        new Promise((r) => setTimeout(r, 1200)),
+      ]);
     }
 
     // Build renderer cleanly for this modal session (fully disposed on close)

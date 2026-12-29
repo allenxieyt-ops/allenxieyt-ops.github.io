@@ -35,6 +35,6 @@
   <circle cx="178" cy="172" r="2" fill="#f8f0e3"/>
 
   <!-- Wordmark & Tagline -->
-  <text x="120" y="203" text-anchor="middle" font-family="'Inter','Noto Serif SC',sans-serif" font-size="15.5" font-weight="700" letter-spacing="3" fill="#1f2b25">KYOTO CRAFT · 05</text>
-  <text x="120" y="220" text-anchor="middle" font-family="'Newsreader','Noto Serif SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">QUIET GARDEN · SHANGHAI</text>
+  <text x="120" y="203" text-anchor="middle" font-family="'Inter','LXGW WenKai Local','LXGW WenKai','Kaiti SC',sans-serif" font-size="15.5" font-weight="700" letter-spacing="3" fill="#1f2b25">KYOTO CRAFT · 05</text>
+  <text x="120" y="220" text-anchor="middle" font-family="'Newsreader','LXGW WenKai Local','LXGW WenKai','Kaiti SC',serif" font-size="9.5" letter-spacing="2.2" fill="#b5824f">QUIET GARDEN · SHANGHAI</text>
 </svg>

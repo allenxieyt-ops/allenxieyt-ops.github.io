@@ -127,7 +127,7 @@
     mctx.fillStyle = '#fff';
     mctx.textAlign = 'center';
     mctx.textBaseline = 'middle';
-    mctx.font = '600 72px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif';
+    mctx.font = '600 72px "LXGW WenKai Local", "LXGW WenKai", "Kaiti SC", "Songti SC", Georgia, serif';
     mctx.fillText('墨', size * 0.5, size * 0.355);
     mctx.fillText('境', size * 0.5, size * 0.685);
 
@@ -217,6 +217,13 @@
 
     const fill = new T.HemisphereLight(0xfef5e4, 0x3b120e, 0.95);
     scene.add(fill);
+
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([
+        document.fonts.load('600 72px "LXGW WenKai Local"', '墨境'),
+        new Promise((r) => setTimeout(r, 1200)),
+      ]);
+    }
 
     const { press, colorMap } = bakeSealMaps(T);
     const geometry = makeWaxGeometry(T, press);

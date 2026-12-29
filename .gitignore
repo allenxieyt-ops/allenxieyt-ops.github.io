@@ -13,3 +13,5 @@ butterfly-references/
 butterfly-references.zip
 prototypes/
 *.miora
+.cache/
+

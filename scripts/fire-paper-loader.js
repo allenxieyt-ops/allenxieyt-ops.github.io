@@ -455,7 +455,7 @@
       '.fire-loader.is-mini{position:absolute;inset:0;z-index:26;border-radius:inherit;background:rgba(10,15,12,0.88);}',
       '.fire-loader.is-fading{opacity:0;pointer-events:none;}',
       '.fire-loader canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}',
-      '.fire-loader-hud{position:relative;z-index:2;display:grid;gap:6px;text-align:center;color:#efe6d4;pointer-events:none;font-family:"JetBrains Mono","Noto Serif SC",monospace;}',
+      '.fire-loader-hud{position:relative;z-index:2;display:grid;gap:6px;text-align:center;color:#efe6d4;pointer-events:none;font-family:"JetBrains Mono","LXGW WenKai Local","LXGW WenKai",monospace;}',
       '.fire-loader-pct{font-size:clamp(1.1rem,2.4vw,1.65rem);letter-spacing:0.14em;font-weight:500;font-variant-numeric:tabular-nums;color:#f4d498;text-shadow:0 2px 18px rgba(0,0,0,0.65);}',
       '.fire-loader-lbl{font-size:11px;letter-spacing:0.18em;color:rgba(239,230,212,0.72);}',
       '.fire-loader.is-mini .fire-loader-pct{font-size:0.95rem;}',
