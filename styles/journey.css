@@ -230,10 +230,10 @@ html.motion-paused {
 
 @keyframes canopy-breathe {
   from {
-    filter: brightness(0.96);
+    opacity: 0.72;
   }
   to {
-    filter: brightness(1.1);
+    opacity: 0.96;
   }
 }
 

@@ -162,7 +162,7 @@
       w = Math.round(rect.width);
       h = Math.round(rect.height);
       if (w < 40 || h < 40) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -220,9 +220,11 @@
     function tick(now) {
       raf = 0;
       if (!visible || document.hidden || isMotionBlocked() || isDialogOpen()) return;
-      const dt = last ? Math.min(1 / 30, (now - last) / 1000) : 0.016;
-      last = now;
-      draw(dt);
+      if (!last || now - last >= 32) {
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.033;
+        last = now;
+        draw(dt);
+      }
       raf = requestAnimationFrame(tick);
     }
 

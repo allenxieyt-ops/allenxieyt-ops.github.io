@@ -293,7 +293,9 @@
       const notesRect = notesSec ? notesSec.getBoundingClientRect() : null;
       const toolsRect = toolsSec ? toolsSec.getBoundingClientRect() : null;
       const nightRect = night ? night.getBoundingClientRect() : null;
-      const nightProg = night ? sceneProgress(night) : 0;
+      const nightChildH = night && night.firstElementChild ? night.firstElementChild.offsetHeight : 0;
+      const nightDist = nightRect ? nightRect.height - nightChildH : 0;
+      const nightProg = nightRect && nightDist > 2 ? clamp01(-nightRect.top / nightDist) : 0;
       const duskRect = duskSec ? duskSec.getBoundingClientRect() : null;
 
       updateWordScrub(vh, false, scrubRects);

@@ -54,7 +54,7 @@
 
   function createWetPrint(image) {
     const canvas = document.createElement('canvas');
-    const maxW = 920;
+    const maxW = 540;
     const scale = image.naturalWidth > maxW ? maxW / image.naturalWidth : 1;
     const w = (canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)));
     const h = (canvas.height = Math.max(1, Math.round(image.naturalHeight * scale)));
@@ -71,9 +71,10 @@
     }
 
     const rgba = frame.data;
+    const sourceRgba = new Uint8ClampedArray(rgba);
     ctx.clearRect(0, 0, w, h);
 
-    const mw = Math.min(760, w);
+    const mw = Math.min(480, w);
     const mh = Math.max(1, Math.round((mw * h) / w));
     const { times: field, tooth } = buildBrushTimes(mw, mh);
     const marks = new Uint32Array(w * h);
@@ -83,6 +84,7 @@
     const origG = new Uint8Array(w * h);
     const origB = new Uint8Array(w * h);
     const isWash = new Uint8Array(w * h);
+    const settled = new Uint8Array(w * h);
 
     let count = 0;
     for (let y = 0; y < h; y++) {
@@ -139,70 +141,90 @@
     image.after(canvas);
     image.style.visibility = 'hidden';
 
-    // Build a registered pure-sumi linework proof canvas for reveal-ink-on-hover
-    const proofCanvas = document.createElement('canvas');
-    proofCanvas.className = 'ink-proof-canvas';
-    proofCanvas.width = w;
-    proofCanvas.height = h;
-    proofCanvas.setAttribute('aria-hidden', 'true');
-    const pCtx = proofCanvas.getContext('2d');
-    if (pCtx) {
-      const proofData = pCtx.createImageData(w, h);
-      const pd = proofData.data;
-      // Extract registered sumi contour plate on warm archival washi paper inside silhouette
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const a = rgba[idx + 3];
-          if (a < 18) continue;
-          const r = rgba[idx], g = rgba[idx + 1], b = rgba[idx + 2];
-          const luma = (r * 77 + g * 150 + b * 29) >> 8;
-          // Local edge contrast against right/down neighbor emphasizes fine pine & bridge linework
-          const rIdx = (y * w + Math.min(w - 1, x + 1)) * 4;
-          const dIdx = (Math.min(h - 1, y + 1) * w + x) * 4;
-          const lR = (rgba[rIdx] * 77 + rgba[rIdx + 1] * 150 + rgba[rIdx + 2] * 29) >> 8;
-          const lD = (rgba[dIdx] * 77 + rgba[dIdx + 1] * 150 + rgba[dIdx + 2] * 29) >> 8;
-          const edge = Math.min(1, (Math.abs(luma - lR) + Math.abs(luma - lD)) / 62);
-          const contour = Math.max(0, Math.min(1, (175 - luma) / 135));
-          const inkAmt = Math.min(1, contour * 0.82 + edge * 0.72);
-          // Warm washi ground (#f2f0e6) -> deep sumi charcoal (#172019)
-          pd[idx] = Math.round(242 * (1 - inkAmt) + 23 * inkAmt);
-          pd[idx + 1] = Math.round(240 * (1 - inkAmt) + 32 * inkAmt);
-          pd[idx + 2] = Math.round(230 * (1 - inkAmt) + 25 * inkAmt);
-          pd[idx + 3] = Math.min(255, Math.round(a * (0.76 + 0.24 * inkAmt)));
+    let builtProofCanvas = null;
+    function buildProofCanvas() {
+      if (builtProofCanvas) return builtProofCanvas;
+      const proofCanvas = document.createElement('canvas');
+      proofCanvas.className = 'ink-proof-canvas';
+      proofCanvas.width = w;
+      proofCanvas.height = h;
+      proofCanvas.setAttribute('aria-hidden', 'true');
+      const pCtx = proofCanvas.getContext('2d');
+      if (pCtx) {
+        const proofData = pCtx.createImageData(w, h);
+        const pd = proofData.data;
+        // Extract registered sumi contour plate on warm archival washi paper inside silhouette
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const a = sourceRgba[idx + 3];
+            if (a < 18) continue;
+            const r = sourceRgba[idx], g = sourceRgba[idx + 1], b = sourceRgba[idx + 2];
+            const luma = (r * 77 + g * 150 + b * 29) >> 8;
+            // Local edge contrast against right/down neighbor emphasizes fine pine & bridge linework
+            const rIdx = (y * w + Math.min(w - 1, x + 1)) * 4;
+            const dIdx = (Math.min(h - 1, y + 1) * w + x) * 4;
+            const lR = (sourceRgba[rIdx] * 77 + sourceRgba[rIdx + 1] * 150 + sourceRgba[rIdx + 2] * 29) >> 8;
+            const lD = (sourceRgba[dIdx] * 77 + sourceRgba[dIdx + 1] * 150 + sourceRgba[dIdx + 2] * 29) >> 8;
+            const edge = Math.min(1, (Math.abs(luma - lR) + Math.abs(luma - lD)) / 62);
+            const contour = Math.max(0, Math.min(1, (175 - luma) / 135));
+            const inkAmt = Math.min(1, contour * 0.82 + edge * 0.72);
+            // Warm washi ground (#f2f0e6) -> deep sumi charcoal (#172019)
+            pd[idx] = Math.round(242 * (1 - inkAmt) + 23 * inkAmt);
+            pd[idx + 1] = Math.round(240 * (1 - inkAmt) + 32 * inkAmt);
+            pd[idx + 2] = Math.round(230 * (1 - inkAmt) + 25 * inkAmt);
+            pd[idx + 3] = Math.min(255, Math.round(a * (0.76 + 0.24 * inkAmt)));
+          }
         }
+        pCtx.putImageData(proofData, 0, 0);
       }
-      pCtx.putImageData(proofData, 0, 0);
+      builtProofCanvas = proofCanvas;
+      return proofCanvas;
     }
 
     return {
-      proofCanvas,
+      buildProofCanvas,
       clear() {
+        settled.fill(0);
         for (let k = 0; k < count; k++) rgba[marks[k] + 3] = 0;
         ctx.putImageData(frame, 0, 0);
       },
       draw(step) {
         for (let k = 0; k < count; k++) {
-          const idx = marks[k];
+          if (settled[k]) continue;
           const dt = step - arrival[k];
-          if (dt <= 0) {
-            rgba[idx + 3] = 0;
-            continue;
-          }
+          if (dt <= 0) continue;
+          const idx = marks[k];
           if (isWash[k]) {
-            const mult = wetWash[dt];
-            const settleTint = dt < 48 ? 0.91 + (dt / 48) * 0.09 : 1;
-            rgba[idx] = (origR[k] * settleTint) | 0;
-            rgba[idx + 1] = (origG[k] * settleTint) | 0;
-            rgba[idx + 2] = (origB[k] * settleTint) | 0;
-            rgba[idx + 3] = Math.min(255, (ink[k] * mult) | 0);
+            if (dt >= 58) {
+              rgba[idx] = origR[k];
+              rgba[idx + 1] = origG[k];
+              rgba[idx + 2] = origB[k];
+              rgba[idx + 3] = ink[k];
+              settled[k] = 1;
+            } else {
+              const mult = wetWash[dt];
+              const settleTint = dt < 48 ? 0.91 + (dt / 48) * 0.09 : 1;
+              rgba[idx] = (origR[k] * settleTint) | 0;
+              rgba[idx + 1] = (origG[k] * settleTint) | 0;
+              rgba[idx + 2] = (origB[k] * settleTint) | 0;
+              rgba[idx + 3] = Math.min(255, (ink[k] * mult) | 0);
+            }
           } else {
-            const mult = wetLine[dt];
-            const dark = wetDarken[dt];
-            rgba[idx] = (origR[k] * dark) | 0;
-            rgba[idx + 1] = (origG[k] * dark) | 0;
-            rgba[idx + 2] = (origB[k] * dark) | 0;
-            rgba[idx + 3] = Math.min(255, (ink[k] * mult) | 0);
+            if (dt >= 42) {
+              rgba[idx] = origR[k];
+              rgba[idx + 1] = origG[k];
+              rgba[idx + 2] = origB[k];
+              rgba[idx + 3] = ink[k];
+              settled[k] = 1;
+            } else {
+              const mult = wetLine[dt];
+              const dark = wetDarken[dt];
+              rgba[idx] = (origR[k] * dark) | 0;
+              rgba[idx + 1] = (origG[k] * dark) | 0;
+              rgba[idx + 2] = (origB[k] * dark) | 0;
+              rgba[idx + 3] = Math.min(255, (ink[k] * mult) | 0);
+            }
           }
         }
         ctx.putImageData(frame, 0, 0);
@@ -369,9 +391,15 @@
         setReplayState(false);
         cancelAnimationFrame(raf);
         if (print) {
-          if (print.proofCanvas) attachProof(print.proofCanvas);
+          const buildProof = print.buildProofCanvas;
           print.finish();
           print = null;
+          if (!proofEl && typeof buildProof === 'function') {
+            const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 260));
+            scheduleIdle(() => {
+              if (!proofEl) attachProof(buildProof());
+            });
+          }
         }
         if (checkTrigger === evaluateScroll) checkTrigger = null;
         prepare.disconnect();

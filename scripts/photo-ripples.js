@@ -402,8 +402,9 @@
       const sparkCtx = sparks.getContext('2d');
       let targetX = 0.5, targetY = 0.5;
       let over = false;
-      let visible = true;
+      let visible = false;
       let pending = false;
+      let sparksDirty = false;
       let last = 0;
       let clock = 1.35;
       let ambientTimer;
@@ -473,7 +474,7 @@
 
         const moving = !isMotionBlocked();
 
-        const dt = last ? Math.min(0.06, (now - last) / 1000) : 0.016;
+        const dt = last ? Math.min(0.08, (now - last) / 1000) : 0.016;
         last = now;
         const k = 1 - Math.exp(-dt * 10);
 
@@ -483,7 +484,10 @@
         let waveX = 0, waveY = 0, waveZ = -1;
         let hoverVis = 1;
 
-        sparkCtx.clearRect(0, 0, sparks.width, sparks.height);
+        if (sparksDirty) {
+          sparkCtx.clearRect(0, 0, sparks.width, sparks.height);
+          sparksDirty = false;
+        }
         if (hit) {
           const t = Math.max(0, (now - hit.start) / 860);
           if (!moving || t >= 1) {
@@ -494,6 +498,7 @@
             waveZ = t;
             hoverVis = ease((t - 0.55) / 0.45);
             drawImpact(sparkCtx, study, hit, t, sparks.width, sparks.height);
+            sparksDirty = true;
           }
         }
 
@@ -514,23 +519,24 @@
         if (moving && (hit || Math.abs(probeStrength - (over ? 1 : 0)) > .005)) {
           wake();
         } else if (moving) {
-          // Keep the specular sweep alive without a full-refresh idle loop.
-          ambientTimer = setTimeout(wake, 40);
+          // Keep the specular sweep alive at ~12fps without saturating GPU while idle.
+          ambientTimer = setTimeout(wake, 85);
         }
       }
 
       new ResizeObserver(() => {
         const size = Math.max(120, viewport.clientWidth);
-        const scale = Math.min(2, window.devicePixelRatio || 1, 1400 / size);
+        const scale = Math.min(1.5, window.devicePixelRatio || 1, 1024 / size);
         glCanvas.width = sparks.width = Math.round(size * scale);
         glCanvas.height = sparks.height = Math.round(size * scale);
-        wake();
+        if (visible) wake();
       }).observe(viewport);
 
       new IntersectionObserver(
         ([entry]) => {
           visible = entry.isIntersecting;
           if (visible) wake();
+          else clearTimeout(ambientTimer);
         },
         { threshold: 0.04 }
       ).observe(viewport);

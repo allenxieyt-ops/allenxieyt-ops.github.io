@@ -15,7 +15,7 @@
     return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
   }
 
-  const SIZE = 192;
+  const THUMB_SIZE = Math.min(156, Math.max(112, Math.round(78 * Math.min(window.devicePixelRatio || 1, 2))));
   let buildScene;
   let renderer = null;
   let camera = null;
@@ -24,6 +24,7 @@
   let sectionVisible = false;
   let rafId = 0;
   let lastNow = 0;
+  let lastThumbDraw = 0;
   let cards = [];
 
   function ensureRenderer() {
@@ -36,17 +37,17 @@
         if (!T) return false;
         buildScene = window.GardenCraftModels(T);
         hostCanvas = document.createElement('canvas');
-        hostCanvas.width = SIZE;
-        hostCanvas.height = SIZE;
+        hostCanvas.width = THUMB_SIZE;
+        hostCanvas.height = THUMB_SIZE;
         renderer = new T.WebGLRenderer({
           canvas: hostCanvas,
           alpha: true,
           antialias: true,
           powerPreference: 'low-power',
         });
-        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.enabled = false;
         renderer.setPixelRatio(1);
-        renderer.setSize(SIZE, SIZE, false);
+        renderer.setSize(THUMB_SIZE, THUMB_SIZE, false);
         renderer.toneMapping = T.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1;
         camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -57,7 +58,7 @@
     return loadingPromise;
   }
 
-  function draw(asset, ctx, yaw, pitch) {
+  function draw(asset, ctx, yaw, pitch, highQuality = false) {
     const { scene, pivot, span } = asset;
     pivot.rotation.set(asset.pitch + pitch, asset.yaw + yaw, 0);
     // Allow extra clearance when a long diagonal turns towards a screen edge.
@@ -65,6 +66,10 @@
     camera.zoom = 2 / (span + Math.max(0, asset.diameter - span) * turn);
     camera.updateProjectionMatrix();
     const size = ctx.canvas.width;
+    if (renderer.shadowMap.enabled !== highQuality) {
+      renderer.shadowMap.enabled = highQuality;
+      renderer.shadowMap.needsUpdate = highQuality;
+    }
     if (hostCanvas.width !== size) renderer.setSize(size, size, false);
     renderer.render(scene, camera);
     ctx.clearRect(0, 0, size, size);
@@ -91,7 +96,7 @@
     if (!frame)
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (current) draw(current, viewCtx, yaw, pitch);
+        if (current) draw(current, viewCtx, yaw, pitch, true);
       });
   }
   function reset() {
@@ -99,13 +104,15 @@
     rotate(0, 0);
   }
   function inspect(card) {
+    if (!card.asset && buildScene) card.asset = buildScene(card.code);
     current = card.asset;
+    if (!current) return;
     viewer.querySelector('#craft-view-title').textContent = card.row.querySelector('strong').textContent;
     card.hovered = false;
     viewer.showModal();
     stage.width = stage.height = Math.min(
-      1200,
-      Math.ceil(stage.clientWidth * Math.max(1.5, window.devicePixelRatio)),
+      1024,
+      Math.ceil(stage.clientWidth * Math.min(1.5, Math.max(1, window.devicePixelRatio || 1))),
     );
 
     reset();
@@ -152,10 +159,22 @@
     const blocked = isMotionBlocked();
     const damp = blocked ? 1 : 1 - Math.exp(-10 * dt);
     let keepGoing = false;
+    let builtThisFrame = false;
+    const allowHoverBlit = now - lastThumbDraw >= 32;
 
     for (let i = 0; i < cards.length; i++) {
       const c = cards[i];
-      if (!c.asset) continue;
+      // Time-slice initial 3D model construction: build at most 1 unbuilt card per frame
+      if (!c.asset) {
+        if (!builtThisFrame && buildScene) {
+          builtThisFrame = true;
+          c.asset = buildScene(c.code);
+          c.dirty = true;
+        } else {
+          keepGoing = true;
+          continue;
+        }
+      }
       let targetYaw = 0;
       let targetPitch = 0;
       if (c.hovered && !blocked) {
@@ -180,13 +199,19 @@
         c.dirty = true;
       }
       if (c.dirty) {
-        draw(c.asset, c.ctx2d, c.yaw, c.pitch);
-        c.dirty = false;
-        c.row.querySelector('.craft-obj-thumb').disabled = false;
+        if (c.paintedOnce && !allowHoverBlit) {
+          keepGoing = true;
+        } else {
+          draw(c.asset, c.ctx2d, c.yaw, c.pitch, false);
+          c.dirty = false;
+          c.paintedOnce = true;
+          lastThumbDraw = now;
+          c.row.querySelector('.craft-obj-thumb').disabled = false;
+        }
       }
     }
 
-    if (keepGoing && !blocked) {
+    if (keepGoing && (!blocked || cards.some((c) => !c.asset || c.dirty))) {
       rafId = requestAnimationFrame(step);
     } else {
       lastNow = 0;
@@ -211,6 +236,10 @@
       .map((row) => {
         const canvas = row.querySelector('.craft-obj-canvas');
         if (!canvas) return null;
+        if (canvas.width !== THUMB_SIZE || canvas.height !== THUMB_SIZE) {
+          canvas.width = THUMB_SIZE;
+          canvas.height = THUMB_SIZE;
+        }
         const code = canvas.dataset.craftCode || 'FIG. 01';
         const ctx2d = canvas.getContext('2d');
         const card = {
@@ -218,7 +247,8 @@
           canvas,
           ctx2d,
           code,
-          asset: buildScene(code),
+          asset: null,
+          paintedOnce: false,
           hovered: false,
           pointerYaw: 0,
           pointerPitch: 0,

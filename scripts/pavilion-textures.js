@@ -28,11 +28,12 @@
 
   // 1. Wood grain color + bump (hinoki | keyaki | yakisugi | engawa)
   function makeWoodPair(T, style, repX = 1, repY = 1) {
-    const W = 512, H = 512;
+    const W = 256, H = 256;
     const cCol = makeCanvas(W, H), g = cCol.getContext('2d');
     const cBmp = makeCanvas(W, H), b = cBmp.getContext('2d');
     const imgC = g.createImageData(W, H);
     const imgB = b.createImageData(W, H);
+    const dC = imgC.data, dB = imgB.data;
 
     const palettes = {
       hinoki:   { base: [188, 152, 108], dark: [132, 98, 64],  plank: 0 },
@@ -44,20 +45,22 @@
     const pal = palettes[style] || palettes.hinoki;
 
     for (let y = 0; y < H; y++) {
+      const sy = y * 2;
       const plankIdx = pal.plank ? Math.floor((y / H) * pal.plank) : 0;
       const plankEdge = pal.plank ? Math.abs(((y / H) * pal.plank) % 1 - 0.5) > 0.478 : false;
       const plankShift = (hash2(plankIdx, 3.7) - 0.5) * 18;
       for (let x = 0; x < W; x++) {
+        const sx = x * 2;
         const idx = (y * W + x) * 4;
         let grain;
         if (style === 'bark') {
-          const ridge = Math.sin(x * 0.14 + Math.sin(y * 0.04) * 3.2) * 0.5 + 0.5;
-          const crack = Math.pow(Math.sin(y * 0.09 + Math.sin(x * 0.06) * 2.4) * 0.5 + 0.5, 3);
-          grain = ridge * 0.68 + crack * 0.32 + (hash2(x * 0.25, y * 0.25) - 0.5) * 0.14;
+          const ridge = Math.sin(sx * 0.14 + Math.sin(sy * 0.04) * 3.2) * 0.5 + 0.5;
+          const crack = Math.pow(Math.sin(sy * 0.09 + Math.sin(sx * 0.06) * 2.4) * 0.5 + 0.5, 3);
+          grain = ridge * 0.68 + crack * 0.32 + (hash2(sx * 0.25, sy * 0.25) - 0.5) * 0.14;
         } else {
-          const warp = Math.sin(x * 0.015 + plankIdx * 2.1) * 10 + Math.cos(y * 0.025) * 3.5;
-          const ring = Math.sin((y + warp) * (style === 'yakisugi' ? 0.24 : 0.17)) * 0.5 + 0.5;
-          const fine = Math.sin(y * 1.1 + x * 0.04) * 0.08 + (hash2(x * 0.5, y * 0.5) - 0.5) * 0.06;
+          const warp = Math.sin(sx * 0.015 + plankIdx * 2.1) * 10 + Math.cos(sy * 0.025) * 3.5;
+          const ring = Math.sin((sy + warp) * (style === 'yakisugi' ? 0.24 : 0.17)) * 0.5 + 0.5;
+          const fine = Math.sin(sy * 1.1 + sx * 0.04) * 0.08 + (hash2(sx * 0.5, sy * 0.5) - 0.5) * 0.06;
           grain = Math.max(0, Math.min(1, ring * 0.8 + 0.12 + fine));
         }
 
@@ -70,13 +73,13 @@
           r *= 0.42; gr *= 0.42; bl *= 0.42;
           bv = 18;
         }
-        imgC.data[idx] = Math.max(0, Math.min(255, r));
-        imgC.data[idx + 1] = Math.max(0, Math.min(255, gr));
-        imgC.data[idx + 2] = Math.max(0, Math.min(255, bl));
-        imgC.data[idx + 3] = 255;
+        dC[idx] = Math.max(0, Math.min(255, r));
+        dC[idx + 1] = Math.max(0, Math.min(255, gr));
+        dC[idx + 2] = Math.max(0, Math.min(255, bl));
+        dC[idx + 3] = 255;
 
-        imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bv;
-        imgB.data[idx + 3] = 255;
+        dB[idx] = dB[idx + 1] = dB[idx + 2] = bv;
+        dB[idx + 3] = 255;
       }
     }
     g.putImageData(imgC, 0, 0);
@@ -89,27 +92,30 @@
 
   // 2. Woven Igusa Tatami mat texture + bump
   function makeTatamiPair(T, repX = 2, repY = 2) {
-    const W = 512, H = 512;
+    const W = 256, H = 256;
     const cCol = makeCanvas(W, H), g = cCol.getContext('2d');
     const cBmp = makeCanvas(W, H), b = cBmp.getContext('2d');
     const imgC = g.createImageData(W, H);
     const imgB = b.createImageData(W, H);
+    const dC = imgC.data, dB = imgB.data;
 
     for (let y = 0; y < H; y++) {
-      const rushBand = Math.sin(y * 1.45) * 0.5 + 0.5;
-      const shadeRow = Math.sin(y * 0.045) * 7;
+      const sy = y * 2;
+      const rushBand = Math.sin(sy * 1.45) * 0.5 + 0.5;
+      const shadeRow = Math.sin(sy * 0.045) * 7;
       for (let x = 0; x < W; x++) {
+        const sx = x * 2;
         const idx = (y * W + x) * 4;
-        const weave = Math.sin(x * 0.55 + (y & 1) * 1.6) * 0.5 + 0.5;
-        const n = (hash2(x * 0.4, y * 0.7) - 0.5) * 12;
+        const weave = Math.sin(sx * 0.55 + (y & 1) * 1.6) * 0.5 + 0.5;
+        const n = (hash2(sx * 0.4, sy * 0.7) - 0.5) * 12;
         const v = rushBand * 0.65 + weave * 0.35;
-        imgC.data[idx] = Math.max(0, Math.min(255, 134 + v * 34 + shadeRow + n));
-        imgC.data[idx + 1] = Math.max(0, Math.min(255, 136 + v * 32 + shadeRow + n));
-        imgC.data[idx + 2] = Math.max(0, Math.min(255, 92 + v * 22 + shadeRow * 0.7 + n * 0.7));
-        imgC.data[idx + 3] = 255;
+        dC[idx] = Math.max(0, Math.min(255, 134 + v * 34 + shadeRow + n));
+        dC[idx + 1] = Math.max(0, Math.min(255, 136 + v * 32 + shadeRow + n));
+        dC[idx + 2] = Math.max(0, Math.min(255, 92 + v * 22 + shadeRow * 0.7 + n * 0.7));
+        dC[idx + 3] = 255;
         const bv = Math.round(70 + v * 170);
-        imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bv;
-        imgB.data[idx + 3] = 255;
+        dB[idx] = dB[idx + 1] = dB[idx + 2] = bv;
+        dB[idx + 3] = 255;
       }
     }
     g.putImageData(imgC, 0, 0);
@@ -225,7 +231,7 @@
 
   // 6. Kyoto Courtyard Ground: lush Sugi-goke moss + raked Karesansui gravel apron in front of Engawa
   function makeCourtyardGroundPair(T) {
-    const W = 1024, H = 1024;
+    const W = 512, H = 512;
     const cCol = makeCanvas(W, H), g = cCol.getContext('2d');
     const cBmp = makeCanvas(W, H), b = cBmp.getContext('2d');
 
@@ -236,10 +242,10 @@
     b.fillRect(0, 0, W, H);
 
     // Organic dappled moss mounds
-    for (let i = 0; i < 950; i++) {
+    for (let i = 0; i < 600; i++) {
       const x = hash2(i, 1.1) * W;
       const y = hash2(i, 2.3) * H;
-      const r = 10 + hash2(i, 3.7) * 44;
+      const r = 5 + hash2(i, 3.7) * 22;
       const pick = hash2(i, 4.9);
       g.fillStyle = pick > 0.65
         ? 'rgba(66, 98, 54, 0.24)'
@@ -252,41 +258,40 @@
     }
 
     // Raked Shirakawa gravel apron right in front of the Engawa (world x: -4.2..4.2, z: 2.3..5.6)
-    // Ground plane is 34m x 34m -> pixel = (w / 34 + 0.5) * 1024
     const toPx = (wx) => (wx / 34 + 0.5) * W;
     const toPy = (wz) => (wz / 34 + 0.5) * H;
     const rx0 = toPx(-4.4), rx1 = toPx(4.6), ry0 = toPy(2.15), ry1 = toPy(5.85);
 
     g.save();
     g.beginPath();
-    g.roundRect(rx0, ry0, rx1 - rx0, ry1 - ry0, 34);
+    g.roundRect(rx0, ry0, rx1 - rx0, ry1 - ry0, 17);
     g.clip();
     g.fillStyle = '#8b8b80';
     g.fillRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
     // Fine gravel speckles
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 1600; i++) {
       const gx = rx0 + hash2(i, 6.1) * (rx1 - rx0);
       const gy = ry0 + hash2(i, 7.2) * (ry1 - ry0);
       g.fillStyle = i % 2 === 0 ? 'rgba(218,216,204,0.34)' : 'rgba(62,64,58,0.28)';
-      g.fillRect(gx, gy, 1.6, 1.6);
+      g.fillRect(gx, gy, 1.1, 1.1);
     }
     // Zen raked horizontal wave grooves
-    for (let gy = ry0 + 6; gy < ry1; gy += 6) {
+    for (let gy = ry0 + 3; gy < ry1; gy += 3) {
       g.strokeStyle = 'rgba(54, 58, 52, 0.34)';
-      g.lineWidth = 1.6;
+      g.lineWidth = 0.9;
       g.beginPath();
-      for (let gx = rx0; gx <= rx1; gx += 12) {
-        const wy = gy + Math.sin(gx * 0.065) * 2.2;
+      for (let gx = rx0; gx <= rx1; gx += 6) {
+        const wy = gy + Math.sin(gx * 0.13) * 1.1;
         if (gx === rx0) g.moveTo(gx, wy);
         else g.lineTo(gx, wy);
       }
       g.stroke();
 
       b.strokeStyle = 'rgba(235,235,235,0.5)';
-      b.lineWidth = 2.2;
+      b.lineWidth = 1.2;
       b.beginPath();
-      for (let gx = rx0; gx <= rx1; gx += 12) {
-        const wy = gy + Math.sin(gx * 0.065) * 2.2;
+      for (let gx = rx0; gx <= rx1; gx += 6) {
+        const wy = gy + Math.sin(gx * 0.13) * 1.1;
         if (gx === rx0) b.moveTo(gx, wy);
         else b.lineTo(gx, wy);
       }
@@ -295,9 +300,9 @@
     // Concentric ripples around key stepping stone & lantern points
     for (const [cx, cz] of [[-3.1, 2.2], [-0.5, 3.1], [1.4, 3.25], [2.45, 2.75]]) {
       const px = toPx(cx), py = toPy(cz);
-      for (let r = 16; r <= 34; r += 6) {
+      for (let r = 8; r <= 17; r += 3) {
         g.strokeStyle = 'rgba(58,62,56,0.28)';
-        g.lineWidth = 1.4;
+        g.lineWidth = 0.8;
         g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.stroke();
       }
     }
@@ -305,9 +310,9 @@
 
     // Soft mossy border blending gravel apron into surrounding moss
     g.strokeStyle = 'rgba(42, 66, 38, 0.65)';
-    g.lineWidth = 12;
+    g.lineWidth = 6;
     g.beginPath();
-    g.roundRect(rx0, ry0, rx1 - rx0, ry1 - ry0, 34);
+    g.roundRect(rx0, ry0, rx1 - rx0, ry1 - ry0, 17);
     g.stroke();
 
     return {

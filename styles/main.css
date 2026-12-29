@@ -107,14 +107,15 @@ img, canvas {
 }
 
 /* --------------------------------------------------------------------------
-   Stepped Progressive Blur Top Canopy (MengTo/Skills: progressive-blur)
+   Smooth Masked Progressive Blur Top Canopy (single compositor pass)
    -------------------------------------------------------------------------- */
 .gradient-blur {
   position: fixed;
   z-index: 30;
   inset: 0 0 auto 0;
-  height: 86px;
+  height: 78px;
   pointer-events: none;
+  contain: strict;
 }
 
 .gradient-blur > div,
@@ -124,67 +125,24 @@ img, canvas {
   inset: 0;
 }
 
-.gradient-blur::before {
-  content: "";
-  z-index: 1;
-  backdrop-filter: blur(0.5px);
-  -webkit-backdrop-filter: blur(0.5px);
-  mask: linear-gradient(to top, transparent 0%, #000 12.5%, #000 25%, transparent 37.5%);
-  -webkit-mask: linear-gradient(to top, transparent 0%, #000 12.5%, #000 25%, transparent 37.5%);
-}
-
-.gradient-blur > div:nth-of-type(1) {
-  z-index: 2;
-  backdrop-filter: blur(1px);
-  -webkit-backdrop-filter: blur(1px);
-  mask: linear-gradient(to top, transparent 12.5%, #000 25%, #000 37.5%, transparent 50%);
-  -webkit-mask: linear-gradient(to top, transparent 12.5%, #000 25%, #000 37.5%, transparent 50%);
-}
-
-.gradient-blur > div:nth-of-type(2) {
-  z-index: 3;
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  mask: linear-gradient(to top, transparent 25%, #000 37.5%, #000 50%, transparent 62.5%);
-  -webkit-mask: linear-gradient(to top, transparent 25%, #000 37.5%, #000 50%, transparent 62.5%);
-}
-
-.gradient-blur > div:nth-of-type(3) {
-  z-index: 4;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  mask: linear-gradient(to top, transparent 37.5%, #000 50%, #000 62.5%, transparent 75%);
-  -webkit-mask: linear-gradient(to top, transparent 37.5%, #000 50%, #000 62.5%, transparent 75%);
-}
-
-.gradient-blur > div:nth-of-type(4) {
-  z-index: 5;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  mask: linear-gradient(to top, transparent 50%, #000 62.5%, #000 75%, transparent 87.5%);
-  -webkit-mask: linear-gradient(to top, transparent 50%, #000 62.5%, #000 75%, transparent 87.5%);
-}
-
-.gradient-blur > div:nth-of-type(5) {
-  z-index: 6;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  mask: linear-gradient(to top, transparent 62.5%, #000 75%, #000 87.5%, transparent 100%);
-  -webkit-mask: linear-gradient(to top, transparent 62.5%, #000 75%, #000 87.5%, transparent 100%);
+/* Collapse 7 overlapping backdrop-filter passes into 1 smooth masked canopy pass */
+.gradient-blur::before,
+.gradient-blur > div:nth-of-type(-n+5) {
+  display: none;
 }
 
 .gradient-blur > div:nth-of-type(6) {
-  z-index: 7;
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  mask: linear-gradient(to top, transparent 75%, #000 87.5%, #000 100%);
-  -webkit-mask: linear-gradient(to top, transparent 75%, #000 87.5%, #000 100%);
+  z-index: 2;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  mask: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.78) 40%, rgba(0, 0, 0, 0.28) 74%, transparent 100%);
+  -webkit-mask: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.78) 40%, rgba(0, 0, 0, 0.28) 74%, transparent 100%);
 }
 
 .gradient-blur::after {
   content: "";
-  z-index: 8;
-  background: linear-gradient(to bottom, rgba(14, 24, 18, 0.24), transparent);
+  z-index: 3;
+  background: linear-gradient(to bottom, rgba(14, 24, 18, 0.28), transparent);
 }
 
 /* --------------------------------------------------------------------------
@@ -225,9 +183,9 @@ img, canvas {
   padding: 5px 12px;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(224, 234, 206, 0.24);
-  background: rgba(18, 30, 23, 0.78);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  background: rgba(18, 30, 23, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: rgba(242, 240, 224, 0.9);
   box-shadow: 0 8px 24px rgba(8, 16, 11, 0.26);
   opacity: 0;
@@ -284,9 +242,9 @@ img, canvas {
   gap: 8px;
   padding: 7px 14px;
   border-radius: 12px;
-  background: rgba(24, 38, 29, 0.76);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(24, 38, 29, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(224, 234, 206, 0.22);
   color: var(--forest-ink);
   font-size: 14px;
@@ -315,8 +273,8 @@ img, canvas {
   padding: 4px;
   border-radius: 13px;
   background: var(--moss-glass-bg);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   border: 1px solid var(--moss-glass-border);
   box-shadow:
     inset 0 1px 0 rgba(244, 245, 207, 0.18),
@@ -333,7 +291,6 @@ img, canvas {
   pointer-events: none;
   z-index: 0;
   transition: transform 0.32s var(--ease-out-expo), opacity 0.2s ease;
-  will-change: transform;
 }
 
 .field-dock.has-dock-glider a,
@@ -684,7 +641,6 @@ img, canvas {
   transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0)
     skewX(var(--mag-skew, 0deg))
     scale(var(--press-sx, 1), var(--press-sy, 1));
-  will-change: transform;
   background:
     radial-gradient(
       circle 74px at var(--glint-x, 50%) var(--glint-y, 50%),
@@ -704,6 +660,10 @@ img, canvas {
       rgba(154, 199, 213, calc(var(--wave-alpha, 0) * 0.28)) calc(100% - 3px),
       transparent 100%
     );
+}
+
+.glass-press:is(:hover, .is-held) > .btn-wave-layer {
+  will-change: transform;
 }
 
 .liquid-cta-wrap {
@@ -764,8 +724,8 @@ img, canvas {
       transparent 100%
     ),
     var(--moss-glass-bg);
-  backdrop-filter: blur(18px) saturate(142%);
-  -webkit-backdrop-filter: blur(18px) saturate(142%);
+  backdrop-filter: blur(10px) saturate(128%);
+  -webkit-backdrop-filter: blur(10px) saturate(128%);
   border: 1px solid rgba(232, 240, 218, 0.3);
   box-shadow:
     inset 0 1px 0 rgba(252, 248, 224, 0.34),
@@ -1001,6 +961,10 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   transition: transform 0.78s var(--ease-out-expo) var(--word-delay, 0ms);
 }
 
+.masked-reveal.ink-unclipped .word {
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
     visibility: visible;
@@ -1111,7 +1075,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   z-index: 0;
   pointer-events: none;
   opacity: 0.32;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.14'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.14'/%3E%3C/svg%3E");
 }
 
 .ink-drawing {
@@ -1536,8 +1500,8 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 /* Left Smoked-Cedar Ledger Index (adapted from design-neoclassical-pages .account) */
 .manuscript-catalog {
   background: rgba(25, 29, 25, 0.93);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #f4eedc;
   padding: clamp(22px, 2.8vw, 34px);
   height: 100%;
@@ -2560,9 +2524,9 @@ html:has(.craft-view[open]) { overflow: hidden; }
   width: min(100%, 408px);
   padding: clamp(20px, 2.4vw, 28px);
   border-radius: 10px;
-  background: rgba(15, 25, 19, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(15, 25, 19, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(226, 232, 212, 0.22);
   box-shadow: 0 24px 64px rgba(4, 9, 6, 0.48);
   display: flex;
@@ -3610,3 +3574,20 @@ html.motion-paused .moss-rim-btn::after {
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Defer off-screen layout & paint for below-the-fold non-sticky chapters */
+#notes,
+#tools,
+#connect {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 96svh;
+}
+
+@supports not (content-visibility: auto) {
+  #notes,
+  #tools,
+  #connect {
+    contain: layout style paint;
+  }
+}
+

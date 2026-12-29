@@ -162,8 +162,8 @@
   );
   const isCompactDevice = window.innerWidth <= 820
     || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  let resMode = isCompactDevice ? 'auto' : 'fixed200'; // Desktop: 200% Retina; Mobile: auto capped at 1.5x
-  let effectiveRatio = isCompactDevice ? Math.min(window.devicePixelRatio || 1, 1.5) : 2;
+  let resMode = 'auto'; // Default smart Auto DPR (1.5x desktop / 1.25x mobile); toggle button still allows fixed 200%
+  let effectiveRatio = Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.25 : 1.5);
   let cssWidth = 0;
   let cssHeight = 0;
 
@@ -172,13 +172,15 @@
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const fireLoader = window.GardenFireLoader?.current?.() || null;
   fireLoader?.step(0.32);
 
   const craft = window.PavilionCraft || null;
   const hdrPost = craft && craft.createHdrPostPipeline
-    ? craft.createHdrPostPipeline(T, renderer, { samples: isCompactDevice ? 2 : 4, exposure: 0.92 })
+    ? craft.createHdrPostPipeline(T, renderer, { samples: isCompactDevice ? 0 : 2, exposure: 0.92 })
     : null;
   const woodNoise = craft ? craft.bakeWoodNoiseField(T, renderer) : null;
   const studioEnv = craft ? craft.buildStudioEnv(T, renderer) : null;
@@ -466,7 +468,7 @@
   scene.add(bpFloorPlane);
 
   // ── Lights (Calibrated Shadow Map + Interior & Courtyard Warm Lamps) ──
-  const shadowRes = isCompactDevice ? 1024 : 2048;
+  const shadowRes = 1024;
   const sunLight = new T.DirectionalLight(0xfff0d4, 2.35);
   sunLight.position.set(6.5, 9.5, 5.8);
   sunLight.castShadow = true;
@@ -2292,6 +2294,7 @@
 
   const projEye = new T.Vector3();
   const projNdc = new T.Vector3();
+  const calloutCache = new Map();
   function updateCalloutProjections() {
     if (!showCallouts || !introDone || !calloutsWrap) return;
     const w = cssWidth || window.innerWidth;
@@ -2303,16 +2306,31 @@
       projEye.copy(art.anchor).applyMatrix4(camera.matrixWorldInverse);
       projNdc.copy(art.anchor).project(camera);
       const inView = projEye.z < -0.55 && Math.abs(projNdc.x) <= 0.94 && Math.abs(projNdc.y) <= 0.88 && projNdc.z <= 1;
+      let prev = calloutCache.get(art.id);
+      if (!prev) {
+        prev = { vis: null, tf: '' };
+        calloutCache.set(art.id, prev);
+      }
       if (!inView) {
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
+        if (prev.vis !== false) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          prev.vis = false;
+        }
         continue;
       }
       const x = (projNdc.x * 0.5 + 0.5) * w;
       const y = (0.5 - projNdc.y * 0.5) * h;
-      el.style.transform = `translate3d(${(x - 14).toFixed(1)}px, ${(y - 16).toFixed(1)}px, 0)`;
-      el.style.opacity = '1';
-      el.style.pointerEvents = 'auto';
+      const tf = `translate3d(${(x - 14).toFixed(1)}px, ${(y - 16).toFixed(1)}px, 0)`;
+      if (tf !== prev.tf) {
+        el.style.transform = tf;
+        prev.tf = tf;
+      }
+      if (prev.vis !== true) {
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+        prev.vis = true;
+      }
     }
   }
 
@@ -2468,8 +2486,12 @@
   let lastRailIdx = -1;
   let lastLensText = '';
 
-  let autoAdaptiveCap = isCompactDevice ? 1.5 : 2;
+  let autoAdaptiveCap = isCompactDevice ? 1.25 : 1.5;
   let slowFrames = 0;
+  let lastShadowSunX = NaN;
+  let lastShadowSunY = NaN;
+  let lastShadowSunZ = NaN;
+  let lastShadowIntroDone = false;
 
   function shouldRunContinuous() {
     return !contextLost && !document.hidden && !isBlocked();
@@ -2596,13 +2618,13 @@
     if (contextLost || document.hidden) { last = 0; return; }
     const rawDt = last ? Math.max(0.001, (now - last) / 1000) : 0.016;
     const dt = last ? Math.min(1 / 30, rawDt) : 0.016;
-    if (last && rawDt < 0.25 && shouldRunContinuous()) {
+    if (last && rawDt < 0.35 && shouldRunContinuous()) {
       fpsAvg = fpsAvg * 0.92 + (1 / rawDt) * 0.08;
-      // Gentle adaptive DPR step-down in Auto mode if sustained frame budget exceeds 30ms
-      if (introDone && resMode === 'auto' && rawDt > 0.030) {
+      // Adaptive DPR step-down in Auto mode if sustained frame budget exceeds 34ms
+      if (resMode === 'auto' && rawDt > 0.034) {
         slowFrames++;
-        if (slowFrames > 50 && autoAdaptiveCap > 0.9) {
-          autoAdaptiveCap = Math.max(0.85, autoAdaptiveCap - 0.2);
+        if (slowFrames > 18 && autoAdaptiveCap > 0.85) {
+          autoAdaptiveCap = Math.max(0.8, autoAdaptiveCap - 0.15);
           slowFrames = 0;
           resize3D(true);
         }
@@ -2847,6 +2869,22 @@
     // Courtyard Japanese Wagtail perched on Tsukubai <-> Stone Lantern
     if (wagtail) {
       wagtail.update(dt, clock, introDone || introTime > 5.0, blocked);
+    }
+
+    // Re-rasterize directional shadow map only when origami unfolds, season blends, or sun moves
+    const sunMoved =
+      !introDone ||
+      !lastShadowIntroDone ||
+      seasonDirty ||
+      Math.abs(sunLight.position.x - lastShadowSunX) > 0.02 ||
+      Math.abs(sunLight.position.y - lastShadowSunY) > 0.02 ||
+      Math.abs(sunLight.position.z - lastShadowSunZ) > 0.02;
+    if (sunMoved) {
+      renderer.shadowMap.needsUpdate = true;
+      lastShadowSunX = sunLight.position.x;
+      lastShadowSunY = sunLight.position.y;
+      lastShadowSunZ = sunLight.position.z;
+      lastShadowIntroDone = introDone;
     }
 
     if (hdrPost && hdrPost.enabled) {

@@ -126,22 +126,23 @@
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      ratio = Math.min(window.devicePixelRatio || 1, 2);
+      ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
       resetTrailAnchor();
       const target = isMotionBlocked()
-        ? 16
-        : Math.max(24, Math.min(60, Math.round((width * height) / 23000)));
+        ? 14
+        : Math.max(20, Math.min(48, Math.round((width * height) / 28000)));
       particles = Array.from({ length: target }, (_, i) => particles[i] || makeParticle(i, true));
       last = 0;
       draw(0);
     }
 
+    let hasActivePollen = false;
     function draw(time) {
-      const dt = last ? Math.min(0.034, (time - last) / 1000) : 0;
+      const dt = last ? Math.min(0.05, (time - last) / 1000) : 0;
       last = time;
       const blocked = isMotionBlocked();
       ctx.clearRect(0, 0, width, height);
@@ -151,13 +152,16 @@
         const p = particles[i];
         if (!blocked && dt) {
           const quietZone = p.x < width * 0.52 ? 0.35 : 1;
-          const dx = p.x - pointer.x;
-          const dy = p.y - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 115 && pointer.force > 0) {
-            const push = (1 - dist / 115) * pointer.force * 68 * dt;
-            p.x += (dx / Math.max(1, dist)) * push;
-            p.y += (dy / Math.max(1, dist)) * push;
+          if (pointer.force > 0.02) {
+            const dx = p.x - pointer.x;
+            const dy = p.y - pointer.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < 13225) {
+              const dist = Math.sqrt(distSq);
+              const push = (1 - dist / 115) * pointer.force * 68 * dt;
+              p.x += (dx / Math.max(1, dist)) * push;
+              p.y += (dy / Math.max(1, dist)) * push;
+            }
           }
           p.phase += dt * (0.7 + p.depth * 0.8);
           p.x += (-2.2 + Math.sin(p.phase) * p.sway) * dt * quietZone;
@@ -183,6 +187,7 @@
       }
 
       // 2. Distance-spaced golden pollen pointer trail
+      hasActivePollen = false;
       if (!blocked && dt) {
         for (let i = 0; i < POLLEN_POOL_SIZE; i++) {
           const g = pollenPool[i];
@@ -192,6 +197,7 @@
             g.alive = false;
             continue;
           }
+          hasActivePollen = true;
           const t = g.age / g.life;
           const fade = Math.sin(Math.min(1, t * 4.5) * (Math.PI * 0.5)) * (1 - t) * (1 - t);
           g.vx *= 1 - 1.4 * dt;
@@ -209,16 +215,21 @@
       }
 
       pointer.force *= 0.93;
+      if (pointer.force < 0.01) pointer.force = 0;
     }
 
     function loop(time) {
-      draw(time);
       const dialogOpen = !!document.querySelector('dialog[open]');
-      if (visible && !isMotionBlocked() && !document.hidden && !dialogOpen) {
-        frame = requestAnimationFrame(loop);
-      } else {
+      if (!visible || isMotionBlocked() || document.hidden || dialogOpen) {
         frame = 0;
+        return;
       }
+      // Run full 60fps during pointer trail interaction; calm 30fps when gently drifting idle
+      const minInterval = hasActivePollen || pointer.force > 0.05 ? 0 : 32;
+      if (!last || time - last >= minInterval) {
+        draw(time);
+      }
+      frame = requestAnimationFrame(loop);
     }
 
     function start() {
@@ -251,13 +262,22 @@
       { threshold: 0.04 }
     ).observe(section);
 
+    let cachedRect = null;
+    let rectDirty = true;
+    const markRectDirty = () => { rectDirty = true; };
+    window.addEventListener('scroll', markRectDirty, { passive: true });
+    window.addEventListener('resize', markRectDirty, { passive: true });
+
     section.addEventListener(
       'pointermove',
       (e) => {
         if (e.pointerType === 'touch') return;
-        const rect = canvas.getBoundingClientRect();
-        const lx = e.clientX - rect.left;
-        const ly = e.clientY - rect.top;
+        if (rectDirty || !cachedRect) {
+          cachedRect = canvas.getBoundingClientRect();
+          rectDirty = false;
+        }
+        const lx = e.clientX - cachedRect.left;
+        const ly = e.clientY - cachedRect.top;
         pointer.x = lx;
         pointer.y = ly;
         pointer.force = 1;

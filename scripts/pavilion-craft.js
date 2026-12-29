@@ -13,9 +13,9 @@
 (function () {
   'use strict';
 
-  /* ── 1. Shared 1024^2 Periodic Wood Noise Field (Baked Once on GPU) ── */
+  /* ── 1. Shared 512^2 Periodic Wood Noise Field (Baked Once on GPU) ── */
   function bakeWoodNoiseField(T, renderer) {
-    const rt = new T.WebGLRenderTarget(1024, 1024, {
+    const rt = new T.WebGLRenderTarget(512, 512, {
       wrapS: T.RepeatWrapping,
       wrapT: T.RepeatWrapping,
       minFilter: T.LinearMipmapLinearFilter,

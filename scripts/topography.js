@@ -438,6 +438,28 @@
       }
     }
 
+    let flatSegs = new Float32Array(0);
+
+    function rebuildFlatSegs() {
+      let total = 0;
+      for (const seg of levels.values()) total += seg.length;
+      const out = new Float32Array(total * 4);
+      let o = 0;
+      const raised = mode === 1;
+      for (const seg of levels.values()) {
+        for (let i = 0; i < seg.length; i++) {
+          const [a, b] = seg[i];
+          const p = project(a, raised);
+          const q = project(b, raised);
+          out[o++] = p[0];
+          out[o++] = p[1];
+          out[o++] = q[0];
+          out[o++] = q[1];
+        }
+      }
+      flatSegs = out;
+    }
+
     function buildBase() {
       ctx.fillStyle = '#0f1b15';
       ctx.fillRect(0, 0, w, h);
@@ -497,6 +519,7 @@
       base.width = canvas.width;
       base.height = canvas.height;
       base.getContext('2d').drawImage(canvas, 0, 0);
+      rebuildFlatSegs();
     }
 
     function draw(now) {
@@ -555,16 +578,13 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, bandY - bandH, w, bandH * 2);
 
-        // Retrace actual contour linework inside the moving wavefront band
+        // Retrace actual contour linework inside the moving wavefront band (zero allocations)
         ctx.beginPath();
-        for (const seg of levels.values()) {
-          for (const [a, b] of seg) {
-            const p = project(a, mode === 1);
-            if (Math.abs(p[1] - bandY) > bandH) continue;
-            const q = project(b, mode === 1);
-            ctx.moveTo(p[0], p[1]);
-            ctx.lineTo(q[0], q[1]);
-          }
+        for (let i = 0; i < flatSegs.length; i += 4) {
+          const py = flatSegs[i + 1];
+          if (Math.abs(py - bandY) > bandH) continue;
+          ctx.moveTo(flatSegs[i], py);
+          ctx.lineTo(flatSegs[i + 2], flatSegs[i + 3]);
         }
         ctx.strokeStyle = `rgba(235, 214, 156, ${(alpha * 0.92).toFixed(3)})`;
         ctx.lineWidth = 1.05;
@@ -592,6 +612,7 @@
       if (aim && !isMotionBlocked()) {
         ctx.save();
         const glowR = Math.min(w, h) * 0.22;
+        const glowRSq = (glowR + 24) * (glowR + 24);
         ctx.beginPath();
         ctx.arc(aim.x, aim.y, glowR, 0, Math.PI * 2);
         ctx.clip();
@@ -600,13 +621,14 @@
         glow.addColorStop(0, 'rgba(235, 214, 156, 0.92)');
         glow.addColorStop(1, 'rgba(235, 214, 156, 0)');
         ctx.beginPath();
-        for (const seg of levels.values()) {
-          for (const [a, b] of seg) {
-            const p = project(a, mode === 1);
-            const q = project(b, mode === 1);
-            ctx.moveTo(p[0], p[1]);
-            ctx.lineTo(q[0], q[1]);
-          }
+        for (let i = 0; i < flatSegs.length; i += 4) {
+          const px = flatSegs[i];
+          const py = flatSegs[i + 1];
+          const dx = px - aim.x;
+          const dy = py - aim.y;
+          if (dx * dx + dy * dy > glowRSq) continue;
+          ctx.moveTo(px, py);
+          ctx.lineTo(flatSegs[i + 2], flatSegs[i + 3]);
         }
         ctx.strokeStyle = glow;
         ctx.lineWidth = 1.15;
@@ -693,19 +715,21 @@
           ctx.fill();
         }
 
-        // Retrace real contour linework segments inside the expanding survey band
+        // Retrace real contour linework segments inside the expanding survey band (zero allocations)
         const bandMin = Math.max(0, r - rimW * 1.9);
         const bandMax = r + rimW * 0.55;
+        const bandMinSq = bandMin * bandMin;
+        const bandMaxSq = bandMax * bandMax;
         ctx.beginPath();
-        for (const seg of levels.values()) {
-          for (const [a, b] of seg) {
-            const p = project(a, mode === 1);
-            const distP = Math.hypot(p[0] - wx, p[1] - wy);
-            if (distP < bandMin || distP > bandMax) continue;
-            const q = project(b, mode === 1);
-            ctx.moveTo(p[0], p[1]);
-            ctx.lineTo(q[0], q[1]);
-          }
+        for (let i = 0; i < flatSegs.length; i += 4) {
+          const px = flatSegs[i];
+          const py = flatSegs[i + 1];
+          const dx = px - wx;
+          const dy = py - wy;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bandMinSq || dSq > bandMaxSq) continue;
+          ctx.moveTo(px, py);
+          ctx.lineTo(flatSegs[i + 2], flatSegs[i + 3]);
         }
         ctx.strokeStyle = `rgba(244, 228, 176, ${(0.78 * fade).toFixed(3)})`;
         ctx.lineWidth = 1.15;
@@ -922,12 +946,12 @@
     new ResizeObserver(() => {
       w = Math.max(1, canvas.clientWidth);
       h = Math.max(1, canvas.clientHeight);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       buildBase();
-      schedule();
+      if (visible) schedule();
     }).observe(canvas);
 
     new IntersectionObserver(

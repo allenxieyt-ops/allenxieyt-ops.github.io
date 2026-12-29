@@ -14,7 +14,7 @@
 
   // Exact MengTo sculpted wax seal mesh with incised face, 7 rolled rim rings & morph normals
   function makeWaxGeometry(T, press) {
-    const nx = 64, ny = 70;
+    const nx = 36, ny = 40;
     const pos = [], uv = [], indices = [], flow = [], pool = [];
     const smooth = T.MathUtils.smoothstep;
 
@@ -195,7 +195,7 @@
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(dpr);
     renderer.setSize(92, 92, false);
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -310,12 +310,15 @@
     function tick(now) {
       raf = 0;
       if (contextLost || !visible || document.hidden || isDialogOpen()) return;
-      const dt = prev ? Math.min(1 / 30, (now - prev) / 1000) : 0.016;
-      prev = now;
-      renderOnce(dt);
       const blocked = isMotionBlocked();
-      const moving = hovering || stampPulse > 0 || Math.hypot(targetRx - curRx, targetRy - curRy) > 0.003;
-      if (!blocked && (moving || visible)) {
+      const active = hovering || stampPulse > 0 || Math.hypot(targetRx - curRx, targetRy - curRy) > 0.003;
+      const minStep = active ? 0 : 66;
+      if (!prev || now - prev >= minStep) {
+        const dt = prev ? Math.min(0.08, (now - prev) / 1000) : 0.016;
+        prev = now;
+        renderOnce(dt);
+      }
+      if (!blocked && (active || visible)) {
         raf = requestAnimationFrame(tick);
       } else {
         prev = 0;

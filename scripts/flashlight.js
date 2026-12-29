@@ -13,6 +13,7 @@
   const visible = new Set();
   let point = null;
   let frame = 0;
+  let hasLitCard = false;
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -24,14 +25,17 @@
           entry.target.classList.remove('near');
         }
       }
-      schedule();
+      if (point || hasLitCard) schedule();
     },
     { threshold: 0.01 }
   );
 
-  const resizeObserver = new ResizeObserver(schedule);
+  const resizeObserver = new ResizeObserver(() => {
+    if (point || hasLitCard) schedule();
+  });
 
   function schedule() {
+    if (!point && !hasLitCard) return;
     if (!frame) frame = requestAnimationFrame(paint);
   }
 
@@ -40,14 +44,19 @@
     const paused = document.documentElement.classList.contains('motion-paused');
     const dialogOpen = !!document.querySelector('dialog[open]');
 
+    if (!point || !capable.matches || paused || dialogOpen) {
+      if (hasLitCard) {
+        for (const card of cards) card.classList.remove('near');
+        hasLitCard = false;
+      }
+      return;
+    }
+
     // Read every card rect before writing styles to prevent layout thrashing
     const readings = [...visible].map((card) => [card, card.getBoundingClientRect()]);
+    let anyLit = false;
 
     for (const [card, rect] of readings) {
-      if (!point || !capable.matches || paused || dialogOpen) {
-        card.classList.remove('near');
-        continue;
-      }
       const x = point.x - rect.left;
       const y = point.y - rect.top;
       const dx = Math.max(0, -x, x - rect.width);
@@ -55,12 +64,14 @@
       const near = Math.hypot(dx, dy) < RADIUS;
 
       if (near) {
+        anyLit = true;
         // Unclamped coordinates allow neighboring cards across gutters to pick up the shared light
         card.style.setProperty('--x', x.toFixed(1) + 'px');
         card.style.setProperty('--y', y.toFixed(1) + 'px');
       }
       card.classList.toggle('near', near);
     }
+    hasLitCard = anyLit;
   }
 
   function clear() {

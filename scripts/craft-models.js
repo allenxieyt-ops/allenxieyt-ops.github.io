@@ -33,17 +33,27 @@ window.GardenCraftModels = function (T) {
     return new T.MeshStandardMaterial({ color, roughness, metalness, ...params });
   }
   function grain(wood) {
-    const map = texture(512, 512, (c, w, h) => {
+    const map = texture(256, 256, (c, w, h) => {
       const pixels = c.createImageData(w, h);
-      for (let y = 0; y < h; y++)
+      const data = pixels.data;
+      const scale = 2;
+      for (let y = 0; y < h; y++) {
+        const sy = y * scale;
+        const yTerm1 = (sy * tau) / 512;
+        const yTerm2 = (sy * tau * 2) / 512;
         for (let x = 0; x < w; x++) {
-          const a = x + 4 * Math.sin((y * tau) / h + 0.021 * x) + 1.5 * Math.cos((y * tau * 2) / h + 0.09 * x);
+          const sx = x * scale;
+          const a = sx + 4 * Math.sin(yTerm1 + 0.021 * sx) + 1.5 * Math.cos(yTerm2 + 0.09 * sx);
           const v = wood
             ? 206 + 12 * Math.cos(0.65 * a) + 10 * Math.sin(2 * a) + 9 * Math.sin(0.18 * a) + 43 * (rand() - 0.5)
             : 218 + 68 * (rand() - 0.5);
           const i = (y * w + x) * 4;
-          pixels.data.set([v, v, v, 255], i);
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 255;
         }
+      }
       c.putImageData(pixels, 0, 0);
     });
     map.wrapS = map.wrapT = T.RepeatWrapping;

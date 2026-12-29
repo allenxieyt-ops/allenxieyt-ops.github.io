@@ -411,27 +411,7 @@
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(d.angle);
-
-        // Deep moss-obsidian bead body
-        const grad = ctx.createRadialGradient(-rx * 0.28, -ry * 0.32, rx * 0.1, 0, 0, Math.max(rx, ry) * 1.25);
-        grad.addColorStop(0, 'rgba(56, 74, 58, 0.94)');
-        grad.addColorStop(0.55, 'rgba(20, 32, 24, 0.96)');
-        grad.addColorStop(1, 'rgba(9, 16, 12, 0.92)');
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Crisp warm ivory-celadon optical rim sheen
-        ctx.strokeStyle = 'rgba(235, 224, 184, 0.45)';
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-
-        // Tiny wet highlight crescent
-        ctx.beginPath();
-        ctx.ellipse(-rx * 0.28, -ry * 0.3, Math.max(0.7, rx * 0.36), Math.max(0.5, ry * 0.22), -0.4, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 252, 236, 0.82)';
-        ctx.fill();
+        ctx.drawImage(beadSprite, -rx * 1.15, -ry * 1.15, rx * 2.3, ry * 2.3);
         ctx.restore();
       }
 
@@ -444,6 +424,32 @@
       }
     }
 
+    // Bake obsidian ink bead sprite once (eliminates 480 createRadialGradient allocations/sec)
+    const beadSprite = document.createElement('canvas');
+    beadSprite.width = beadSprite.height = 64;
+    {
+      const bctx = beadSprite.getContext('2d');
+      bctx.translate(32, 32);
+      const r = 24;
+      const grad = bctx.createRadialGradient(-r * 0.28, -r * 0.32, r * 0.1, 0, 0, r * 1.25);
+      grad.addColorStop(0, 'rgba(56, 74, 58, 0.94)');
+      grad.addColorStop(0.55, 'rgba(20, 32, 24, 0.96)');
+      grad.addColorStop(1, 'rgba(9, 16, 12, 0.92)');
+      bctx.beginPath();
+      bctx.arc(0, 0, r, 0, Math.PI * 2);
+      bctx.fillStyle = grad;
+      bctx.fill();
+      bctx.strokeStyle = 'rgba(235, 224, 184, 0.45)';
+      bctx.lineWidth = 2.4;
+      bctx.stroke();
+      bctx.beginPath();
+      bctx.ellipse(-r * 0.28, -r * 0.3, r * 0.36, r * 0.22, -0.4, 0, Math.PI * 2);
+      bctx.fillStyle = 'rgba(255, 252, 236, 0.82)';
+      bctx.fill();
+    }
+
+    let pressBurstUntil = 0;
+
     function stop() {
       if (raf) {
         cancelAnimationFrame(raf);
@@ -454,10 +460,13 @@
     function tick(now) {
       raf = 0;
       if (!visible || document.hidden || isMotionBlocked() || isDialogOpen()) return;
-      const dt = prev ? Math.min(0.04, (now - prev) / 1000) : 0.016;
-      prev = now;
-      sim.advance(dt, null);
-      renderDrops();
+      const minStep = now < pressBurstUntil ? 0 : 32;
+      if (!prev || now - prev >= minStep) {
+        const dt = prev ? Math.min(0.05, (now - prev) / 1000) : 0.032;
+        prev = now;
+        sim.advance(dt, null);
+        renderDrops();
+      }
       raf = requestAnimationFrame(tick);
     }
 
@@ -471,6 +480,7 @@
     cta.addEventListener('pointerdown', (e) => {
       if (isMotionBlocked()) return;
       const r = cta.getBoundingClientRect();
+      pressBurstUntil = performance.now() + 1200;
       sim.press(e.clientX - r.left - r.width * 0.5, e.clientY - r.top - r.height * 0.5);
       wake();
     });
