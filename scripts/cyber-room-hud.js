@@ -1,5 +1,5 @@
 /**
- * Neo-Kyoto Cyber Room 07 — HUD Controller
+ * Neo-Tokyo Cyber Room 07 — HUD Controller
  * Classic IIFE, zero module syntax, 100% offline file:// compatible.
  * Exposes window.CyberRoomHUD consumed by scripts/cyber-room-3d.js.
  */
@@ -7,7 +7,7 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  var FALLBACK_HINT = '拖拽环视 · 快捷键 1-6 切换机位（含 06 露台俯瞰新京都）· 点击物件交互';
+  var FALLBACK_HINT = '拖拽环视 · 快捷键 1-6 切换机位（含 06 露台俯瞰新东京）· 点击物件交互';
 
   function byId(id) {
     return document.getElementById(id);

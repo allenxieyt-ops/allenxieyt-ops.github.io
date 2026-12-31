@@ -1,5 +1,5 @@
 /**
- * Neo-Kyoto Cyberpunk Room 07 — Batch R4: Industrial Three-Tier Rack,
+ * Neo-Tokyo Cyberpunk Room 07 — Batch R4: Industrial Three-Tier Rack,
  * Louvered Retro Console, CRT Scope Monitor & 6 Gold-Pin Cartridges (NB-03)
  * Three.js r188. Zero-build classic IIFE (100% file:// compatible).
  * Registers window.CyberRoomParts.rack = buildRack.
@@ -50,7 +50,7 @@
 
     // ── Materials ───────────────────────────────────────────────────────────
     const shelfMat = P('rack-brushed-shelf', () => new T.MeshStandardMaterial({
-      map: metalTex, roughnessMap: metalRough, color: 0x536273, roughness: 0.34, metalness: 0.82,
+      map: TX('spruce-wood', (t, c) => c.makeSpruceWoodTexture(t)), color: 0xb66b42, roughness: 0.42,
     }));
     const steelMat = P('dark-steel', () => new T.MeshStandardMaterial({
       color: 0x1d293a, roughness: 0.38, metalness: 0.62,
@@ -217,7 +217,8 @@
     // ════════════════════════════════════════════════════════════════════════
     const rackGrp = new T.Group();
     rackGrp.name = 'rack-console';
-    rackGrp.position.set(-2.06, 0, -0.25);
+    rackGrp.position.set(2.06, 0, 0.34);
+    rackGrp.rotation.y = Math.PI;
     ctx.scene.add(rackGrp);
 
     // ════════════════════════════════════════════════════════════════════════
@@ -279,9 +280,9 @@
     // ════════════════════════════════════════════════════════════════════════
     const consoleRoot = new T.Group();
     consoleRoot.name = 'rack-louvered-console';
-    consoleRoot.position.set(0.075, 0.900, 0.13);
+    consoleRoot.position.set(0.075, 0.900, 0.19);
     consoleRoot.rotation.y = Math.PI / 2; // model +Z faces the room (+X)
-    consoleRoot.scale.setScalar(0.001);
+    consoleRoot.scale.setScalar(0.00145);
     rackGrp.add(consoleRoot);
 
     // 2.1 Beveled charcoal-anodised aluminium body (pick proxy, 1 DrawCall)
@@ -343,9 +344,9 @@
     // ════════════════════════════════════════════════════════════════════════
     const crtRoot = new T.Group();
     crtRoot.name = 'rack-crt-scope';
-    crtRoot.position.set(0.060, 0.900, -0.27);
+    crtRoot.position.set(0.060, 0.900, -0.225);
     crtRoot.rotation.y = Math.PI / 2;
-    crtRoot.scale.setScalar(0.001);
+    crtRoot.scale.setScalar(0.00195);
     rackGrp.add(crtRoot);
 
     // 3.1 Deep rock-grey rounded housing (pick proxy, 1 DrawCall)
@@ -404,6 +405,41 @@
     cartRoot.position.set(0.035, 1.516, 0);
     rackGrp.add(cartRoot);
 
+    // Individual sockets hold the contacts above the shelf.
+    const sockets = [];
+    for (const z of CART_Z) {
+      sockets.push(makeMatrix(.035, 1.410, z, 0, 0, 0, .105, .022, .147));
+      for (const side of [-1, 1]) {
+        sockets.push(makeMatrix(.035 + side * .014, 1.427, z, 0, 0, 0, .018, .017, .108));
+      }
+    }
+    ctx.addInstanced(rackGrp, unitBox, consoleMat, sockets, { interact: 'console', pick: true });
+
+    // Fluted speaker cabinets, brass rings and recessed drivers.
+    const cases = [], rings = [], cones = [], books = [], bindings = [];
+    for (const z of [-.53, .53]) {
+      cases.push(makeMatrix(-.015, 1.074, z, 0, 0, 0, .29, .35, .20));
+      for (const [y,r] of [[1.014,.075],[1.17,.035]]) {
+        rings.push(makeMatrix(.136, y, z, 0, Math.PI/2, 0, r, r, r));
+        cones.push(makeMatrix(.137, y, z, 0, Math.PI/2, 0, r, r, r));
+      }
+    }
+    ctx.addInstanced(rackGrp, unitBox, consoleMat, cases, { interact: 'console', pick: true });
+    ctx.addInstanced(rackGrp, new T.TorusGeometry(1,.037,6,36), goldPinMat, rings, { cast:false });
+    ctx.addInstanced(rackGrp, new T.SphereGeometry(1,24,12), ventMat,
+      cones.map(m => m.scale(new T.Vector3(.94,.94,.14))), { cast:false });
+    for (let i = 0; i < 32; i++) {
+      const z = -.59 + i*.038;
+      const h = .26 + Math.sin(i*5.1)*.032;
+      books.push(makeMatrix(.045, .403 + h/2, z, 0,0,0,.28,h,.035));
+      bindings.push(makeMatrix(.186, .415 + h*.7, z, 0,0,0,.002,.009,.033));
+    }
+    const vinyl = ctx.addInstanced(rackGrp, unitBox, new T.MeshStandardMaterial({roughness:.71}), books, {cast:false});
+    const inks = [0x26334b, 0xb47753, 0xdebf8c, 0x192631, 0x9c3b28, 0x314241, 0x52455b];
+    books.forEach((_,i) => vinyl.setColorAt(i, new T.Color(inks[(i*i+3*i)%inks.length])));
+    ctx.addInstanced(rackGrp, unitBox, goldPinMat, bindings, {cast:false});
+    addDetail(rackGrp, roundedBoxGeo(.44,.045,1.35,.008,.003), shelfMat, false).position.y = .38;
+
     // 4.1 Stepped, beveled cartridge shells (6 Instanced, 1 DrawCall)
     const cartShellGeo = mergeGeos([
       { geo: roundedBoxGeo(104, 140, 34, 8, 3), matrix: makeMatrix(0, -4, 0, 0, 0, 0, 1, 1, 1) },
@@ -413,7 +449,7 @@
     for (let ci = 0; ci < CART_Z.length; ci++) {
       cartShellMats.push(makeMatrix(0, 0, CART_Z[ci], 0, Math.PI / 2, 0, 0.001, 0.001, 0.001));
     }
-    ctx.addInstanced(cartRoot, cartShellGeo, cartShellMat, cartShellMats, { pick: false, cast: false });
+    ctx.addInstanced(cartRoot, cartShellGeo, cartShellMat, cartShellMats, { interact: "console", pick: true, cast: false });
 
     // 4.2 Six individually printed high-res labels with subtle self-glow (6 DrawCalls)
     const labelGeo = new T.PlaneGeometry(0.082, 0.086);
@@ -482,8 +518,8 @@
       key: 'console',
       code: 'HW // 03',
       title: '复古主机与 P3 / P5 卡带陈列架',
-      desc: '工业拉丝金属三层架上的 26 道斜百叶散热口翻盖主机，配厚框曲面示波 CRT 与 6 枚 48 针镀金脚卡带；上层电青、下层暖琥珀双层洗墙灯带。',
-      anchor: new T.Vector3(-1.92, 2.04, -0.25),
+      desc: '胡桃木三层架上的 26 道斜百叶散热口翻盖主机，配厚框曲面示波 CRT 与 6 枚 48 针镀金脚卡带；上层电青、下层暖琥珀双层洗墙灯带。',
+      anchor: new T.Vector3(1.92, 1.61, 0.34),
       station: 2,
       actions: [
         { label: '近距离检视', id: 'focus-console' },

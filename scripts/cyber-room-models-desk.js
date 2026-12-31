@@ -1,6 +1,6 @@
 /**
- * Neo-Kyoto Cyberpunk Room 07 — Batch R3: Workstation Desk, 65% Keyboard, Lamp, Headphones, Clock, Cup
- * + NB-05 Neo-Kyoto Ornaments (Black Pine Bonsai, Burnt-Cedar Indigo Noren, Man City Holo Tactical Pitch)
+ * Neo-Tokyo Cyberpunk Room 07 — Batch R3: Workstation Desk, 65% Keyboard, Lamp, Headphones, Clock, Cup
+ * + NB-05 Neo-Tokyo Ornaments (Black Pine Bonsai, Burnt-Cedar Indigo Noren, Man City Holo Tactical Pitch)
  * Three.js r188. Zero-build classic IIFE (100% file:// compatible).
  * Registers window.CyberRoomParts.desk = buildDesk.
  *
@@ -255,11 +255,13 @@
     // ════════════════════════════════════════════════════════════════════
     const deskGrp = new T.Group();
     deskGrp.name = 'desk-workstation';
+    deskGrp.position.set(-0.18, 0, -0.21);
+    deskGrp.rotation.y = 1.09;
     ctx.scene.add(deskGrp);
 
-    // 1.1 Brushed-metal folding worktop (2.18 × 0.048 × 0.80, top y = 0.764)
+    // 1.1 Walnut worktop (2.18 × 0.048 × 0.80, top y = 0.764)
     const desktopGeo = roundedBoxGeo(2.18, 0.048, 0.80, 0.022, 0.007);
-    ctx.addSolid(deskGrp, desktopGeo, deskMetal, -0.05, 0.74, -1.35, {
+    ctx.addSolid(deskGrp, desktopGeo, new T.MeshStandardMaterial({ map: woodTex, color: 0xa87553, roughness: 0.53 }), -0.05, 0.74, -1.35, {
       pick: true, interact: 'terminal', cast: true, receive: true,
     });
 
@@ -339,10 +341,10 @@
     const scopePlane = addDetail(scopeGrp, new T.PlaneGeometry(0.31, 0.34), scopeMat, false);
     scopePlane.position.set(0, 0.025, 0.0205);
 
-    // 1.6 Woven ergonomic swivel chair at (0.14, 0, -0.40), ry = -0.34
+    // 1.6 Woven ergonomic swivel chair at (-0.24, 0, -0.57), ry = -0.34
     const chairGrp = new T.Group();
     chairGrp.position.set(0.14, 0, -0.40);
-    chairGrp.rotation.y = -0.34;
+    chairGrp.rotation.y = 0.32;
     deskGrp.add(chairGrp);
 
     // 5-star base spokes + twin arm supports + tilt mechanism (instanced unit boxes, 1 DrawCall)
@@ -387,6 +389,17 @@
       true
     );
     backShell.position.set(0, 0.31, -0.20);
+    const rim = [];
+    for (const side of [-1, 1]) {
+      rim.push(makeMatrix(side * .185, .32, .178, 0, side * .46, 0, .019, .59, .034));
+      rim.push(makeMatrix(side * .064, .632, .22, .16, 0, 0, .014, .16, .014));
+    }
+    for (let i = 0; i < 13; i++) {
+      const a = (i-6)*.073;
+      rim.push(makeMatrix(Math.sin(a)*.42, .59, Math.cos(a)*.42-.20, 0, a, 0, .034, .024, .03));
+    }
+    ctx.addInstanced(backGrp, unitBox, darkSteel, rim, { pick: false, cast: false });
+    addDetail(backGrp, roundedBoxGeo(.32, .116, .075, .043, .018), fabric, true).position.set(0, .73, .217);
 
     // Twin arm pads (instanced, 1 DrawCall)
     const armPadGeo = roundedBoxGeo(0.075, 0.028, 0.27, 0.024, 0.011);
@@ -505,7 +518,7 @@
     // Reuses shared ctx.lights.deskLampLight — no new PointLight.
     const P0 = new T.Vector3(0.88, 0.805, -1.48);
     const P1 = new T.Vector3(0.84, 1.14, -1.455);
-    const headM = makeMatrix(0.60, 1.29, -1.345, 0, 0.38, -0.08);
+    const headM = makeMatrix(0.57, 1.48, -1.345, 0, 0.38, -0.08);
     const P2 = new T.Vector3(0.105, 0, 0).applyMatrix4(headM);
 
     const lampParts = [];
@@ -539,7 +552,7 @@
     lampParts.push({ geo: new T.SphereGeometry(0.016, 10, 8), matrix: makeMatrix(P2.x, P2.y, P2.z, 0, 0, 0, 1, 1, 1) });
 
     // Slanted elongated lamp head housing
-    lampParts.push({ geo: roundedBoxGeo(0.27, 0.036, 0.078, 0.014, 0.005), matrix: headM });
+    lampParts.push({ geo: new T.CylinderGeometry(.039,.13,.114,36), matrix: headM });
     addDetail(deskGrp, mergeGeos(lampParts), darkSteel, false);
 
     // Exposed metal spiral tension spring (TubeGeometry along helical curve)
@@ -567,9 +580,16 @@
     addDetail(deskGrp, new T.TubeGeometry(springCurve, 150, 0.0026, 5, false), springSteelMat, false);
 
     // Warm amber diffuser strip under the lamp head
-    const stripGeo = new T.BoxGeometry(0.21, 0.006, 0.046);
-    stripGeo.applyMatrix4(headM.clone().multiply(new T.Matrix4().makeTranslation(0, -0.021, 0)));
-    addDetail(deskGrp, stripGeo, amberEmissive, false);
+    const stripGeo = new T.CylinderGeometry(.121,.121,.008,36);
+    stripGeo.applyMatrix4(headM.clone().multiply(new T.Matrix4().makeTranslation(0, -0.056, 0)));
+    addDetail(deskGrp, stripGeo, new T.MeshBasicMaterial({color:new T.Color(4,1.9,.62)}), false);
+    ctx.lights.deskLampLight.position.copy(deskGrp.localToWorld(new T.Vector3(.57,1.38,-1.345)));
+    const mat = new T.MeshStandardMaterial({ color: 0x181617, roughness:.8 });
+    addDetail(deskGrp, roundedBoxGeo(.77,.005,.36,.034,.001),mat,false).position.set(-.014,.764,-1.165);
+    const mouse = addDetail(deskGrp,new T.SphereGeometry(1,22,12),obsidian,false);
+    mouse.scale.set(.036,.023,.061);
+    mouse.position.set(.251,.775,-1.16);
+    addDetail(deskGrp,new T.BoxGeometry(.004,.003,.024),amberEmissive,false).position.set(.251,.797,-1.174);
 
     // 2.3 Minimal aluminium headphone stand + monitor headphones at (0.62, 0.764, -1.52) — clear of bonsai & both monitors!
     const standGrp = new T.Group();
@@ -670,7 +690,7 @@
     coffeeMesh.position.set(0, 0.076, 0);
 
     // ════════════════════════════════════════════════════════════════════
-    // 3. NB-05 NEO-KYOTO DESKTOP ORNAMENTS
+    // 3. NB-05 NEO-TOKYO DESKTOP ORNAMENTS
     // ════════════════════════════════════════════════════════════════════
 
     // 3.1 Black ceramic holographic black pine bonsai at (-0.98, 0.764, -1.04) — fully clear of scope monitor!
@@ -813,11 +833,11 @@
     const ringMeshB = addDetail(ringPivotB, makeScaleRingGeo(0.122, 36, 0.012), holoCyanMat, false);
     ringMeshB.rotation.set(Math.PI / 2 - 0.22, 0, -0.18);
 
-    // 3.2 Burnt-cedar split indigo noren on the right concrete wall (2.24, 1.84, -1.36), facing -X (visible from 01)
+    // 3.2 Burnt-cedar split indigo noren on the right concrete wall (2.24, 1.88, -1.34), facing -X (visible from 01)
     const norenGrp = new T.Group();
     norenGrp.position.set(2.24, 1.84, -1.36);
     norenGrp.rotation.y = -Math.PI / 2; // local +Z → world -X (faces interior)
-    deskGrp.add(norenGrp);
+    ctx.scene.add(norenGrp);
 
     // Burnt cedar horizontal rod (cylinder rotated to local X axis)
     const rodGeo = new T.CylinderGeometry(0.023, 0.023, 1.08, 14, 1);
@@ -952,8 +972,8 @@
       key: 'terminal',
       code: 'SYS // 01',
       title: '多屏代码与随笔解码桌',
-      desc: '超宽手稿终端与竖屏示波器组成双屏解码工位：拉丝金属工作台、65% 机械键盘、双连杆弹簧台灯与黑胶监听耳机；可切换随笔手稿或坐下近看屏幕。',
-      anchor: new T.Vector3(-0.06, 1.48, -1.52),
+      desc: '超宽手稿终端与竖屏示波器组成双屏解码工位：胡桃木工作台、65% 机械键盘、双连杆弹簧台灯与黑胶监听耳机；可切换随笔手稿或坐下近看屏幕。',
+      anchor: deskGrp.localToWorld(new T.Vector3(-0.06, 1.48, -1.52)),
       station: 1,
       actions: [
         { label: '切换下一篇手稿', id: 'cycle-essay' },
@@ -968,9 +988,9 @@
     ctx.addInteractive({
       key: 'ornaments',
       code: 'ART // 02',
-      title: '新京都案头三器 · 黑松 / 暖帘 / 战术沙盘',
+      title: '新东京案头三器 · 黑松 / 暖帘 / 战术沙盘',
       desc: '黑陶双全息环黑松盆景、烧杉木靛蓝暖帘与曼城 3-2-4-1 全息微缩沙盘，连接古都手作与绿茵秩序。',
-      anchor: new T.Vector3(0.76, 1.16, -1.08),
+      anchor: deskGrp.localToWorld(new T.Vector3(0.76, 1.16, -1.08)),
       station: 1,
       actions: [
         { label: '去主站曼城战术板 ↗', href: './index.html' },

@@ -1,5 +1,5 @@
 /**
- * Neo-Kyoto Cyberpunk Room 07 — Batch R4: Cutaway Acoustic-Electric Guitar,
+ * Neo-Tokyo Cyberpunk Room 07 — Batch R4: Cutaway Acoustic-Electric Guitar,
  * A-Frame Stand, Dual-Amber Vacuum Tube Amp, Cyan Overdrive Pedal & Cable (NB-04)
  * Three.js r188. Zero-build classic IIFE (100% file:// compatible).
  * Registers window.CyberRoomParts.guitar = buildGuitar.
@@ -251,8 +251,8 @@
     // ════════════════════════════════════════════════════════════════════════
     const guitarGrp = new T.Group();
     guitarGrp.name = 'guitar-corner';
-    guitarGrp.position.set(1.62, 0, 0.56);
-    guitarGrp.rotation.y = -0.78;
+    guitarGrp.position.set(1.43, 0, -1.12);
+    guitarGrp.rotation.y = -0.53;
     ctx.scene.add(guitarGrp);
 
     const BODY_Y = 0.45;
@@ -386,6 +386,18 @@
     ];
     addDetail(guitarUnit, mergeGeos(rosetteParts), rosetteMat, false);
 
+    // Tortoiseshell guard with an arc following the rosette.
+    const guard = new T.Shape();
+    guard.moveTo(.065, SOUND_Y + .012);
+    guard.bezierCurveTo(.13,SOUND_Y-.014, .128, BODY_Y-.038, .084, BODY_Y-.043);
+    guard.quadraticCurveTo(.037, BODY_Y-.04,.028, SOUND_Y-.061);
+    guard.quadraticCurveTo(.072, SOUND_Y-.037,.065, SOUND_Y+.012);
+    addDetail(guitarUnit, new T.ShapeGeometry(guard), new T.MeshStandardMaterial({
+      color:0x35120c, map:baseWood, roughness:.19
+    }),false).position.z=.054;
+    const binding = makeBodyShape(.969).getPoints(14).map(p=>new T.Vector3(p.x,p.y+BODY_Y,.0536));
+    addDetail(guitarUnit, new T.TubeGeometry(new T.CatmullRomCurve3(binding,true),148,.0017,5,true),boneMat,false);
+
     // 2.4 Winged rosewood bridge (1 DrawCall)
     const bridgeParts = [
       { geo: roundedBoxGeo(0.100, 0.022, 0.011, 0.007, 0.0025), matrix: makeMatrix(0, BRIDGE_Y, 0.0565, 0, 0, 0, 1, 1, 1) },
@@ -516,6 +528,19 @@
     const stringsMesh = ctx.addInstanced(guitarUnit, unitCyl, nickelMat, stringMats, { pick: false, cast: false });
 
     // 2.12 3+3 matte gunmetal tuner buttons + 3 EQ micro knobs (ONE InstancedMesh, 1 DrawCall)
+    const spindles = [];
+    for (const side of [-1,1]) {
+      for (let i=0; i<3; i++) {
+        const post = new T.Vector3(side*.024,.045+.04*i,.019).applyMatrix4(headM);
+        const nut = new T.Vector3(side*(.018-.0072*i),NUT_Y,.0664);
+        spindles.push(rodBetween(nut,post,.00086));
+        spindles.push(headM.clone().multiply(makeMatrix(side*.024,.045+.04*i,.016,Math.PI/2,0,0,.006,.014,.006)));
+      }
+    }
+    ctx.addInstanced(guitarUnit,unitCyl,nickelMat,spindles,{pick:false,cast:false});
+    ctx.addInstanced(guitarUnit,new T.CircleGeometry(.004,12),pearlMat,[
+      headM.clone().multiply(makeMatrix(0,.132,.013,0,0,0,1,1,1))
+    ],{pick:false,cast:false});
     const tunerMats = [];
     for (let side = -1; side <= 1; side += 2) {
       for (let k = 0; k < 3; k++) {
@@ -675,7 +700,7 @@
       code: 'SND // 04',
       title: '单缺角电木吉他与电子管音箱',
       desc: '云杉面板 20 品缺角民谣电木琴，配双暖琥珀真空管监听音箱与电青单块踏板——脑子发紧时拨完一段和弦最直接。',
-      anchor: new T.Vector3(1.62, 1.18, 0.56),
+      anchor: new T.Vector3(1.43, 1.18, -1.12),
       station: 3,
       actions: [
         { label: '拨响 A3 泛音', id: 'strum-guitar' },

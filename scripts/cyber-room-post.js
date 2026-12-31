@@ -1,5 +1,5 @@
 /**
- * Neo-Kyoto Cyber Room 07 — Linear HalfFloat HDR MSAA + Lens Raindrops + Volumetric Window Rays
+ * Tokyo Room 07 — Linear HalfFloat HDR MSAA + Lens Raindrops + Volumetric Window Rays
  * Adapted from MengTo/Skills:
  *   - build-lens-raindrops (half-res RGBA8 slope/height field + refraction composite)
  *   - light-a-threejs-workspace & 3d-sky-rays (radial crepuscular shafts through louvers)
@@ -22,7 +22,7 @@
 
     let hdrToggle = true;
     let raindropToggle = true;
-    let wetness = 0.72;
+    let wetness = 0;
     let rainPhase = 0;
     let lastFrameCalls = 0;
     let lastFrameTriangles = 0;
@@ -168,9 +168,39 @@
     dropQuad.frustumCulled = false;
     dropScene.add(dropQuad);
 
+    // Separable quarter-resolution glow keeps small signs legible at night.
+    const glowTargets = [0,1].map(() => new T.WebGLRenderTarget(1,1,{
+      type:T.HalfFloatType,depthBuffer:false, minFilter:T.LinearFilter, magFilter:T.LinearFilter
+    }));
+    const glowPass = new T.ShaderMaterial({
+      uniforms:{ source:{value:null}, stepUV:{value:new T.Vector2()}, extract:{value:false} },
+      depthWrite:false,depthTest:false,toneMapped:false,
+      vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:`
+        varying vec2 vUv;
+        uniform sampler2D source;
+        uniform vec2 stepUV;
+        uniform bool extract;
+        void main(){
+          vec3 sum=vec3(0.);
+          for(int i=-6;i<=6;i++){
+            float d=float(i);
+            vec3 c=texture2D(source,vUv+d*stepUV).rgb;
+            if(extract) c *= smoothstep(.14,.66,max(c.r,max(c.g,c.b)));
+            sum+=min(c,vec3(2.5))*exp(-.083*d*d);
+          }
+          gl_FragColor=vec4(sum*.164,1.);
+        }`
+    });
+    const glowScene=new T.Scene();
+    const glowQuad=new T.Mesh(quadGeo,glowPass);
+    glowQuad.frustumCulled=false;
+    glowScene.add(glowQuad);
+
     // Pass 2: HDR Composite — lens raindrop refraction + soft window volumetric bloom shafts + single ACES + dither
     const postUniforms = {
       tScene: { value: sceneRT.texture },
+      tGlow: { value: glowTargets[1].texture },
       tField: { value: dropRT.texture },
       uAspect: { value: 16 / 9 },
       uTexel: { value: new T.Vector2(1 / 1280, 1 / 720) },
@@ -194,6 +224,7 @@
         'precision highp float;',
         'varying vec2 vUv;',
         'uniform sampler2D tScene;',
+        'uniform sampler2D tGlow;',
         'uniform sampler2D tField;',
         'uniform float uAspect;',
         'uniform vec2 uTexel;',
@@ -221,8 +252,8 @@
         '}',
         'vec3 sampleBright(vec2 uv) {',
         '  vec3 col = texture2D(tScene, clamp(uv, 0.0, 1.0)).rgb;',
-        '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
-        '  return col * smoothstep(0.92, 1.95, luma);',
+        '  float luma = max(col.r, max(col.g, col.b));',
+        '  return col * smoothstep(0.34, 1.20, luma);',
         '}',
         'void main() {',
         '  vec2 uv = vUv;',
@@ -241,7 +272,7 @@
         '  vec3 hdr = texture2D(tScene, uv).rgb;',
         '  // Restrained 4-tap HDR highlight bloom for neon signs, amber tubes & screen edge',
         '  if (uBloomStrength > 0.001) {',
-        '    vec2 off = uTexel * 3.2;',
+        '    vec2 off = uTexel * 1.6;',
         '    vec3 b = sampleBright(uv + vec2(off.x, off.y))',
         '           + sampleBright(uv + vec2(-off.x, off.y))',
         '           + sampleBright(uv + vec2(off.x, -off.y))',
@@ -270,6 +301,7 @@
         '    float radial = exp(-dot(ad, ad) * 1.65);',
         '    hdr += uRayColor * (acc / max(wSum, 1e-4)) * radial * uRayStrength;',
         '  }',
+        '  hdr += texture2D(tGlow,uv).rgb * .36;',
         '  hdr *= (1.0 + glint);',
         '  // Subtle cinematic edge framing (never crushes room corners)',
         '  vec2 centered = vUv * 2.0 - 1.0;',
@@ -292,6 +324,8 @@
       const rw = Math.max(2, Math.floor(w * dpr));
       const rh = Math.max(2, Math.floor(h * dpr));
       sceneRT.setSize(rw, rh);
+      const scale = isCompact ? 6 : 4;
+      glowTargets.forEach(rt => rt.setSize(Math.ceil(rw/scale),Math.ceil(rh/scale)));
       const dw = Math.max(2, Math.floor(rw * (isCompact ? 0.38 : 0.5)));
       const dh = Math.max(2, Math.floor(rh * (isCompact ? 0.38 : 0.5)));
       dropRT.setSize(dw, dh);
@@ -347,8 +381,17 @@
 
       // 2. Render half-res raindrop slope/height field only when active
       const dropAmt = wetness > 0.002 ? Math.min(1, wetness * 1.15) : 0;
-      let extraCalls = 1;
-      let extraTris = 2;
+      const u = glowPass.uniforms;
+      for (let i=0;i<2;i++) {
+        const rt=glowTargets[i];
+        u.source.value = i ? glowTargets[0].texture : sceneRT.texture;
+        u.extract.value = i === 0;
+        u.stepUV.value.set(i ? 0 : 1/rt.width, i ? 1/rt.height : 0);
+        renderer.setRenderTarget(rt);
+        renderer.render(glowScene,postCam);
+      }
+      let extraCalls = 3;
+      let extraTris = 6;
       if (dropAmt > 0.002) {
         dropUniforms.uIntensity.value = Math.min(1, 0.28 + wetness * 0.72);
         dropUniforms.uPhase.value = rainPhase;
@@ -397,6 +440,8 @@
         quadGeo.dispose();
         dropMat.dispose();
         postMat.dispose();
+        glowTargets.forEach(rt => rt.dispose());
+        glowPass.dispose();
       },
     };
   }

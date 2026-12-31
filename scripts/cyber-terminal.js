@@ -426,9 +426,9 @@
       kind: 'portal',
       kindLabel: '3D',
       code: 'ROOM 07',
-      title: '新京都赛博房间 3D',
+      title: '未来东京赛博房间 3D',
       subtitle: 'cyber-room.html · 交互空间',
-      keywords: 'room 赛博 房间 3d cyber neo kyoto space',
+      keywords: 'room 赛博 房间 东京 3d cyber neo tokyo space',
       run: () => navigate('./cyber-room.html'),
     });
 

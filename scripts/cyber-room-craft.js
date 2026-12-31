@@ -1,5 +1,5 @@
 /**
- * Neo-Kyoto Cyberpunk Room 07 — Procedural Materials, PBR Maps, Studio PMREM & Offline Asset Loader
+ * Neo-Tokyo Cyberpunk Room 07 — Procedural Materials, PBR Maps, Studio PMREM & Offline Asset Loader
  * Zero-build classic IIFE (100% file:// offline safe, Three.js r188).
  */
 (function () {
@@ -434,11 +434,11 @@
 
       g.fillStyle = '#ffaa2c';
       g.font = '600 18px "JetBrains Mono", monospace';
-      g.fillText('NEO-KYOTO // SIGNAL RECEIVER', 28, 48);
+      g.fillText('NEO-TOKYO // SIGNAL RECEIVER', 28, 48);
       g.fillStyle = '#eef7f6';
       g.fillText(`WEATHER: ${rainOn ? 'NIGHT RAIN [HDR]' : 'CLEAR OBSIDIAN'}`, 28, 354);
       g.fillStyle = '#3cf2e6';
-      g.fillText('COORD: 35.01°N 135.77°E', 28, 390);
+      g.fillText('COORD: 35.66°N 139.70°E', 28, 390);
       g.fillStyle = '#9ab7bd';
       g.fillText('VISTA: BALCONY 06 ONLINE', 28, 426);
       g.fillText('PORTAL: PAVILION.HTML READY', 28, 462);
@@ -481,7 +481,7 @@
       g.shadowBlur = 0;
       g.fillStyle = '#ffaa2c';
       g.font = '600 13px "JetBrains Mono", monospace';
-      g.fillText('NEO-KYOTO · ROOM 07', 128, 102);
+      g.fillText('NEO-TOKYO · ROOM 07', 128, 102);
       tex.needsUpdate = true;
     }
 
@@ -577,7 +577,7 @@
     return tex;
   }
 
-  // Build rich Neo-Kyoto room + night skyline PMREM reflection env
+  // Build rich Neo-Tokyo room + night skyline PMREM reflection env
   function createRoomEnv(T, renderer) {
     const pmrem = new T.PMREMGenerator(renderer);
     const envScene = new T.Scene();
@@ -585,7 +585,7 @@
     // Cool cyan north window softbox
     const winPanel = new T.Mesh(
       new T.PlaneGeometry(5.2, 2.8),
-      new T.MeshBasicMaterial({ color: new T.Color(0.32, 1.48, 1.45), side: T.DoubleSide })
+      new T.MeshBasicMaterial({ color: new T.Color(0.065, 0.14, 0.32), side: T.DoubleSide })
     );
     winPanel.position.set(0, 1.4, -4.2);
     envScene.add(winPanel);

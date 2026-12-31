@@ -1,14 +1,4 @@
-/**
- * Neo-Kyoto Cyberpunk Room 07 — Modular 3D Orchestrator (Three.js r188)
- * Orchestrates window.CyberRoomParts:
- *   - post   (scripts/cyber-room-post.js)          : HalfFloat HDR MSAA + Lens Raindrops + Window Rays
- *   - kyoto  (scripts/cyber-room-kyoto.js)         : Rainy Neo-Kyoto Vista + 06 Sky Balcony (360°)
- *   - desk   (scripts/cyber-room-models-desk.js)   : High-Poly Workstation Kit + Neo-Kyoto Desk Ornaments
- *   - rack   (scripts/cyber-room-models-rack.js)   : Louvered Retro Console + CRT + 6 Gold-Pin Cartridges
- *   - guitar (scripts/cyber-room-models-guitar.js) : Cutaway Acoustic-Electric Guitar + Glowing Tube Amp
- * Single WebGLRenderer + single rAF loop + shared material/texture cache (DrawCalls < 260).
- * Zero-build classic IIFE (100% file:// compatible).
- */
+/** Room 07 · Future Tokyo. One renderer, six camera stations and a shared rail clock. */
 (function () {
   'use strict';
 
@@ -39,14 +29,16 @@
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !isCompact;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new T.Scene();
-  scene.background = new T.Color(0x04070e);
-  scene.fog = new T.FogExp2(0x050912, 0.024);
+  scene.background = new T.Color(0x030814);
+  scene.fog = new T.FogExp2(0x254576, 0.0125);
 
-  const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.08, 120);
+  const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.04, 210);
   const envRT = craft.createRoomEnv(T, renderer);
   scene.environment = envRT.texture;
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
@@ -76,7 +68,7 @@
     },
   };
 
-  // Pre-seed canonical PBR materials shared by room + all 4 DeepSeek modeling modules
+  // Shared PBR materials
   const wallTex = textures.get('concrete-wall', () => craft.makeConcreteWallTexture(T));
   const wallBump = textures.get('concrete-bump', () => craft.makeConcreteBumpTexture(T));
   const metalTex = textures.get('brushed-metal', () => craft.makeBrushedMetalTexture(T, '#1e2a3a', 0.06));
@@ -171,11 +163,11 @@
 
   // Dynamic Camera Stations (01..05 indoor + 06 North Sky Balcony registered by kyoto module)
   const STATIONS = [
-    { id: 'threshold', label: '01', pos: new T.Vector3(1.52, 1.56, 2.00), target: new T.Vector3(0.22, 1.04, -1.05), mapXY: worldToMap(1.38, 1.72), rainBias: 0.0, rayStrength: 0.28 },
-    { id: 'desk',      label: '02', pos: new T.Vector3(0.02, 1.32, 0.56), target: new T.Vector3(-0.04, 0.96, -1.32), mapXY: worldToMap(-0.05, -0.78), rainBias: 0.0, rayStrength: 0.20 },
-    { id: 'console',   label: '03', pos: new T.Vector3(-0.28, 1.28, 0.24), target: new T.Vector3(-2.06, 1.28, -0.25), mapXY: worldToMap(-1.72, -0.22), rainBias: 0.0, rayStrength: 0.12 },
-    { id: 'guitar',    label: '04', pos: new T.Vector3(0.14, 1.06, 1.74), target: new T.Vector3(1.56, 0.62, 0.50), mapXY: worldToMap(1.48, 0.62), rainBias: 0.0, rayStrength: 0.12 },
-    { id: 'window',    label: '05', pos: new T.Vector3(-0.24, 1.56, 0.14), target: new T.Vector3(0.0, 1.58, -2.55), mapXY: worldToMap(0.0, -1.86), rainBias: 0.18, dropMaskY: 0.44, rayStrength: 0.34 },
+    { id: 'threshold', label: '01', pos: new T.Vector3(0, 1.21, 1.72), target: new T.Vector3(0, 1.12, -2.1), mapXY: worldToMap(0, 1.72), rainBias: 0, rayStrength: 0 },
+    { id: 'desk', label: '02', pos: new T.Vector3(-0.18, 1.39, 0.61), target: new T.Vector3(-1.44, 1.02, -0.71), mapXY: worldToMap(-1.66, -0.49), rainBias: 0, rayStrength: 0 },
+    { id: 'console', label: '03', pos: new T.Vector3(0.27, 1.36, 0.04), target: new T.Vector3(2.06, 1.24, 0.34), mapXY: worldToMap(2.06, 0.34), rainBias: 0, rayStrength: 0 },
+    { id: 'guitar', label: '04', pos: new T.Vector3(0.23, 0.92, 0.48), target: new T.Vector3(1.53, 0.63, -1.03), mapXY: worldToMap(1.43, -1.12), rainBias: 0, rayStrength: 0 },
+    { id: 'window', label: '05', pos: new T.Vector3(-0.12, 1.44, -1.38), target: new T.Vector3(0.18, 1.20, -7), mapXY: worldToMap(0, -1.86), rainBias: 0.18, rayStrength: 0 },
   ];
 
   function addStation(spec) {
@@ -223,63 +215,9 @@
     clockScreen,
   };
 
-  // ── 1. Architectural Shell (4.6m W x 2.9m H x 4.2m D) + Contact Grounding Skirt ──
-  const roomGrp = new T.Group();
-  scene.add(roomGrp);
-  addSolid(roomGrp, new T.BoxGeometry(4.6, 0.08, 4.2), floorMat, 0, -0.04, 0, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(4.6, 0.08, 4.2), ceilMat, 0, 2.94, 0, { cast: false, receive: false });
-  addSolid(roomGrp, new T.BoxGeometry(0.12, 2.9, 4.2), wallMat, -2.36, 1.45, 0, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(0.12, 2.9, 4.2), wallMat, 2.36, 1.45, 0, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(4.6, 2.9, 0.12), wallMat, 0, 1.45, 2.16, { cast: false });
-  // North Rear Wall framed around wide Recessed Rain Louver Window + Balcony Glass Aperture
-  addSolid(roomGrp, new T.BoxGeometry(1.05, 2.9, 0.16), wallMat, -1.775, 1.45, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(1.05, 2.9, 0.16), wallMat, 1.775, 1.45, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(2.5, 0.94, 0.16), wallMat, 0, 0.47, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(2.5, 0.48, 0.16), wallMat, 0, 2.66, -2.1, { cast: false });
-  // Floor baseboards & ceiling structural ribs (instanced to save DrawCalls)
-  const ribMats = [];
-  const dummy = new T.Object3D();
-  for (let i = -1; i <= 1; i++) {
-    dummy.position.set(0, 2.85, i * 1.2);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    ribMats.push(dummy.matrix.clone());
-  }
-  addInstanced(roomGrp, new T.BoxGeometry(4.5, 0.10, 0.12), darkSteelMat, ribMats, { cast: false, receive: true });
-  // Subtle dark steel baseboards grounding wall-floor seam
-  addSolid(roomGrp, new T.BoxGeometry(0.03, 0.08, 4.18), darkSteelMat, -2.285, 0.04, 0, { cast: false, pick: false });
-  addSolid(roomGrp, new T.BoxGeometry(0.03, 0.08, 4.18), darkSteelMat, 2.285, 0.04, 0, { cast: false, pick: false });
-  // Warm amber service light tube grazing rear wall
-  addSolid(roomGrp, new T.BoxGeometry(2.1, 0.04, 0.05), amberEmissive, 0, 2.52, -1.96, { cast: false, receive: false, pick: false });
-
-  // Recessed Rain Louver Window Frame + Instanced Louver Slats
-  const windowGrp = new T.Group();
-  scene.add(windowGrp);
-  addSolid(windowGrp, new T.BoxGeometry(2.54, 0.06, 0.26), darkSteelMat, 0, 0.94, -2.06, { interact: 'window' });
-  addSolid(windowGrp, new T.BoxGeometry(2.54, 0.05, 0.24), darkSteelMat, 0, 2.42, -2.06, { cast: false, pick: false });
-  const slatMats = [];
-  for (let s = 0; s < 7; s++) {
-    dummy.position.set(0, 1.12 + s * 0.19, -2.06);
-    dummy.rotation.set(0.32, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    slatMats.push(dummy.matrix.clone());
-  }
-  addInstanced(windowGrp, new T.BoxGeometry(2.44, 0.015, 0.095), darkSteelMat, slatMats, { cast: true, receive: true });
-  // Translucent window click pane (solid occlusion boundary for clicking window)
-  const glassPane = new T.Mesh(
-    new T.PlaneGeometry(2.44, 1.44),
-    new T.MeshPhysicalMaterial({ color: 0x3cf2e6, transparent: true, opacity: 0.07, roughness: 0.10, metalness: 0.08 })
-  );
-  glassPane.position.set(0, 1.68, -2.14);
-  glassPane.userData.interactKey = 'window';
-  windowGrp.add(glassPane);
-  solidPickables.push(glassPane);
-
   // ── 2. Practical Room Lighting (Shared key/fill — sub-modules MUST NOT spam per-prop PointLights) ──
-  const windowLight = new T.DirectionalLight(0x52eef0, 2.25);
-  windowLight.position.set(-0.6, 2.4, -4.4);
+  const windowLight = new T.DirectionalLight(0x8ebcfc, 1.4);
+  windowLight.position.set(-1.5, 3.6, -4.4);
   windowLight.target.position.set(0, 0.6, 0.2);
   windowLight.castShadow = true;
   windowLight.shadow.mapSize.set(isCompact ? 1024 : 2048, isCompact ? 1024 : 2048);
@@ -288,36 +226,37 @@
   scene.add(windowLight.target);
 
   const serviceTubeLight = new T.PointLight(0xffaa38, 2.35, 6.4, 1.65);
-  serviceTubeLight.position.set(0, 2.42, -1.68);
+  serviceTubeLight.position.set(-1.96, 1.82, 0.15);
   scene.add(serviceTubeLight);
 
-  const deskLampLight = new T.PointLight(0xffb44c, 1.75, 3.8, 1.75);
-  deskLampLight.position.set(0.66, 1.14, -1.36);
+  const deskLampLight = new T.PointLight(0xffad54, 2.5, 2.1, 1.65);
+  deskLampLight.position.set(-1.05, 1.23, -1.43);
   scene.add(deskLampLight);
 
-  const consoleAccentLight = new T.PointLight(0x88f4f6, 2.45, 4.4, 1.5);
-  consoleAccentLight.position.set(-1.35, 1.58, -0.20);
+  const consoleAccentLight = new T.PointLight(0x8bcaff, 1.3, 4.4, 1.5);
+  consoleAccentLight.position.set(1.51, 1.58, 0.29);
   scene.add(consoleAccentLight);
 
   const consoleWarmWash = new T.PointLight(0xffaa3c, 1.35, 3.4, 1.6);
-  consoleWarmWash.position.set(-1.55, 1.12, -0.22);
+  consoleWarmWash.position.set(1.55, 1.12, 0.29);
   scene.add(consoleWarmWash);
 
-  const guitarAccentLight = new T.PointLight(0xffb44c, 1.75, 4.0, 1.5);
-  guitarAccentLight.position.set(1.22, 1.05, 0.85);
+  const guitarAccentLight = new T.PointLight(0xffbd79, 1.35, 2.4, 1.6);
+  guitarAccentLight.position.set(1.35, 1.22, -0.53);
   scene.add(guitarAccentLight);
 
   const trainLight = new T.PointLight(0x3cf2e6, 2.2, 11.0, 1.45);
   trainLight.position.set(-6, 1.7, -3.2);
   scene.add(trainLight);
 
-  scene.add(new T.HemisphereLight(0x4c82a8, 0x101824, 0.86));
+  scene.add(new T.HemisphereLight(0xaccaff, 0x735840, 0.98));
 
   const lights = { windowLight, serviceTubeLight, deskLampLight, consoleAccentLight, consoleWarmWash, guitarAccentLight, trainLight };
 
   // ── 3. Build Shared Context & Invoke Registered Modular Parts ──
   const ctx = {
     T,
+    requestFrame,
     craft,
     scene,
     renderer,
@@ -350,10 +289,16 @@
 
   const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
 
-  ['kyoto', 'desk', 'rack', 'guitar'].forEach((name) => {
-    if (typeof parts[name] === 'function') {
+  ['tokyo', 'ring', 'spire', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
+    if (typeof parts[name] !== 'function') {
+      console.error('[CyberRoom] Missing part', name);
+    } else {
       try {
+        const first = scene.children.length;
         const res = parts[name](ctx);
+        if (name === 'spire' || name === 'ring') {
+          scene.children.slice(first).forEach(group => group.traverse(obj => obj.layers.enable(1)));
+        }
         if (res) moduleHooks.push(res);
       } catch (err) {
         console.error(`[CyberRoom] Failed to init part "${name}":`, err);
@@ -361,13 +306,12 @@
     }
   });
 
-  // Ensure default window interaction exists even if kyoto part omits it
   if (!interactiveGroups.has('window')) {
     addInteractive({
       key: 'window',
       code: 'ENV // 05',
-      title: '百叶夜雨窗 · 新京都雨夜天际线',
-      desc: '窗外是黑瓦町屋、鸭川倒影与八坂五重塔剪影；可步出 06 露台 360° 俯瞰整片雨夜新京都。',
+      title: '全景落地窗 · 东京夜雨',
+      desc: '列车越过涩谷的楼群，车灯映在玻璃上。走到露台，环视雨夜中的东京。',
       anchor: new T.Vector3(0, 1.72, -2.02),
       station: 4,
       actions: [
@@ -397,30 +341,39 @@
 
   function focusStation(idx) {
     const i = Math.max(0, Math.min(STATIONS.length - 1, Number(idx) || 0));
+    const current = interactiveGroups.get(selectedKey);
+    if (current && current.station !== i) {
+      selectedKey = null;
+      window.CyberRoomHUD?.setInspector?.(null);
+    }
     curStation = i;
     sharedState.curStation = i;
-    sitMode = (i === 1 && sitMode);
+    sitMode = false;
     sharedState.sitMode = sitMode;
     yawOffset = 0;
     pitchOffset = 0;
     goalPos.copy(STATIONS[i].pos);
     goalTarget.copy(STATIONS[i].target);
-    // Widen fog slightly on balcony so Five-Story Pagoda & distant skyline read crisply
-    scene.fog.density = STATIONS[i].balcony ? 0.017 : 0.024;
     window.CyberRoomHUD?.syncStation?.(i, sitMode);
     requestFrame();
+  }
+
+  function frameTerminal() {
+    // Pull back along the panel normal until the full manuscript fits a portrait viewport.
+    const distance = Math.max(1.06, .545 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+    goalTarget.set(-1.57, 1.09, -.87);
+    goalPos.set(goalTarget.x + .887 * distance, 1.15, goalTarget.z + .462 * distance);
   }
 
   function toggleSit() {
     sitMode = !sitMode;
     sharedState.sitMode = sitMode;
     if (sitMode) {
+      if (curStation !== 1) selectObject(null);
       curStation = 1;
       sharedState.curStation = 1;
       yawOffset = 0; pitchOffset = 0;
-      goalPos.set(-0.04, 1.15, -0.46);
-      goalTarget.set(-0.06, 1.09, -1.54);
-      scene.fog.density = 0.024;
+      frameTerminal();
     } else {
       focusStation(curStation);
     }
@@ -541,7 +494,9 @@
     renderer.setSize(w, h, false);
     if (post && typeof post.setSize === 'function') post.setSize(w, h, dpr);
     camera.aspect = w / h;
+    camera.fov = camera.aspect < 0.8 ? 68 : 48;
     camera.updateProjectionMatrix();
+    if (sitMode) frameTerminal();
     for (let i = 0; i < moduleHooks.length; i++) {
       if (typeof moduleHooks[i].resize === 'function') moduleHooks[i].resize(w, h, dpr);
     }
@@ -573,7 +528,9 @@
     const dist = lookVec.length();
     const baseYaw = Math.atan2(lookVec.x, lookVec.z);
     const basePitch = Math.asin(Math.max(-0.95, Math.min(0.95, lookVec.y / Math.max(0.01, dist))));
-    const ny = baseYaw + yawOffset;
+    // A portrait crop frames the spire instead of bisecting the skyline.
+    const portrait = Math.max(0, Math.min(1, (1 - camera.aspect) * 2));
+    const ny = baseYaw + yawOffset - (curStation === 0 || curStation >= 4 ? portrait * .102 : 0);
     const np = Math.max(-0.9, Math.min(0.9, basePitch + pitchOffset));
     camera.lookAt(
       curPos.x + Math.sin(ny) * Math.cos(np) * dist,
@@ -581,19 +538,19 @@
       curPos.z + Math.cos(ny) * Math.cos(np) * dist
     );
 
-    // Passing elevated train clock (drives kyoto viaduct train + synced interior specular sweep)
-    const trainPhase = (clock % 14) / 14;
-    const trainX = -16 + trainPhase * 32;
+    // Passing elevated train clock (drives Tokyo viaduct train + synced interior specular sweep)
+    const trainPhase = ((clock + 5.8) % 14) / 14;
+    const trainX = -9 + trainPhase * 18;
     sharedState.trainX = trainX;
     trainLight.position.x = Math.max(-4.0, Math.min(4.0, trainX * 0.35));
-    const nearWindow = Math.exp(-Math.pow((trainX + 1.2) / 4.2, 2));
+    const nearWindow = Math.exp(-Math.pow((trainX + 1.2) / 2.9, 2));
     sharedState.trainNearWindow = nearWindow;
-    trainLight.intensity = 0.35 + nearWindow * 2.9;
-    windowLight.intensity = 2.0 + nearWindow * 0.8;
+    trainLight.intensity = 0.05 + nearWindow * 0.54;
+    windowLight.intensity = 1.10 + nearWindow * 0.33;
 
     // Subtle single unstable circuit dip on rear amber service tube (MengTo rendering.md)
     const dip = Math.sin(clock * 1.9) * Math.sin(clock * 7.3) > 0.965 ? 0.86 : 1.0;
-    serviceTubeLight.intensity = 2.35 * dip;
+    serviceTubeLight.intensity = 1.5 * dip;
 
     // Run all registered modular part animations
     for (let i = 0; i < animateCallbacks.length; i++) {
@@ -612,6 +569,8 @@
       clockScreen.update();
     }
 
+    ctx.mirrorCalls = 0;
+    ctx.updateReflection?.(clock, blocked);
     const activeStationCfg = STATIONS[curStation] || STATIONS[0];
     if (post && typeof post.render === 'function') {
       post.render(scene, camera, simDt, {
@@ -646,7 +605,7 @@
       mapY: my,
       headingDeg,
       trainStatus: activeStationCfg.balcony
-        ? 'BALCONY 06 · 360° NEO-KYOTO'
+        ? 'BALCONY 06 · 360° NEO-TOKYO'
         : (nearWindow > 0.25 ? 'RAIL · PASSING WINDOW' : 'RAIL · NEXT 14S'),
       inspScreen,
     });
@@ -709,7 +668,7 @@
       const pState = post ? post.getState() : { hdrEnabled: false, supported: false };
       return {
         fps: Math.round(fpsAvg),
-        drawCalls: pState.drawCalls || renderer.info.render.calls,
+        drawCalls: (pState.drawCalls || renderer.info.render.calls) + (ctx.mirrorCalls || 0),
         triangles: pState.triangles || renderer.info.render.triangles,
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
