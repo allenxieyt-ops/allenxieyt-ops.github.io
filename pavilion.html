@@ -35,31 +35,33 @@
 <body>
   <canvas id="pavilion-canvas" class="pavilion-canvas" aria-label="京都茶阁实时三维交互建筑展馆"></canvas>
 
-  <!-- Fixed Minimal Top Bar -->
+  <!-- Fixed Minimal Top Bar (4 Glass Capsules mapped 1:1 to GPU refract-rain-glass on desktop) -->
   <header class="pav-bar">
-    <a class="pav-back" href="./index.html">← 返回静谧花园</a>
+    <a class="pav-back pav-glass-capsule" id="pav-back" href="./index.html">← 返回静谧花园</a>
     <div class="pav-controls" role="toolbar" aria-label="茶阁控制栏">
-      <div class="pav-moods" id="pav-moods" role="group" aria-label="时辰天光">
+      <div class="pav-moods pav-glass-capsule" id="pav-moods" role="group" aria-label="时辰天光">
         <button type="button" data-mood="auto" aria-pressed="true">随滚</button>
         <button type="button" data-mood="0" aria-pressed="false">晨</button>
         <button type="button" data-mood="1" aria-pressed="false">午</button>
         <button type="button" data-mood="2" aria-pressed="false">暮</button>
         <button type="button" data-mood="3" aria-pressed="false">夜</button>
       </div>
-      <div class="pav-moods pav-seasons" id="pav-seasons" role="group" aria-label="四季景致">
+      <div class="pav-moods pav-seasons pav-glass-capsule" id="pav-seasons" role="group" aria-label="四季景致">
         <button type="button" data-season="spring" aria-pressed="false">春樱</button>
         <button type="button" data-season="summer" aria-pressed="false">夏翠</button>
         <button type="button" data-season="fall" aria-pressed="true">秋枫</button>
         <button type="button" data-season="winter" aria-pressed="false">冬雪</button>
       </div>
-      <button type="button" id="pav-rain" class="pav-btn" aria-pressed="false" aria-label="开启或关闭庭院夜雨">雨</button>
-      <button type="button" id="pav-map-btn" class="pav-btn" aria-pressed="false" aria-controls="pav-minimap" aria-label="展开或收起建筑平面导览图">平面图</button>
-      <button type="button" id="pav-notes" class="pav-btn" aria-pressed="true" aria-label="显示或隐藏器物空间注记">注记</button>
-      <button type="button" id="pav-res" class="pav-btn" aria-pressed="false" title="切换自动高清渲染与固定 200% Retina 超采样">Auto</button>
-      <button type="button" id="pav-replay" class="pav-btn">重播折纸</button>
-      <button type="button" id="pav-orbit" class="pav-btn" aria-pressed="false">自由环视</button>
-      <button type="button" id="pav-audio" class="pav-btn" aria-pressed="false" aria-label="开启或关闭茶阁环境拟音">声</button>
-      <button type="button" id="pav-motion" class="pav-btn" aria-label="暂停或恢复 3D 动效">静</button>
+      <div class="pav-moods pav-tools-group pav-glass-capsule" id="pav-tools-group" role="group" aria-label="环境与视图工具">
+        <button type="button" id="pav-rain" class="pav-btn" aria-pressed="false" aria-label="开启或关闭庭院夜雨">雨</button>
+        <button type="button" id="pav-map-btn" class="pav-btn" aria-pressed="false" aria-controls="pav-minimap" aria-label="展开或收起建筑平面导览图">平面图</button>
+        <button type="button" id="pav-notes" class="pav-btn" aria-pressed="true" aria-label="显示或隐藏器物空间注记">注记</button>
+        <button type="button" id="pav-res" class="pav-btn" aria-pressed="false" title="切换自动高清渲染与固定 200% Retina 超采样">Auto</button>
+        <button type="button" id="pav-replay" class="pav-btn">重播折纸</button>
+        <button type="button" id="pav-orbit" class="pav-btn" aria-pressed="false">自由环视</button>
+        <button type="button" id="pav-audio" class="pav-btn" aria-pressed="false" aria-label="开启或关闭茶阁环境拟音">声</button>
+        <button type="button" id="pav-motion" class="pav-btn" aria-label="暂停或恢复 3D 动效">静</button>
+      </div>
     </div>
   </header>
 

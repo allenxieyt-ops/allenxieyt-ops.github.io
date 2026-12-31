@@ -158,7 +158,6 @@ img, canvas {
   transform: translate3d(0, 0, 0);
   opacity: 1;
   transition: transform 0.34s var(--ease-out-expo), opacity 0.24s ease;
-  will-change: transform, opacity;
 }
 
 .floating-dock-bar.is-hidden {
@@ -187,7 +186,7 @@ img, canvas {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: rgba(242, 240, 224, 0.9);
-  box-shadow: 0 8px 24px rgba(8, 16, 11, 0.26);
+  box-shadow: var(--shadow-sm);
   opacity: 0;
   transform: translate3d(0, -10px, 0);
   pointer-events: none;
@@ -249,7 +248,7 @@ img, canvas {
   color: var(--forest-ink);
   font-size: 14px;
   font-weight: 500;
-  box-shadow: inset 0 1px 0 rgba(244, 245, 207, 0.14), 0 8px 24px rgba(10, 18, 13, 0.24);
+  box-shadow: inset 0 1px 0 rgba(244, 245, 207, 0.14), var(--shadow-md);
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -278,7 +277,7 @@ img, canvas {
   border: 1px solid var(--moss-glass-border);
   box-shadow:
     inset 0 1px 0 rgba(244, 245, 207, 0.18),
-    0 10px 28px rgba(10, 18, 13, 0.28);
+    var(--shadow-md);
 }
 
 .dock-glider {
@@ -287,7 +286,7 @@ img, canvas {
   top: 0;
   border-radius: 9px;
   background: var(--accent-ivory);
-  box-shadow: 0 2px 8px rgba(10, 18, 13, 0.22);
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
   z-index: 0;
   transition: transform 0.32s var(--ease-out-expo), opacity 0.2s ease;
@@ -323,7 +322,6 @@ img, canvas {
   background: linear-gradient(180deg, var(--accent-gold), var(--accent-celadon));
   transform-origin: top center;
   transform: scaleY(var(--scroll-p, 0));
-  will-change: transform;
 }
 
 .field-dock a,
@@ -351,7 +349,7 @@ img, canvas {
 .field-dock a[aria-current="location"] {
   background: var(--accent-ivory);
   color: #213024;
-  box-shadow: 0 2px 8px rgba(10, 18, 13, 0.22);
+  box-shadow: var(--shadow-sm);
 }
 
 .dock-motion-btn {
@@ -489,7 +487,6 @@ img, canvas {
   object-fit: cover;
   object-position: 62% center;
   transform: scale(var(--cam-scale, 1.07)) translate3d(var(--cam-x, 0px), var(--parallax-y, 0px), 0);
-  will-change: transform;
 }
 
 .scene-scrim {
@@ -662,10 +659,6 @@ img, canvas {
     );
 }
 
-.glass-press:is(:hover, .is-held) > .btn-wave-layer {
-  will-change: transform;
-}
-
 .liquid-cta-wrap {
   position: relative;
   display: inline-block;
@@ -730,7 +723,7 @@ img, canvas {
   box-shadow:
     inset 0 1px 0 rgba(252, 248, 224, 0.34),
     inset 0 -1px 0 rgba(132, 198, 196, 0.2),
-    0 10px 28px rgba(10, 18, 13, 0.34);
+    var(--shadow-md);
 }
 
 .moss-rim-btn::after {
@@ -953,16 +946,11 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 .masked-reveal .word {
   display: inline-block;
   transform: translateY(112%);
-  will-change: transform;
 }
 
 .masked-reveal.is-revealed .word {
   transform: translateY(0);
   transition: transform 0.78s var(--ease-out-expo) var(--word-delay, 0ms);
-}
-
-.masked-reveal.ink-unclipped .word {
-  will-change: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1088,7 +1076,6 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   mix-blend-mode: multiply;
   pointer-events: none;
   transition: transform 0.55s var(--ease-out-expo);
-  will-change: transform;
 }
 
 .ink-drawing img {
@@ -1199,7 +1186,6 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   transform-origin: left center;
   pointer-events: none;
   transition: transform 0.34s var(--ease-out-expo), opacity 0.2s ease;
-  will-change: transform;
 }
 
 .ink-tabs .tab-glider {
@@ -1208,7 +1194,6 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
 
 .craft-tabs .tab-glider {
   background: linear-gradient(90deg, var(--accent-gold), #a6d6c4);
-  box-shadow: 0 0 12px rgba(230, 211, 156, 0.45);
 }
 
 .ink-tab-btn {
@@ -1367,7 +1352,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   background: #1d2520;
   color: #fbf7ec;
   font-size: 13.5px;
-  box-shadow: 0 3px 0 #0c120e, 0 10px 22px rgba(34, 28, 18, 0.16);
+  box-shadow: 0 3px 0 #0c120e, var(--shadow-sm);
   transition: filter 0.18s ease, background-color 0.18s ease;
 }
 
@@ -1400,7 +1385,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   box-shadow:
     inset 0 1px 0 rgba(255, 250, 234, 0.2),
     0 3px 0 #0c120e,
-    0 10px 22px rgba(34, 28, 18, 0.18);
+    var(--shadow-sm);
 }
 
 .sumi-btn.has-glass-surface:hover:not(:disabled) .btn-wave-layer {
@@ -1486,7 +1471,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.18fr);
   height: clamp(660px, 78vh, 730px);
   border: 1px solid rgba(206, 188, 152, 0.36);
-  box-shadow: 0 34px 90px rgba(8, 12, 9, 0.56);
+  box-shadow: var(--shadow-lg);
   border-radius: 4px;
   overflow: hidden;
   max-width: 100%;
@@ -1538,11 +1523,10 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   top: 0;
   border-radius: 4px;
   background: var(--accent-ivory);
-  box-shadow: 0 3px 12px rgba(8, 14, 10, 0.24);
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
   z-index: 0;
   transition: transform 0.32s var(--ease-out-expo), opacity 0.2s ease;
-  will-change: transform;
 }
 
 .has-pill-glider .pill-toggle {
@@ -1578,12 +1562,10 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   height: 1px;
   border-radius: 2px;
   background: linear-gradient(180deg, var(--accent-gold), #a5d3c2);
-  box-shadow: 0 0 12px rgba(230, 211, 156, 0.55);
   pointer-events: none;
   z-index: 2;
   transform-origin: top center;
   transition: transform 0.34s var(--ease-out-expo), opacity 0.2s ease;
-  will-change: transform;
 }
 
 .catalog-item-btn {
@@ -2022,7 +2004,6 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
     radial-gradient(ellipse 52% 68% at 24% 48%, rgba(235, 214, 162, 0.16), rgba(143, 196, 184, 0.06) 44%, transparent 74%),
     linear-gradient(108deg, rgba(238, 220, 172, 0.12) 0%, transparent 48%);
   opacity: 0.78;
-  will-change: transform, opacity;
 }
 
 .gallery-exhibit-grid {
@@ -2164,7 +2145,7 @@ html.js .masked-reveal[data-masked-reveal]:not(.is-split) {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(232, 228, 214, 0.15);
-  box-shadow: 0 18px 46px rgba(4, 8, 6, 0.36);
+  box-shadow: var(--shadow-md);
 }
 
 /* Sparse diagonal registration tick anchored to specimen showcase corner (sylva-field-guide-layout) */
@@ -2528,7 +2509,7 @@ html:has(.craft-view[open]) { overflow: hidden; }
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(226, 232, 212, 0.22);
-  box-shadow: 0 24px 64px rgba(4, 9, 6, 0.48);
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2764,7 +2745,6 @@ html:has(.craft-view[open]) { overflow: hidden; }
   border-radius: 50%;
   background: #c8693f;
   margin-left: 4px;
-  box-shadow: 0 0 8px rgba(200, 105, 63, 0.72);
 }
 
 .folio-colophon {
@@ -2778,7 +2758,7 @@ html:has(.craft-view[open]) { overflow: hidden; }
   height: 44px;
   border-radius: 8px;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(26, 37, 28, 0.14);
+  box-shadow: var(--shadow-sm);
 }
 
 .footer-colophon {
@@ -2793,7 +2773,7 @@ html:has(.craft-view[open]) { overflow: hidden; }
   height: 50px;
   border-radius: 10px;
   flex-shrink: 0;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+  box-shadow: var(--shadow-sm);
 }
 
 .footer-copy {
@@ -2836,7 +2816,7 @@ dialog::backdrop {
   color: #241f19;
   box-shadow:
     inset 1px 0 0 rgba(255, 252, 244, 0.72),
-    0 32px 96px rgba(10, 18, 13, 0.58);
+    var(--shadow-lg);
   overflow: hidden;
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
@@ -2917,7 +2897,6 @@ dialog::backdrop {
   background: linear-gradient(90deg, #9f5232, #4e7a56);
   transform-origin: left center;
   transform: scaleX(0);
-  will-change: transform;
 }
 
 .dialog-header {
@@ -3023,7 +3002,6 @@ dialog::backdrop {
     rgba(62, 46, 26, 0.08) 64%,
     transparent 100%
   );
-  will-change: transform, opacity;
 }
 
 .dialog-turn-light.is-prev {
@@ -3147,7 +3125,6 @@ main section.chapter.is-offscreen *::after {
   height: 5px;
   border-radius: 50%;
   background: #8fc4b8;
-  box-shadow: 0 0 8px rgba(143, 196, 184, 0.72);
 }
 .dock-motion-btn {
   position: relative;
@@ -3170,7 +3147,6 @@ html.motion-paused .is-word-scrub .word-scrub-token {
   .is-word-scrub .word-scrub-token {
     opacity: 1 !important;
     transform: none !important;
-    will-change: auto;
   }
 }
 
@@ -3426,10 +3402,10 @@ html.motion-paused .moss-rim-btn::after {
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
-    padding-right: 20px;
+    padding: 3px 18px 3px 4px;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
   }
 
   .field-dock::-webkit-scrollbar {
@@ -3438,8 +3414,10 @@ html.motion-paused .moss-rim-btn::after {
 
   .field-dock a,
   .dock-motion-btn {
-    padding: 5px 6px;
-    font-size: 11.5px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 12px;
     flex-shrink: 0;
   }
 

@@ -14,4 +14,5 @@ butterfly-references.zip
 prototypes/
 *.miora
 .cache/
+qa/shots/
 

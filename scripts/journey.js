@@ -171,9 +171,30 @@
     ditherScanRaf = requestAnimationFrame(tick);
   }
 
-  const opticalCtrl = window.GardenLabOptical?.mount(opticalCanvas) || null;
+  let opticalCtrl = window.GardenLabOptical?.mount(opticalCanvas) || null;
+  let opticalLoading = null;
   let lab3dCtrl = null;
   let lab3dLoading = null;
+
+  async function ensureOptical() {
+    if (opticalCtrl) return opticalCtrl;
+    if (window.GardenLabOptical) {
+      opticalCtrl = window.GardenLabOptical.mount(opticalCanvas) || null;
+      return opticalCtrl;
+    }
+    if (!opticalLoading && window.GardenLoadScript) {
+      opticalLoading = window.GardenLoadScript('./scripts/lab-optical.js')
+        .then(() => {
+          opticalCtrl = window.GardenLabOptical?.mount(opticalCanvas) || null;
+          return opticalCtrl;
+        })
+        .catch(() => {
+          opticalLoading = null;
+          return null;
+        });
+    }
+    return opticalLoading;
+  }
 
   let mode = 0;
   let stroke = null;
@@ -372,12 +393,14 @@
       }
     } else if (kind === 'optical-refract') {
       usingCssGlassFallback = false;
-      if (opticalCtrl) {
+      const ctrl = await ensureOptical();
+      if (token !== switchSeq) return false;
+      if (ctrl) {
         opticalCanvas.hidden = false;
-        const ok = await opticalCtrl.setMode('refract');
+        const ok = await ctrl.setMode('refract');
         if (token !== switchSeq) return false;
         if (ok) {
-          opticalCtrl.setParam(power.valueAsNumber);
+          ctrl.setParam(power.valueAsNumber);
         } else {
           usingCssGlassFallback = true;
           opticalCanvas.hidden = true;
@@ -394,11 +417,13 @@
         $('lens').hidden = false;
       }
     } else if (kind === 'optical-relight') {
-      if (opticalCtrl) {
+      const ctrl = await ensureOptical();
+      if (token !== switchSeq) return false;
+      if (ctrl) {
         opticalCanvas.hidden = false;
-        await opticalCtrl.setMode('relight');
+        await ctrl.setMode('relight');
         if (token !== switchSeq) return false;
-        opticalCtrl.setParam(power.valueAsNumber);
+        ctrl.setParam(power.valueAsNumber);
       }
     } else if (kind.startsWith('3d-')) {
       $('lab-tip').textContent = '正在按需加载 3D 展品…';
@@ -1151,10 +1176,15 @@
         revealTimer = setTimeout(() => atlas.classList.remove('is-stars-entering'), 900);
       }
     } else if (nextMode === 'split') {
+      window.GardenEnsureTopography?.();
       starPulseAlpha = 0.55;
       wakeStarsApi?.();
     } else if (nextMode === 'topo' && prevMode !== 'topo' && !(opts && opts.instant)) {
-      window.GardenTopographyPulse?.();
+      if (window.GardenTopographyPulse) {
+        window.GardenTopographyPulse();
+      } else {
+        window.GardenEnsureTopography?.()?.then(() => window.GardenTopographyPulse?.());
+      }
     }
   }
 
@@ -1206,7 +1236,8 @@
   });
   add('氛围', '京都夜雨氛围（切换）', '夜雨 下雨 雨丝 雨滴 玻璃水珠 雨声 氛围 开关', () => {
     window.GardenRevealNav?.();
-    window.GardenKyotoRain?.toggle?.();
+    if (window.GardenToggleRain) window.GardenToggleRain();
+    else window.GardenKyotoRain?.toggle?.();
     $('rain-toggle')?.focus({ preventScroll: true });
   });
   add('氛围', '东方环境拟音（切换）', '声音 音效 拟音 鹿威 水滴 翻页 静音 开关', () => {

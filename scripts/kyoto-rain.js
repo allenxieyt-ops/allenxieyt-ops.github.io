@@ -243,13 +243,34 @@
       }
 
       const fade = d.life > 1.8 ? Math.max(0, 1 - (d.life - 1.8) / 0.6) : 1;
+      const rx = d.r * (d.stage === 2 ? 0.76 : 0.92);
+      const ry = d.r * (d.stage === 2 ? 1.72 : d.stage === 1 ? 1.24 : 0.84);
+      // Capillary surface-tension neck stretching cleanly between bottom rim and detaching drop (water.glsl)
+      if (d.stage === 2 && d.y > d.bottomY && d.y - d.bottomY < 16) {
+        const neckW = Math.max(0.45, d.r * 0.42 * (1 - (d.y - d.bottomY) / 16));
+        ctx.strokeStyle = `rgba(220, 240, 236, ${(0.34 * fade).toFixed(3)})`;
+        ctx.lineWidth = neckW;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.bottomY - 0.5);
+        ctx.lineTo(d.x, d.y - ry * 0.5);
+        ctx.stroke();
+      }
+      // Subtle dark refractive contour + translucent water body
       ctx.beginPath();
-      ctx.ellipse(d.x, d.y, d.r * 0.88, d.r * (d.stage === 2 ? 1.55 : 1.15), 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(220, 238, 234, ${(0.36 * fade).toFixed(3)})`;
+      ctx.ellipse(d.x, d.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(216, 236, 232, ${(0.30 * fade).toFixed(3)})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(18, 36, 40, ${(0.34 * fade).toFixed(3)})`;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      // Bottom-arc lens caustic glow + upper-left specular catchlight
+      ctx.beginPath();
+      ctx.arc(d.x, d.y + ry * 0.46, rx * 0.52, 0, Math.PI);
+      ctx.fillStyle = `rgba(244, 250, 244, ${(0.44 * fade).toFixed(3)})`;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(d.x - d.r * 0.26, d.y - d.r * 0.25, d.r * 0.32, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 250, 236, ${(0.62 * fade).toFixed(3)})`;
+      ctx.arc(d.x - rx * 0.30, d.y - ry * 0.32, Math.max(0.55, d.r * 0.32), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 252, 242, ${(0.74 * fade).toFixed(3)})`;
       ctx.fill();
     }
 

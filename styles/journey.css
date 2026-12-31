@@ -106,12 +106,12 @@
   background:
     radial-gradient(ellipse 84% 72% at 18% 12%, #fbf6ea, transparent 62%),
     #f6f0e2;
-  box-shadow: 10px 0 32px rgba(48, 34, 16, 0.2);
+  box-shadow: var(--shadow-md);
   backface-visibility: hidden;
 }
 
 .turning-sheet.turn-prev {
-  box-shadow: -10px 0 32px rgba(48, 34, 16, 0.2);
+  box-shadow: var(--shadow-md);
 }
 
 [hidden] {
@@ -201,7 +201,6 @@ html.motion-paused {
     ),
     radial-gradient(ellipse 46% 62% at 74% 18%, rgba(255, 244, 206, 0.22), transparent 68%);
   transform-origin: 72% 10%;
-  will-change: transform, opacity;
 }
 
 .hero-mist-far {
@@ -210,7 +209,6 @@ html.motion-paused {
   background:
     radial-gradient(ellipse 76% 42% at 78% 72%, rgba(232, 236, 224, 0.32), transparent 68%),
     radial-gradient(ellipse 68% 38% at 32% 88%, rgba(226, 232, 218, 0.24), transparent 72%);
-  will-change: transform, opacity;
 }
 
 /* Subtle bottom-edge mist seam behind hero text — never covers or blanks the homepage */
@@ -305,7 +303,7 @@ html.motion-paused {
   border-radius: 14px;
   color: #f4efdb;
   background: #13221cf7;
-  box-shadow: 0 24px 80px #0008;
+  box-shadow: var(--shadow-lg);
 }
 
 #finder::backdrop {
@@ -499,7 +497,7 @@ html.motion-paused {
     ),
     linear-gradient(155deg, #f4f2e2, #e4e2cc);
   border: 1px solid rgba(255, 252, 238, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 18px rgba(8, 16, 12, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--shadow-sm);
 }
 
 #sky-toggle {
@@ -640,7 +638,7 @@ html.motion-paused {
   background:
     radial-gradient(ellipse 80% 70% at 50% 35%, #203127, #0e1913 78%);
   color: #f4efe0;
-  box-shadow: 0 36px 110px rgba(4, 10, 7, 0.72);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -857,7 +855,7 @@ html.motion-paused {
   box-shadow:
     inset 3px 4px 4px #fff9,
     inset -5px -7px 18px #b0d9ce73,
-    0 12px 24px #071813a6;
+    var(--shadow-md);
   pointer-events: none;
 }
 
@@ -943,7 +941,7 @@ html.motion-paused {
   height: 100%;
   border-radius: 18px;
   border: 1px solid rgba(226, 232, 212, 0.18);
-  box-shadow: 0 32px 84px rgba(3, 8, 6, 0.56);
+  box-shadow: var(--shadow-lg);
   position: relative;
   z-index: 4;
 }
@@ -1289,7 +1287,7 @@ html.motion-paused {
   background: #fff1c4;
   box-shadow:
     0 0 0 7px #ffe4971a,
-    0 0 18px 4px #f6cd6e99;
+    var(--shadow-sm);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
 }
 
@@ -1297,28 +1295,28 @@ html.motion-paused {
   background: #edf5ff;
   box-shadow:
     0 0 0 7px rgba(210, 232, 255, 0.12),
-    0 0 18px 4px rgba(176, 214, 255, 0.56);
+    var(--shadow-sm);
 }
 
 #sky-map button[data-stage='seed']::before {
   background: #b8efe2;
   box-shadow:
     0 0 0 7px rgba(154, 228, 212, 0.12),
-    0 0 18px 4px rgba(132, 214, 198, 0.52);
+    var(--shadow-sm);
 }
 
 #sky-map button.lit::before {
   transform: scale(1.18);
   box-shadow:
     0 0 0 10px #ffd77b44,
-    0 0 28px 8px #ffd77bcc;
+    var(--shadow-sm);
 }
 
 #sky-map button.neighbor::before {
   transform: scale(1.08);
   box-shadow:
     0 0 0 8px rgba(178, 220, 255, 0.24),
-    0 0 22px 6px rgba(164, 214, 255, 0.72);
+    var(--shadow-sm);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1385,12 +1383,15 @@ html.motion-paused {
     display: none;
   }
   .field-dock {
-    gap: 0;
+    gap: 2px;
     max-width: 100%;
   }
   .field-dock a,
   .field-dock .dock-motion-btn {
-    padding-inline: clamp(5px, 2.1vw, 12px);
+    min-width: 36px;
+    min-height: 36px;
+    margin-left: 0;
+    padding-inline: 8px;
     font-size: 12px;
   }
   #lab-modes button,
@@ -1420,7 +1421,10 @@ html.motion-paused {
 @media (max-width: 365px) {
   .field-dock a,
   .field-dock .dock-motion-btn {
-    padding-inline: 5px;
+    min-width: 36px;
+    min-height: 36px;
+    padding-inline: 7px;
+    font-size: 11.5px;
   }
   #lab-modes button {
     padding-inline: 5px;

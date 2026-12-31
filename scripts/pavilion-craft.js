@@ -85,7 +85,7 @@
     const pmrem = new T.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
     const envScene = new T.Scene();
-    envScene.background = new T.Color().setRGB(0.045, 0.050, 0.056, T.LinearSRGBColorSpace);
+    envScene.background = new T.Color().setRGB(0.018, 0.022, 0.027, T.LinearSRGBColorSpace);
 
     const disposables = [];
     function addCard(w, h, pos, lookAt, rgb) {
@@ -99,28 +99,28 @@
       disposables.push(geo, mat);
     }
 
-    /* 4x3 glowing shoji window panes with 0.24-unit mullion gaps so sigma 0.006 keeps bars crisp */
+    /* 4x3 glowing shoji window panes aligned to real left-front Yukimi-Shoji / Engawa light axis */
     const winGrp = new T.Group();
-    winGrp.position.set(-4.8, 3.8, 4.6);
-    winGrp.lookAt(0, 1.2, 0);
-    const paneGeo = new T.PlaneGeometry(0.96, 1.08);
-    const paneCol = new T.Color().setRGB(3.6, 3.32, 2.78, T.LinearSRGBColorSpace);
+    winGrp.position.set(-4.4, 3.1, 3.6);
+    winGrp.lookAt(0, 0.9, 0);
+    const paneGeo = new T.PlaneGeometry(0.92, 1.04);
+    const paneCol = new T.Color().setRGB(2.9, 2.62, 2.08, T.LinearSRGBColorSpace);
     const paneMat = new T.MeshBasicMaterial({ color: paneCol, toneMapped: false, side: T.DoubleSide });
     disposables.push(paneGeo, paneMat);
     for (let ix = 0; ix < 4; ix++) {
       for (let iy = 0; iy < 3; iy++) {
         const p = new T.Mesh(paneGeo, paneMat);
-        p.position.set((ix - 1.5) * 1.20, (iy - 1.0) * 1.32, 0);
+        p.position.set((ix - 1.5) * 1.18, (iy - 1.0) * 1.28, 0);
         winGrp.add(p);
       }
     }
     envScene.add(winGrp);
 
-    /* Cool skylight fill, warm lantern rim, muted canopy top, warm wood bounce floor */
-    addCard(3.2, 5.2, [6.0, 1.9, 2.4], [0, 1.1, 0], [0.52, 0.68, 0.90]);
-    addCard(2.2, 4.4, [2.4, 2.1, -5.2], [0, 1.0, 0], [1.48, 1.18, 0.82]);
-    addCard(7.5, 2.4, [0, 6.2, 0], [0, 0, 0], [0.44, 0.49, 0.54]);
-    addCard(9.0, 9.0, [0, -3.8, 0], [0, 0, 0], [0.18, 0.12, 0.07]);
+    /* Cool skylight fill, restrained warm lantern rim, dark canopy top, deep cedar bounce floor */
+    addCard(3.0, 4.8, [5.8, 2.2, 2.6], [0, 1.0, 0], [0.28, 0.42, 0.62]);
+    addCard(2.0, 4.0, [2.2, 1.9, -5.0], [0, 0.9, 0], [0.95, 0.72, 0.46]);
+    addCard(6.8, 2.2, [0, 6.2, 0], [0, 0, 0], [0.20, 0.25, 0.30]);
+    addCard(8.5, 8.5, [0, -3.8, 0], [0, 0, 0], [0.08, 0.055, 0.032]);
 
     const envRT = pmrem.fromScene(envScene, 0.006);
     disposables.forEach((d) => d.dispose());
@@ -150,17 +150,17 @@
     },
     keyaki: {
       key: 'wood-keyaki',
-      pale: [0.34, 0.18, 0.07],
-      dark: [0.10, 0.045, 0.016],
-      ringFreq: 20.0,
-      grainScale: 1.6,
-      offAxis: 0.72,
-      rays: 0.32,
-      checks: 0.06,
-      bump: 0.018,
+      pale: [0.36, 0.19, 0.075],
+      dark: [0.085, 0.036, 0.012],
+      ringFreq: 24.0,
+      grainScale: 2.05,
+      offAxis: 0.66,
+      rays: 0.14,
+      checks: 0.05,
+      bump: 0.022,
       axis: 0,
-      urushi: 0.55,
-      blend: 0.78,
+      urushi: 0.38,
+      blend: 0.86,
     },
     cedar: {
       key: 'wood-cedar',
@@ -348,12 +348,13 @@
     },
     iron: {
       key: 'metal-iron',
-      f0: [0.56, 0.57, 0.58],
-      patinaCol: [0.14, 0.06, 0.03],
-      baseRough: 0.42,
-      patinaAmt: 0.34,
-      scratchAmt: 0.16,
-      envInt: 0.86,
+      f0: [0.15, 0.145, 0.14],
+      patinaCol: [0.09, 0.048, 0.024],
+      baseRough: 0.52,
+      metalness: 0.68,
+      patinaAmt: 0.38,
+      scratchAmt: 0.14,
+      envInt: 0.50,
     },
   };
 
@@ -362,7 +363,7 @@
     return {
       key: cfg.key,
       configureMaterial(mat, envTex) {
-        mat.metalness = 1.0;
+        mat.metalness = cfg.metalness != null ? cfg.metalness : 1.0;
         mat.roughness = cfg.baseRough;
         mat.color.setRGB(cfg.f0[0], cfg.f0[1], cfg.f0[2], T.LinearSRGBColorSpace);
         if (envTex) {
@@ -522,8 +523,8 @@
       return { mesh: m, baseRy: sp.ry };
     });
 
-    /* Beam-gated sunlit dust motes */
-    const dustCount = mobile ? 240 : 520;
+    /* Beam-gated sunlit dust motes (tightly confined inside shaft volumes so dark corners stay clean) */
+    const dustCount = mobile ? 140 : 280;
     const dPos = new Float32Array(dustCount * 3);
     const dSeed = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
@@ -531,12 +532,12 @@
       const u = ((i * 0.6180339) % 1) - 0.5;
       const v = ((i * 0.381966) % 1) - 0.5;
       const w = ((i * 0.754877) % 1) - 0.5;
-      dPos[i * 3]     = sp.pos[0] + u * 1.1;
-      dPos[i * 3 + 1] = Math.max(0.32, sp.pos[1] + v * 1.6);
-      dPos[i * 3 + 2] = sp.pos[2] + w * 1.1;
+      dPos[i * 3]     = sp.pos[0] + u * (sp.w * 0.62);
+      dPos[i * 3 + 1] = Math.max(0.62, sp.pos[1] + v * 1.35);
+      dPos[i * 3 + 2] = sp.pos[2] + w * 0.44;
       dSeed[i * 3]     = (i * 1.37) % 6.283;
       dSeed[i * 3 + 1] = 0.6 + ((i * 0.29) % 0.9);
-      dSeed[i * 3 + 2] = 0.5 + ((i * 0.43) % 0.8);
+      dSeed[i * 3 + 2] = 0.45 + ((i * 0.43) % 0.65);
     }
     const dustGeo = new T.BufferGeometry();
     dustGeo.setAttribute('position', new T.BufferAttribute(dPos, 3));
@@ -607,7 +608,7 @@
 
         dustUniforms.uTime.value = blocked ? 1.2 : clock;
         dustUniforms.uColor.value.copy(sunCol).lerp(new T.Color(0xfff6dc), 0.35);
-        dustUniforms.uOpacity.value = Math.min(0.42, gain * 3.8);
+        dustUniforms.uOpacity.value = Math.min(0.24, gain * 2.2);
         dustUniforms.uDpr.value = dpr || 1;
 
         /* Align shaft tilt subtly with live sun X/Y so beams follow Morning -> Dusk arc */
@@ -797,6 +798,71 @@
     const slate = mat(0x626674);
     const horn = mat(0x302d29);
 
+    /* Batch static sub-geometries by (parent, material) to cut ~76 bird draw calls down to ~11 */
+    const partBuckets = new Map();
+    const tmpM4 = new T.Matrix4();
+    const tmpQ = new T.Quaternion();
+    const tmpPosB = new T.Vector3();
+    const tmpScB = new T.Vector3();
+    const upAxis = new T.Vector3(0, 1, 0);
+
+    function pushPartGeo(parent, material, geo) {
+      let byMat = partBuckets.get(parent);
+      if (!byMat) { byMat = new Map(); partBuckets.set(parent, byMat); }
+      let list = byMat.get(material);
+      if (!list) { list = []; byMat.set(material, list); }
+      list.push(geo);
+    }
+
+    function mergeBakedGeos(geos) {
+      let totalVerts = 0;
+      let totalIdx = 0;
+      for (let g = 0; g < geos.length; g++) {
+        const geo = geos[g];
+        const pos = geo.attributes.position;
+        totalVerts += pos.count;
+        totalIdx += geo.index ? geo.index.count : pos.count;
+      }
+      const positions = new Float32Array(totalVerts * 3);
+      const normals = new Float32Array(totalVerts * 3);
+      const indices = new Uint32Array(totalIdx);
+      let vOff = 0;
+      let iOff = 0;
+      for (let g = 0; g < geos.length; g++) {
+        const geo = geos[g];
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+        const pos = geo.attributes.position;
+        const nrm = geo.attributes.normal;
+        positions.set(pos.array, vOff * 3);
+        normals.set(nrm.array, vOff * 3);
+        if (geo.index) {
+          const idx = geo.index.array;
+          for (let k = 0; k < idx.length; k++) indices[iOff++] = idx[k] + vOff;
+        } else {
+          for (let k = 0; k < pos.count; k++) indices[iOff++] = vOff + k;
+        }
+        vOff += pos.count;
+        geo.dispose();
+      }
+      const merged = new T.BufferGeometry();
+      merged.setAttribute('position', new T.BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new T.BufferAttribute(normals, 3));
+      merged.setIndex(new T.BufferAttribute(indices, 1));
+      return merged;
+    }
+
+    function flushPartBuckets() {
+      partBuckets.forEach((byMat, parent) => {
+        byMat.forEach((geos, material) => {
+          const mesh = new T.Mesh(mergeBakedGeos(geos), material);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          parent.add(mesh);
+        });
+      });
+      partBuckets.clear();
+    }
+
     bird.add(body);
     body.position.y = 0.059;
     body.add(head, tail);
@@ -804,22 +870,24 @@
     tail.position.set(0, 0, -0.043);
 
     function lobe(parent, material, x, y, z, sx, sy, sz) {
-      const part = new T.Mesh(new T.SphereGeometry(1, 18, 12), material);
-      part.scale.set(sx, sy, sz);
-      part.position.set(x, y, z);
-      part.castShadow = true;
-      part.receiveShadow = true;
-      parent.add(part);
-      return part;
+      const geo = new T.SphereGeometry(1, 16, 10);
+      tmpPosB.set(x, y, z);
+      tmpQ.identity();
+      tmpScB.set(sx, sy, sz);
+      tmpM4.compose(tmpPosB, tmpQ, tmpScB);
+      geo.applyMatrix4(tmpM4);
+      pushPartGeo(parent, material, geo);
     }
     function shaft(parent, a, b, r, material) {
       const delta = new T.Vector3().subVectors(b, a);
-      const mesh = new T.Mesh(new T.CylinderGeometry(r * 0.65, r, delta.length(), 7), material);
-      mesh.position.copy(a).lerp(b, 0.5);
-      mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize());
-      mesh.castShadow = true;
-      parent.add(mesh);
-      return mesh;
+      const len = delta.length();
+      const geo = new T.CylinderGeometry(r * 0.65, r, len, 7);
+      tmpPosB.copy(a).lerp(b, 0.5);
+      tmpQ.setFromUnitVectors(upAxis, delta.normalize());
+      tmpScB.set(1, 1, 1);
+      tmpM4.compose(tmpPosB, tmpQ, tmpScB);
+      geo.applyMatrix4(tmpM4);
+      pushPartGeo(parent, material, geo);
     }
     const v = (x, y, z) => new T.Vector3(x, y, z);
     function feather(parent, root, tip, width, material, lift) {
@@ -850,10 +918,7 @@
       geo.setIndex(indices);
       geo.computeVertexNormals();
       material.side = T.DoubleSide;
-      const mesh = new T.Mesh(geo, material);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
+      pushPartGeo(parent, material, geo);
     }
 
     lobe(body, ivory, 0, 0, 0, 0.027, 0.030, 0.055);
@@ -866,11 +931,10 @@
       lobe(head, ivory, side * 0.018, 0.007, 0.008, 0.0036, 0.0029, 0.016);
       lobe(head, horn, side * 0.020, 0.004, 0.010, 0.0033, 0.0035, 0.0035);
     }
-    const bill = new T.Mesh(new T.ConeGeometry(0.0055, 0.023, 9), horn);
-    bill.rotation.x = Math.PI / 2;
-    bill.position.set(0, 0.001, 0.032);
-    bill.castShadow = true;
-    head.add(bill);
+    const billGeo = new T.ConeGeometry(0.0055, 0.023, 9);
+    billGeo.rotateX(Math.PI / 2);
+    billGeo.translate(0, 0.001, 0.032);
+    pushPartGeo(head, horn, billGeo);
 
     for (let i = -3; i <= 3; i++) {
       feather(tail, v(0.0015 * i, 0, 0), v(i * 0.004, -0.006, -0.080 + Math.abs(i) * 0.005), 0.0039, Math.abs(i) === 3 ? ivory : charcoal, 0.002);
@@ -901,6 +965,7 @@
       }
       shaft(legs, ankle, v(sign * 0.014, 0, -0.009), 0.0007, horn);
     }
+    flushPartBuckets();
 
     /* Realistic Kyoto white wagtail scale slightly lifted for architectural camera readability */
     bird.scale.setScalar(1.32);
@@ -1501,6 +1566,7 @@
       return {
         enabled: false,
         samples: 0,
+        getStats() { return null; },
         resize() {},
         render(scene, camera) {
           renderer.render(scene, camera);
@@ -1528,6 +1594,7 @@
       return {
         enabled: false,
         samples: 0,
+        getStats() { return null; },
         resize() {},
         render(scene, camera) {
           renderer.render(scene, camera);
@@ -1536,16 +1603,105 @@
       };
     }
 
-    const postScene = new T.Scene();
+    // Half-resolution occlusion sky mask + radial crepuscular ray buffer (3d-sky-rays)
+    const skyMaskRT = new T.WebGLRenderTarget(1, 1, {
+      type: T.UnsignedByteType,
+      format: T.RGBAFormat,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    const skyRayRT = new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType,
+      format: T.RGBAFormat,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+    const occluderMat = new T.MeshBasicMaterial({ color: 0x000000, side: T.DoubleSide });
+    const whiteBg = new T.Color(0xffffff);
+
+    const rayScene = new T.Scene();
     const postCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const rayUniforms = {
+      tSkyMask: { value: skyMaskRT.texture },
+      uSunUv: { value: new T.Vector2(0.5, 0.8) },
+      uAspect: { value: 1.6 },
+      uDensity: { value: 0.88 },
+      uDecay: { value: 0.945 },
+    };
+    const rayMat = new T.ShaderMaterial({
+      uniforms: rayUniforms,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: [
+        'precision highp float;',
+        'uniform sampler2D tSkyMask;',
+        'uniform vec2 uSunUv;',
+        'uniform float uAspect, uDensity, uDecay;',
+        'varying vec2 vUv;',
+        'float hash12(vec2 p){',
+        '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
+        '}',
+        'void main(){',
+        '  const int SAMPLES = 32;',
+        '  vec2 delta = (vUv - uSunUv) * (uDensity / float(SAMPLES));',
+        '  float jitter = hash12(gl_FragCoord.xy);',
+        '  vec2 coord = vUv - delta * jitter;',
+        '  float sum = 0.0;',
+        '  float wSum = 0.0;',
+        '  float w = 1.0;',
+        '  for (int i = 0; i < SAMPLES; i++) {',
+        '    coord -= delta;',
+        '    float inside = step(0.0, coord.x) * step(coord.x, 1.0) * step(0.0, coord.y) * step(coord.y, 1.0);',
+        '    float sky = texture2D(tSkyMask, clamp(coord, 0.0, 1.0)).r * inside;',
+        '    sum += sky * w;',
+        '    wSum += w;',
+        '    w *= uDecay;',
+        '  }',
+        '  float shaft = sum / max(wSum, 1e-4);',
+        '  vec2 ad = (vUv - uSunUv) * vec2(uAspect, 1.0);',
+        '  float radial = exp(-dot(ad, ad) * 1.45);',
+        '  gl_FragColor = vec4(vec3(shaft * radial), 1.0);',
+        '}',
+      ].join('\n'),
+    });
+    const rayQuad = new T.Mesh(new T.PlaneGeometry(2, 2), rayMat);
+    rayQuad.frustumCulled = false;
+    rayScene.add(rayQuad);
+
+    const postScene = new T.Scene();
+    const zeroRects = [
+      new T.Vector4(0, 0, 0, 0),
+      new T.Vector4(0, 0, 0, 0),
+      new T.Vector4(0, 0, 0, 0),
+      new T.Vector4(0, 0, 0, 0),
+    ];
     const postUniforms = {
       tDiffuse: { value: rt.texture },
-      uExposure: { value: cfg.exposure != null ? cfg.exposure : 0.92 },
+      tSkyRays: { value: skyRayRT.texture },
+      tSkyMask: { value: skyMaskRT.texture },
+      uTexelSize: { value: new T.Vector2(1 / 1280, 1 / 720) },
+      uExposure: { value: cfg.exposure != null ? cfg.exposure : 0.94 },
       uVignette: { value: 0.0 },
+      uUnsharp: { value: 0.08 },
       uDither: { value: 0.003 },
       uFocusBlur: { value: 0.0 },
       uFocusCenter: { value: new T.Vector2(0.5, 0.5) },
-      uTexel: { value: new T.Vector2(1 / 1280, 1 / 720) },
+      uRayStrength: { value: 0.0 },
+      uRayColor: { value: new T.Color(0xffe7ba) },
+      uGlassEnabled: { value: 0.0 },
+      uGlassViewport: { value: new T.Vector2(1440, 900) },
+      uGlassRects: { value: zeroRects },
+      uGlassContact: { value: new T.Vector4(0.5, 0.5, 0, 0) },
+      uRainClock: { value: 0.0 },
+      uRainMix: { value: 0.0 },
     };
     const postMat = new T.ShaderMaterial({
       uniforms: postUniforms,
@@ -1561,13 +1717,12 @@
       ].join('\n'),
       fragmentShader: [
         'precision highp float;',
-        'uniform sampler2D tDiffuse;',
-        'uniform float uExposure;',
-        'uniform float uVignette;',
-        'uniform float uDither;',
-        'uniform float uFocusBlur;',
-        'uniform vec2 uFocusCenter;',
-        'uniform vec2 uTexel;',
+        'uniform sampler2D tDiffuse, tSkyRays, tSkyMask;',
+        'uniform vec2 uTexelSize, uGlassViewport, uFocusCenter;',
+        'uniform float uExposure, uVignette, uUnsharp, uDither, uFocusBlur;',
+        'uniform float uRayStrength, uGlassEnabled, uRainClock, uRainMix;',
+        'uniform vec3 uRayColor;',
+        'uniform vec4 uGlassRects[4], uGlassContact;',
         'varying vec2 vUv;',
         'vec3 aces(vec3 x) {',
         '  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);',
@@ -1582,31 +1737,227 @@
         '  p3 += dot(p3, p3.yzx + 33.33);',
         '  return fract((p3.x + p3.y) * p3.z);',
         '}',
-        'void main() {',
-        '  vec3 col = max(vec3(0.0), texture2D(tDiffuse, vUv).rgb);',
-        '  // Photographic shallow-focus bokeh around inspected artifact (0 extra taps when idle)',
-        '  if (uFocusBlur > 0.005) {',
-        '    vec2 df = vUv - uFocusCenter;',
-        '    df.x *= uTexel.y / max(uTexel.x, 1e-6);',
-        '    float coc = smoothstep(0.18, 0.62, length(df)) * uFocusBlur;',
-        '    if (coc > 0.008) {',
-        '      vec2 rad = uTexel * (coc * 6.5);',
-        '      vec3 acc = col;',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
-        '      acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
-        '      col = mix(col, acc / 7.0, clamp(coc * 1.15, 0.0, 0.92));',
+        '/* MengTo/Skills refract-rain-glass: IOR 1.46 curved glass capsule refraction (lens.glsl) */',
+        'vec2 glassRay(vec2 uv, out float face, out float returnLight, out vec2 reflectedUV, out vec2 highlights) {',
+        '  face = 0.0; returnLight = 0.0; reflectedUV = uv; highlights = vec2(0.0);',
+        '  float aa = max(0.20, 0.5 * fwidth(uv.y) * uGlassViewport.y);',
+        '  vec2 px = uv * uGlassViewport;',
+        '  for (int i = 0; i < 4; i++) {',
+        '    vec4 rect = uGlassRects[i];',
+        '    vec2 halfSize = rect.zw;',
+        '    float radius = min(halfSize.x, halfSize.y);',
+        '    if (radius < 2.0) continue;',
+        '    vec2 local = px - rect.xy;',
+        '    if (any(greaterThan(abs(local), halfSize))) continue;',
+        '    vec2 spine = max(halfSize - vec2(radius), vec2(0.0));',
+        '    vec2 edge = local - clamp(local, -spine, spine);',
+        '    float dist = length(edge);',
+        '    float inset = radius - dist;',
+        '    if (inset <= 0.0) continue;',
+        '    float lip = clamp(radius * 0.52, 7.0, 14.0);',
+        '    float shoulder = clamp(1.0 - inset / lip, 0.0, 1.0);',
+        '    vec2 lightPoint = (uGlassContact.xy * 2.0 - 1.0) * halfSize;',
+        '    vec2 delta = local - lightPoint;',
+        '    float reach = radius * 1.15;',
+        '    float nearTouch = (uGlassContact.z == float(i + 1)) ? exp(-dot(delta, delta) / (reach * reach)) : 0.0;',
+        '    float press = nearTouch * uGlassContact.w;',
+        '    vec2 outward = edge / max(dist, 0.0001);',
+        '    float slope = shoulder * shoulder * (2.30 - 1.31 * shoulder);',
+        '    vec3 normal = vec3(outward * slope, sqrt(max(0.001, 1.0 - slope * slope)));',
+        '    normal.xy = normal.xy * (1.0 - 0.23 * press) - delta / reach * 0.34 * press;',
+        '    normal = normalize(normal);',
+        '    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.46);',
+        '    float coverage = smoothstep(0.0, 2.0 * aa, inset);',
+        '    float thickness = lip * (1.92 + 0.36 * nearTouch - 0.30 * press);',
+        '    vec2 offset = thickness * ray.xy / max(0.15, -ray.z);',
+        '    float fresnel = 0.04 + 0.96 * pow(1.0 - normal.z, 5.0);',
+        '    float band = exp(-pow(abs(inset - 1.40) / 0.90, 2.0));',
+        '    float inner = exp(-pow(abs(inset - 3.0) / 1.45, 2.0));',
+        '    vec2 light = normalize(vec2(-0.56, 0.83) + 0.34 * nearTouch * lightPoint / max(halfSize, vec2(1.0)));',
+        '    float incidence = dot(outward, light);',
+        '    float key = pow(max(0.0, incidence), 3.0);',
+        '    float reverse = pow(max(0.0, -incidence), 5.0);',
+        '    highlights = coverage * vec2(',
+        '      band * (0.018 + 0.22 * key + 0.14 * reverse + 0.14 * nearTouch) + inner * (0.040 * reverse + 0.032 * nearTouch),',
+        '      inner * (0.020 + 0.070 * key) + band * 0.042 * (1.0 - abs(incidence))',
+        '    );',
+        '    face = coverage * smoothstep(0.25, lip * 0.48, inset);',
+        '    returnLight = coverage * shoulder * (0.10 + fresnel * 0.32 + 0.07 * band);',
+        '    reflectedUV = clamp(uv + outward * (3.0 + lip * (1.0 + shoulder)) / uGlassViewport, 0.0, 1.0);',
+        '    return clamp(uv + offset * coverage / uGlassViewport, 0.0, 1.0);',
+        '  }',
+        '  return uv;',
+        '}',
+        '/* MengTo/Skills refract-rain-glass: curved-lip raindrops, splash & surface-tension necks (water.glsl) */',
+        'float dropSeed(float k) { return fract(sin(k * 11.73 + 1.41) * 2354.83); }',
+        'float rimHeight(float x, float flatWidth, float radius) {',
+        '  float run = max(0.0, abs(x) - flatWidth);',
+        '  return sqrt(max(0.0, radius * radius - run * run));',
+        '}',
+        'vec2 wetPearl(vec2 p, vec2 radii) {',
+        '  vec2 q = p / max(radii, vec2(0.05));',
+        '  float d = length(q);',
+        '  float aa = 0.58 / max(0.15, min(radii.x, radii.y));',
+        '  float body = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);',
+        '  float edge = 1.0 - smoothstep(0.94, 1.0 + aa * 1.6, d);',
+        '  float catchlight = exp(-11.0 * dot(q - vec2(-0.31, 0.39), q - vec2(-0.31, 0.39)));',
+        '  float foot = exp(-18.0 * pow(abs(q.y + 0.61), 2.0)) * exp(-1.8 * q.x * q.x);',
+        '  return vec2(edge * (0.28 + 0.48 * smoothstep(0.28, 1.0, d)),',
+        '              body * (0.10 + 0.64 * foot + 1.32 * catchlight + 0.27 * smoothstep(0.66, 0.96, d)));',
+        '}',
+        'vec2 sprayDrop(vec2 p, vec2 v, float size) {',
+        '  vec2 trail = v * 0.011;',
+        '  float along = clamp(dot(p, trail) / max(0.001, dot(trail, trail)), -0.5, 0.5);',
+        '  return wetPearl(p - trail * along, vec2(size)) / (1.0 + 0.13 * length(trail));',
+        '}',
+        'void glassShower(vec2 px, inout vec3 color) {',
+        '  if (uRainMix < 0.003) return;',
+        '  for (int i = 0; i < 4; i++) {',
+        '    vec4 box = uGlassRects[i];',
+        '    vec2 p = px - box.xy;',
+        '    if (box.w < 2.0 || abs(p.x) > box.z + 15.0 || p.y > box.w + 84.0 || p.y < -box.w - 52.0) continue;',
+        '    vec2 shine = vec2(0.0);',
+        '    float span = max(0.0, box.z - box.w);',
+        '    float top = rimHeight(p.x, span, box.w);',
+        '    float exposed = 1.0 - smoothstep(box.z - 4.0, box.z, abs(p.x));',
+        '    float line = p.y - top;',
+        '    float film = 0.24 + 0.12 * sin(0.22 * p.x + uRainClock * 1.15 + float(i));',
+        '    float lanes = clamp(floor(box.z / 18.0 + 0.5), 4.0, 9.0);',
+        '    for (int j = 0; j < 9; j++) {',
+        '      if (float(j) >= lanes) break;',
+        '      float seed = 17.0 * float(i) + float(j) + 1.0;',
+        '      float period = 1.84 + 0.86 * dropSeed(seed);',
+        '      float u = uRainClock / period + fract(0.61803 * float(j) + 0.36 * float(i) + 0.14 * dropSeed(seed));',
+        '      float k = seed * 53.0 + floor(u);',
+        '      float dt = fract(u) * period - 0.175;',
+        '      float x = ((float(j) + 0.08 + 0.84 * dropSeed(k + 5.0)) / lanes * 2.0 - 1.0) * (span + 0.79 * box.w);',
+        '      float y = rimHeight(x, span, box.w);',
+        '      vec2 hit = p - vec2(x, y);',
+        '      if (abs(hit.x) > 32.0) continue;',
+        '      float size = 0.78 + 0.44 * dropSeed(k + 8.0);',
+        '      if (dt < 0.0) {',
+        '        float h = -dt * 655.0;',
+        '        vec2 q = hit - vec2(0.12 * hit.y, h);',
+        '        float streak = exp(-1.46 * q.x * q.x) * smoothstep(-4.0, 1.0, q.y) * (1.0 - smoothstep(0.0, 28.0, q.y));',
+        '        shine += vec2(0.42, 0.74) * streak;',
+        '        continue;',
+        '      }',
+        '      if (dt < 0.43) {',
+        '        float life = dt / 0.43;',
+        '        float fade = 1.0 - smoothstep(0.21, 1.0, life);',
+        '        float wave = length(vec2(hit.x, line * 4.2));',
+        '        float ring = exp(-0.58 * pow(abs(wave - 16.0 * (1.0 - exp(-6.0 * life))), 2.0));',
+        '        shine += vec2(0.30, 0.60) * ring * fade * exposed * smoothstep(0.0, 0.025, dt);',
+        '        shine.y += 0.86 * exp(-0.12 * dot(hit, hit) - dt * 21.0);',
+        '        for (int n = 0; n < 3; n++) {',
+        '          float a = float(n);',
+        '          float salt = dropSeed(k + 2.7 * a);',
+        '          vec2 v = vec2((a - 1.15) * 34.0 + 11.0 * salt, (58.0 + 48.0 * salt) * size);',
+        '          vec2 loc = dt * (v - vec2(0.0, 336.0 * dt));',
+        '          float str = fade * smoothstep(-1.0, 2.0, loc.y);',
+        '          shine += sprayDrop(hit - loc, v - vec2(0.0, 672.0 * dt), (0.76 + 0.52 * salt) * size) * str;',
+        '        }',
+        '      }',
+        '      float age = dt / (period - 0.175);',
+        '      float release = 0.34 + 0.13 * dropSeed(k + 4.0);',
+        '      float gather = smoothstep(0.0, release, age);',
+        '      float slide = smoothstep(release, release + 0.245, age);',
+        '      float weight = smoothstep(0.68, 0.89, age);',
+        '      float drain = smoothstep(0.85, 0.94, age);',
+        '      float lateral = x + (dropSeed(k + 7.0) - 0.5) * 8.5 * gather - 2.0 * slide;',
+        '      float rim = rimHeight(lateral, span, box.w);',
+        '      float dx = p.x - lateral;',
+        '      float volume = smoothstep(0.0, 0.052, age) * (1.0 - smoothstep(release, release + 0.11, age));',
+        '      film += volume * exp(-dx * dx / (18.0 + 54.0 * gather));',
+        '      vec2 cap = vec2(2.3 + 4.6 * gather, 1.00 + 1.48 * gather) * size;',
+        '      shine += volume * wetPearl(vec2(dx, line - 0.32 * gather), cap) * exposed;',
+        '      if (age < release || abs(dx) > 9.0) continue;',
+        '      float fall = max(0.0, age - 0.89) / 0.11;',
+        '      float elongation = sin(3.14159 * slide);',
+        '      float beadY = mix(rim, -rim, slide) - 1.7 * slide - 2.2 * weight - 68.0 * fall * fall;',
+        '      vec2 q = vec2(dx + 1.3 * fall, p.y - beadY);',
+        '      vec2 radii = size * vec2(2.05 + 0.80 * weight - 0.72 * elongation, 2.30 + 1.50 * weight + 2.35 * elongation + 2.15 * fall);',
+        '      float flow = smoothstep(0.0, 0.13, slide) * (1.0 - smoothstep(0.92, 1.0, age));',
+        '      float ribbon = smoothstep(0.0, 4.0, q.y) * (1.0 - smoothstep(4.0, 18.0, q.y));',
+        '      shine += vec2(0.30, 0.38) * ribbon * exp(-0.89 * dx * dx) * elongation;',
+        '      float neck = 1.0 - smoothstep(0.83, 0.935, age);',
+        '      float join = smoothstep(-0.5, 1.0, q.y) * (1.0 - smoothstep(-0.55, 1.55, p.y + rim));',
+        '      shine += vec2(0.48, 0.58) * join * exp(-dx * dx / (0.09 + 3.6 * neck)) * neck;',
+        '      shine += wetPearl(q, radii) * flow * (0.94 - 0.52 * elongation);',
+        '      shine += wetPearl(vec2(dx, p.y + rim), vec2(2.50, 1.28)) * drain * (1.0 - smoothstep(0.94, 1.0, age));',
         '    }',
+        '    float level = line - 0.88 * min(1.5, film);',
+        '    shine += exposed * min(1.0, film) * vec2(0.50 * exp(-0.94 * abs(level + 1.32)), 0.76 * exp(-1.39 * abs(level)));',
+        '    color = mix(color, vec3(0.016, 0.042, 0.056), uRainMix * min(0.80, shine.x));',
+        '    color = mix(color, vec3(0.95, 0.98, 0.97), uRainMix * (1.0 - exp(-1.45 * shine.y)));',
+        '  }',
+        '}',
+        'void main() {',
+        '  float face = 0.0; float retLight = 0.0;',
+        '  vec2 reflUv = vUv; vec2 glassHi = vec2(0.0);',
+        '  vec2 sampleUv = vUv;',
+        '  bool inGlass = false;',
+        '  if (uGlassEnabled > 0.5) {',
+        '    sampleUv = glassRay(vUv, face, retLight, reflUv, glassHi);',
+        '    inGlass = (face > 0.001 || retLight > 0.001 || (glassHi.x + glassHi.y) > 0.001);',
+        '  }',
+        '  vec3 col;',
+        '  if (inGlass) {',
+        '    vec2 d = (sampleUv - vUv) * 0.038;',
+        '    col = vec3(',
+        '      texture2D(tDiffuse, clamp(sampleUv + d, 0.0, 1.0)).r,',
+        '      texture2D(tDiffuse, sampleUv).g,',
+        '      texture2D(tDiffuse, clamp(sampleUv - d, 0.0, 1.0)).b',
+        '    );',
+        '    vec3 reflCol = texture2D(tDiffuse, reflUv).rgb;',
+        '    col = mix(col, reflCol, retLight);',
+        '    col = mix(col, col * vec3(0.68, 0.74, 0.70), face * 0.58);',
+        '  } else {',
+        '    col = max(vec3(0.0), texture2D(tDiffuse, vUv).rgb);',
+        '    // Photographic shallow-focus bokeh around inspected artifact (0 extra taps when idle)',
+        '    if (uFocusBlur > 0.005) {',
+        '      vec2 df = vUv - uFocusCenter;',
+        '      df.x *= uTexelSize.y / max(uTexelSize.x, 1e-6);',
+        '      float coc = smoothstep(0.18, 0.62, length(df)) * uFocusBlur;',
+        '      if (coc > 0.008) {',
+        '        vec2 rad = uTexelSize * (coc * 6.5);',
+        '        vec3 acc = col;',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-1.0,  0.0) * rad, 0.002, 0.998)).rgb);',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5,  0.866) * rad, 0.002, 0.998)).rgb);',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2( 0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
+        '        acc += max(vec3(0.0), texture2D(tDiffuse, clamp(vUv + vec2(-0.5, -0.866) * rad, 0.002, 0.998)).rgb);',
+        '        col = mix(col, acc / 7.0, clamp(coc * 1.15, 0.0, 0.92));',
+        '      }',
+        '    } else if (uUnsharp > 0.001) {',
+        '      vec3 blur = 0.25 * (',
+        '        texture2D(tDiffuse, vUv + vec2(uTexelSize.x, 0.0)).rgb +',
+        '        texture2D(tDiffuse, vUv - vec2(uTexelSize.x, 0.0)).rgb +',
+        '        texture2D(tDiffuse, vUv + vec2(0.0, uTexelSize.y)).rgb +',
+        '        texture2D(tDiffuse, vUv - vec2(0.0, uTexelSize.y)).rgb',
+        '      );',
+        '      col = max(vec3(0.0), col + (col - blur) * uUnsharp);',
+        '    }',
+        '  }',
+        '  // Composite occlusion-aware 3d-sky-rays in linear HDR BEFORE ACES (attenuate on foreground solids)',
+        '  if (uRayStrength > 0.002) {',
+        '    float rayAmt = texture2D(tSkyRays, sampleUv).r;',
+        '    float skyVis = texture2D(tSkyMask, sampleUv).r;',
+        '    col += uRayColor * rayAmt * uRayStrength * mix(0.24, 1.0, skyVis);',
         '  }',
         '  // Apply subtle vignette in linear HDR BEFORE ACES so highlights never clip flat',
         '  vec2 q = vUv - 0.5;',
         '  float vig = clamp(1.0 - dot(q, q) * 1.32, 0.0, 1.0);',
-        '  col *= mix(1.0, 0.76 + 0.24 * vig, uVignette);',
+        '  col *= mix(1.0, 0.72 + 0.28 * vig, uVignette);',
         '  col = aces(col * uExposure);',
         '  col = linearToSrgb(col);',
+        '  if (inGlass) {',
+        '    col = col * (1.0 - glassHi.y * 0.55) + vec3(0.95, 0.94, 0.88) * glassHi.x;',
+        '  }',
+        '  if (uGlassEnabled > 0.5 && uRainMix > 0.003) {',
+        '    glassShower(vUv * uGlassViewport, col);',
+        '  }',
         '  // +-0.0015 hash dither after sRGB encode removes 8-bit dark-wall banding',
         '  col += (hash12(gl_FragCoord.xy) - 0.5) * uDither;',
         '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
@@ -1624,18 +1975,35 @@
 
     let curW = 1;
     let curH = 1;
+    let lastSceneCalls = 0;
+    let lastSceneTriangles = 0;
+    const tmpSunWorld = new T.Vector3();
+    const tmpSunDir = new T.Vector3();
+    const tmpCamFwd = new T.Vector3();
+    const tmpNdc = new T.Vector3();
 
     return {
       enabled: true,
       samples: desiredSamples,
-      resize(physW, physH) {
+      getStats() {
+        return { calls: lastSceneCalls, triangles: lastSceneTriangles };
+      },
+      resize(physW, physH, cssW, cssH) {
         const w = Math.max(1, Math.round(physW));
         const h = Math.max(1, Math.round(physH));
+        if (cssW && cssH) {
+          postUniforms.uGlassViewport.value.set(cssW, cssH);
+          rayUniforms.uAspect.value = cssW / Math.max(1, cssH);
+        }
         if (w === curW && h === curH) return;
         curW = w;
         curH = h;
         rt.setSize(w, h);
-        postUniforms.uTexel.value.set(1 / w, 1 / h);
+        const hw = Math.max(1, w >> 1);
+        const hh = Math.max(1, h >> 1);
+        skyMaskRT.setSize(hw, hh);
+        skyRayRT.setSize(hw, hh);
+        postUniforms.uTexelSize.value.set(1 / w, 1 / h);
       },
       render(scene, camera, frameOpts) {
         const f = frameOpts || {};
@@ -1647,13 +2015,99 @@
         } else {
           postUniforms.uFocusCenter.value.set(0.5, 0.5);
         }
+
+        // 1. Primary 3D Scene Pass -> HalfFloat MSAA HDR target
         renderer.setRenderTarget(rt);
         renderer.render(scene, camera);
+        lastSceneCalls = renderer.info.render.calls;
+        lastSceneTriangles = renderer.info.render.triangles;
+
+        // 2. Occlusion-Aware 3d-sky-rays Pass (skipped cleanly when sun is behind camera, night, or heavy rain)
+        let rayStrength = 0;
+        const skyRayCfg = f.skyRays;
+        if (skyRayCfg && skyRayCfg.strength > 0.004 && skyRayCfg.sunPos) {
+          tmpSunDir.copy(skyRayCfg.sunPos).normalize();
+          camera.getWorldDirection(tmpCamFwd);
+          const facing = tmpSunDir.dot(tmpCamFwd);
+          if (facing > 0.08) {
+            tmpSunWorld.copy(camera.position).addScaledVector(tmpSunDir, 42);
+            tmpNdc.copy(tmpSunWorld).project(camera);
+            if (tmpNdc.z < 1.0 && Math.abs(tmpNdc.x) < 1.8 && Math.abs(tmpNdc.y) < 1.8) {
+              const edgeFade = (1 - Math.max(0, (Math.abs(tmpNdc.x) - 0.95) / 0.85))
+                * (1 - Math.max(0, (Math.abs(tmpNdc.y) - 0.95) / 0.85))
+                * Math.min(1, (facing - 0.08) / 0.28);
+              rayStrength = skyRayCfg.strength * Math.max(0, edgeFade);
+              if (rayStrength > 0.004) {
+                rayUniforms.uSunUv.value.set(tmpNdc.x * 0.5 + 0.5, tmpNdc.y * 0.5 + 0.5);
+                if (skyRayCfg.color) postUniforms.uRayColor.value.copy(skyRayCfg.color);
+                const hideList = skyRayCfg.hide || [];
+                const prevVis = [];
+                for (let i = 0; i < hideList.length; i++) {
+                  const obj = hideList[i];
+                  prevVis.push(obj ? obj.visible : false);
+                  if (obj) obj.visible = false;
+                }
+                const prevBg = scene.background;
+                const prevFog = scene.fog;
+                const prevOverride = scene.overrideMaterial;
+                const prevAutoShadow = renderer.shadowMap.autoUpdate;
+                const prevShadowEn = renderer.shadowMap.enabled;
+                scene.background = whiteBg;
+                scene.fog = null;
+                scene.overrideMaterial = occluderMat;
+                renderer.shadowMap.enabled = false;
+                renderer.shadowMap.autoUpdate = false;
+
+                renderer.setRenderTarget(skyMaskRT);
+                renderer.render(scene, camera);
+
+                scene.background = prevBg;
+                scene.fog = prevFog;
+                scene.overrideMaterial = prevOverride;
+                renderer.shadowMap.enabled = prevShadowEn;
+                renderer.shadowMap.autoUpdate = prevAutoShadow;
+                for (let i = 0; i < hideList.length; i++) {
+                  if (hideList[i]) hideList[i].visible = prevVis[i];
+                }
+
+                renderer.setRenderTarget(skyRayRT);
+                renderer.render(rayScene, postCam);
+              }
+            }
+          }
+        }
+        postUniforms.uRayStrength.value = rayStrength;
+
+        // 3. GPU refract-rain-glass HUD capsule parameters
+        const gHud = f.glassHud;
+        if (gHud && gHud.enabled && gHud.rects) {
+          postUniforms.uGlassEnabled.value = 1.0;
+          for (let i = 0; i < 4; i++) {
+            const r = gHud.rects[i];
+            if (r) postUniforms.uGlassRects.value[i].set(r[0], r[1], r[2], r[3]);
+            else postUniforms.uGlassRects.value[i].set(0, 0, 0, 0);
+          }
+          if (gHud.contact) {
+            postUniforms.uGlassContact.value.set(gHud.contact[0], gHud.contact[1], gHud.contact[2], gHud.contact[3]);
+          }
+          postUniforms.uRainClock.value = gHud.clock || 0;
+          postUniforms.uRainMix.value = gHud.rainMix || 0;
+        } else {
+          postUniforms.uGlassEnabled.value = 0.0;
+          postUniforms.uRainMix.value = 0.0;
+        }
+
+        // 4. Final Linear HDR -> ACES -> sRGB -> Glass Specular/Rain -> Dither pass
         renderer.setRenderTarget(null);
         renderer.render(postScene, postCam);
       },
       dispose() {
         rt.dispose();
+        skyMaskRT.dispose();
+        skyRayRT.dispose();
+        occluderMat.dispose();
+        rayQuad.geometry.dispose();
+        rayMat.dispose();
         postQuad.geometry.dispose();
         postMat.dispose();
       },

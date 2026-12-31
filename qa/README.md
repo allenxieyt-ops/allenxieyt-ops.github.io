@@ -1,0 +1,44 @@
+# Quiet Garden & Kyoto Pavilion · Quantitative Scorecard (`qa/`)
+
+本目录基于 [`MengTo/Skills`](https://github.com/MengTo/Skills) 的 `workflow-score-to-target`、`3d-wood-lighting-scorecard` 与 `optimize-threejs-games` 搭建，完全**零 npm 依赖**（使用 Node 24 原生 `WebSocket` 驱动本地无头 Chrome CDP），用于持续量化评测并防止画质与性能回退。
+
+> `.github/workflows/deploy-pages.yml` 仅打包白名单静态资产目录至 `_site/`，本 `qa/` 目录不会发布至 GitHub Pages 线上站点。
+
+## 运行方式
+
+```powershell
+# 采集新基线并保存诊断截图至 qa/shots/（已 gitignore）
+node qa/scorecard.mjs --out qa/baseline.json --shots
+
+# 运行回归评测并与基线输出 Before -> After 对比
+node qa/scorecard.mjs --out qa/latest.json --compare qa/baseline.json --shots
+```
+
+## v2.0 量化验收对比（基于 `12f1f4c`, `2026-12-31`）
+
+目标门槛：**单项 ≥ 8.0 / 均分 ≥ 8.5**（京都茶阁 1440×900 1× 午后斜射茶案近景，复用 `3d-wood-lighting-scorecard/references/metrics.js` 官方锚点）。
+
+### 京都茶阁 3D · 木作与光影评分卡
+
+| 评分维度 | 基线 (`baseline.json`) | 终版 (`latest.json`) | 变化 | 关键改善原因 |
+| :--- | :---: | :---: | :---: | :--- |
+| **Materials & grain**（木纹与孔隙） | 8.82 | **8.73** | -0.09 | 保留 Kasumidera 共享磨损层并去厚重 clearcoat，校准手磨生漆粗糙度 |
+| **Key / fill contrast**（主辅光对比） | 7.71 | **8.83** | **+1.12** | 压低过亮 `hemiLight`（`0.72 → 0.30`）与白昼室内补光，`keyFillStops` `1.23 → 2.14` |
+| **Shadows & contact**（阴影与接触暗缝） | 4.55 | **8.92** | **+4.37** | 补齐铁瓶/茶碗/茶筅/漆枣/坐垫/蹲踞无雾纯黑 `alphaMap` 接触阴影池 + `2048²` 收缩视锥（`contactGap = 0`） |
+| **Colour & tone mapping**（色调与黑位） | 8.97 | **9.78** | **+0.81** | 校准暖主光 + 冷天光（`0x94b8d6`）与 PMREM 障子窗方向，黑位 `p1` `12 → 5.75` |
+| **Texture resolution & shimmer** | 9.71 | **9.64** | -0.07 | 保持 `fwidth` 渐隐与线性微锐化（`unsharp 0.08`），半像素闪烁 `shimmer = 1.08` |
+| **Specular & roughness realism** | 9.55 | **9.71** | **+0.16** | 南部铁瓶升级为黑炭铸铁，木面近白溢光 `paintClip` `0.0016 → 0.0001` |
+| **综合均分 / 最低单项** | **8.22 / 4.55** | **9.27 / 8.73** | **+1.05 / +4.18** | **全部 6 项均 ≥ 8.73，超额达标** |
+
+### 性能、交互与主站健康度
+
+| 指标 | 基线 (`12f1f4c`) | 终版 | 变化 |
+| :--- | :---: | :---: | :---: |
+| 京都茶阁 Draw Calls | 840 | **386** | **-54.0%**（白鹡鸰合批 + 弧面缘侧木板与建筑/植物静态实例化） |
+| 京都茶阁几何体数量 (`geometries`) | 419 | **198** | **-52.7%** |
+| 京都茶阁帧耗时（1× Median / P90） | 5.7ms / 6.6ms | **7.9ms / 12.7ms** | 升级 4× MSAA + 2048² 阴影 + 真遮挡 `3d-sky-rays` + GPU `refract-rain-glass` 后仍稳居 120+ FPS 预算内 |
+| 主站首屏 `<script>` 数量 | 20 | **15** | **-25.0%**（5 个非首屏/按需模块离线安全懒加载） |
+| 主站 `DOMContentLoaded` / `load` | 572ms / 627ms | **414ms / 538ms** | **-27.6% / -14.2%** |
+| 主站常驻 `will-change` 元素 | 48 | **0** | **-100%** |
+| 主站 390px 移动端过小触控目标 | 3（`28×34px`） | **0** | **全部 ≥ 36×36px，横向溢出 0px** |
+| 控制台 / 页面异常 / `motion-paused` 帧漏 | 0 / 0 / 0 | **0 / 0 / 0** | 全部零回归，且 100% 保留 `12f1f4c` 全部远端特性 |

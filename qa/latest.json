@@ -1,0 +1,419 @@
+{
+  "date": "2026-12-31T12:30:54.067Z",
+  "pavilion": {
+    "perf": {
+      "fps": 152,
+      "drawCalls": 386,
+      "triangles": 94198,
+      "geometries": 198,
+      "textures": 42,
+      "programs": 47,
+      "mobile": false,
+      "shadowRes": 2048,
+      "resMode": "auto",
+      "ratio": 1,
+      "hdrPost": true,
+      "hdrSamples": 4,
+      "loopActive": false,
+      "medianMs": 7.9,
+      "p90Ms": 12.7
+    },
+    "woodScore": {
+      "metrics": {
+        "clipPct": 0.0001,
+        "crushPct": 0.0093,
+        "p1": 5.75,
+        "p50": 34.75,
+        "p99": 140.75,
+        "rangeStops": 7.1924,
+        "grainContrast": 0.1214,
+        "grainAniso": 1.9881,
+        "toneVar": 0.3055,
+        "keyFillStops": 2.1402,
+        "shadeLin": 0.0128,
+        "shadowRatio": 9.2019,
+        "contactDark": 0.2202,
+        "penumbraMono": 0.8718,
+        "contactGap": 0,
+        "warmCool": 36.0801,
+        "flatRun": 0,
+        "fineStd": 6.5301,
+        "shimmer": 1.0811,
+        "sheenSpread": 3.3686,
+        "paintClip": 0.0001,
+        "hlBreakup": 0.1279
+      },
+      "items": [
+        {
+          "id": "grain",
+          "name": "Materials & grain",
+          "score": 8.73,
+          "parts": [
+            {
+              "k": "grainContrast",
+              "v": 0.1214,
+              "anchors": [
+                0.006,
+                0.022,
+                0.05
+              ],
+              "score": 10,
+              "note": "band-pass 1-8 px std / mean"
+            },
+            {
+              "k": "grainAniso",
+              "v": 1.9881,
+              "anchors": [
+                1.1,
+                1.9,
+                3.2
+              ],
+              "score": 6.2,
+              "note": "gradient energy across/along the grain axis"
+            },
+            {
+              "k": "toneVar",
+              "v": 0.3055,
+              "anchors": [
+                0.008,
+                0.035,
+                0.08
+              ],
+              "score": 10,
+              "note": "broad tonal drift (cathedral arcs, ring bands)"
+            }
+          ]
+        },
+        {
+          "id": "keyfill",
+          "name": "Key / fill contrast",
+          "score": 8.83,
+          "parts": [
+            {
+              "k": "keyFillStops",
+              "v": 2.1402,
+              "anchors": [
+                0.7,
+                1.7,
+                2.8
+              ],
+              "score": 7.2,
+              "note": "lit face vs shaded face, linear stops"
+            },
+            {
+              "k": "rangeStops",
+              "v": 7.1924,
+              "anchors": [
+                3,
+                5,
+                7
+              ],
+              "score": 9.29,
+              "note": "p99 / p1 whole frame, stops"
+            },
+            {
+              "k": "shadeAlive",
+              "v": 12.7593,
+              "anchors": [
+                1.5,
+                4,
+                10
+              ],
+              "score": 10,
+              "note": "shaded face linear x1000 (fill must not crush to 0)"
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Shadows & contact",
+          "score": 8.92,
+          "parts": [
+            {
+              "k": "shadowRatio",
+              "v": 9.2019,
+              "anchors": [
+                1.6,
+                3.5,
+                7
+              ],
+              "score": 10,
+              "note": "lit / shadowed surface, linear"
+            },
+            {
+              "k": "contactDark",
+              "v": 0.2202,
+              "anchors": [
+                0.75,
+                0.42,
+                0.18
+              ],
+              "score": 8.5,
+              "note": "contact strip / open surface (lower is better)"
+            },
+            {
+              "k": "penumbraMono",
+              "v": 0.8718,
+              "anchors": [
+                0.6,
+                0.8,
+                0.95
+              ],
+              "score": 7.44,
+              "note": "penumbra rises monotonically from contact"
+            },
+            {
+              "k": "contactGap",
+              "v": 0,
+              "anchors": [
+                0.3,
+                0.1,
+                0.02
+              ],
+              "score": 9.75,
+              "note": "bright sliver at base = peter-panning (lower is better)"
+            }
+          ]
+        },
+        {
+          "id": "tone",
+          "name": "Colour & tone mapping",
+          "score": 9.78,
+          "parts": [
+            {
+              "k": "clipPct",
+              "v": 0.0001,
+              "anchors": [
+                4,
+                1.2,
+                0.25
+              ],
+              "score": 9.79,
+              "note": "% of pixels with any channel >= 254 (lower is better)"
+            },
+            {
+              "k": "p1",
+              "v": 5.75,
+              "anchors": [
+                34,
+                18,
+                7
+              ],
+              "score": 9.34,
+              "note": "black point: p1 luma (lower is better)"
+            },
+            {
+              "k": "crushPct",
+              "v": 0.0093,
+              "anchors": [
+                45,
+                22,
+                8
+              ],
+              "score": 10,
+              "note": "% pixels < 2 (lower is better)"
+            },
+            {
+              "k": "warmCool",
+              "v": 36.0801,
+              "anchors": [
+                1,
+                8,
+                18
+              ],
+              "score": 10,
+              "note": "R-B in light minus shadow: warm key over cool fill"
+            },
+            {
+              "k": "flatRun",
+              "v": 0,
+              "anchors": [
+                0.5,
+                0.2,
+                0.04
+              ],
+              "score": 9.75,
+              "note": "8-bit banding share in runs of 6+ identical pixels"
+            }
+          ]
+        },
+        {
+          "id": "texture",
+          "name": "Texture resolution & shimmer",
+          "score": 9.64,
+          "parts": [
+            {
+              "k": "fineStd",
+              "v": 6.5301,
+              "anchors": [
+                0.5,
+                1.4,
+                3.2
+              ],
+              "score": 10,
+              "note": "1-px Laplacian std in levels (sharp, not blurry)"
+            },
+            {
+              "k": "shimmer",
+              "v": 1.0811,
+              "anchors": [
+                3.2,
+                1.9,
+                1.15
+              ],
+              "score": 9.28,
+              "note": "half-pixel shift diff / expected from gradient (lower is better)"
+            }
+          ]
+        },
+        {
+          "id": "spec",
+          "name": "Specular & roughness realism",
+          "score": 9.71,
+          "parts": [
+            {
+              "k": "sheenSpread",
+              "v": 3.3686,
+              "anchors": [
+                1.06,
+                1.3,
+                1.9
+              ],
+              "score": 10,
+              "note": "p95 / p25 blurred wood sheen spread"
+            },
+            {
+              "k": "paintClip",
+              "v": 0.0001,
+              "anchors": [
+                0.05,
+                0.01,
+                0.0005
+              ],
+              "score": 9.13,
+              "note": "near-white pixels in wood (lower is better)"
+            },
+            {
+              "k": "hlBreakup",
+              "v": 0.1279,
+              "anchors": [
+                0.004,
+                0.018,
+                0.045
+              ],
+              "score": 10,
+              "note": "grain texture surviving inside highlight"
+            }
+          ]
+        }
+      ],
+      "total": 9.27,
+      "min": 8.73
+    },
+    "regions": {
+      "grain": {
+        "rect": [
+          0.2280709963684422,
+          0.5782812697084045,
+          0.6345891557306477,
+          0.8232708894074692
+        ],
+        "angle": 0.29509132888492534
+      },
+      "spec": [
+        0.16316648735323552,
+        0.5437833717165315,
+        0.7327756750446925,
+        0.8939155109001031
+      ],
+      "lit": [
+        0.2810129395085701,
+        0.49554422157108935,
+        0.5091916643925976,
+        0.6275529105133546
+      ],
+      "shade": [
+        0.042974000618181074,
+        0.6571006807234715,
+        0.5081110586291292,
+        0.99
+      ],
+      "litRef": [
+        0.261273297785802,
+        0.47768296023372114,
+        0.49682552797354185,
+        0.6094700797843541
+      ],
+      "shadow": [
+        0.01,
+        0.9396174743727096,
+        0.14992093943792995,
+        0.99
+      ],
+      "contact": {
+        "p0": [
+          0.6539523919989498,
+          0.6081447381139453
+        ],
+        "p1": [
+          0.5473676258783704,
+          0.7416681562771746
+        ]
+      },
+      "wall": [
+        0.5347316460345343,
+        0.01,
+        0.7336371140423477,
+        0.01
+      ]
+    },
+    "sleepCheck": {
+      "loopActiveWhenPaused": false
+    },
+    "mobileCheck": {
+      "overflowX": 0,
+      "barHeight": 54
+    },
+    "consoleErrors": [],
+    "pageErrors": []
+  },
+  "mainSite": {
+    "desktop": {
+      "domContentLoadedMs": 414,
+      "loadMs": 538,
+      "initialScriptCount": 15,
+      "scripts": [
+        "./scripts/vendor/garden.js",
+        "./data/site-config.js",
+        "./scripts/garden-audio.js",
+        "./scripts/fire-paper-loader.js",
+        "./scripts/flashlight.js",
+        "./scripts/liquid-glass.js",
+        "./scripts/paint-ink.js",
+        "./scripts/season-split.js",
+        "./scripts/particles.js",
+        "./scripts/falling-leaves.js",
+        "./scripts/scroll-timeline.js",
+        "./scripts/app.js",
+        "./scripts/journey.js",
+        "./scripts/origami-crest.js",
+        "./scripts/ink-cursor.js"
+      ],
+      "overflowX": 0,
+      "chapterCount": 6,
+      "offscreenSleepingAtTop": 4,
+      "computedBackdropFilterEls": 10,
+      "computedWillChangeEls": 0,
+      "focusableCount": 101
+    },
+    "rafCheck": {
+      "rafCallsDuringPaused350ms": 0
+    },
+    "mobile": {
+      "overflowX": 0,
+      "smallTouchTargets": []
+    },
+    "consoleErrors": [],
+    "pageErrors": []
+  }
+}

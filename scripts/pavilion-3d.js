@@ -180,7 +180,7 @@
 
   const craft = window.PavilionCraft || null;
   const hdrPost = craft && craft.createHdrPostPipeline
-    ? craft.createHdrPostPipeline(T, renderer, { samples: isCompactDevice ? 0 : 2, exposure: 0.92 })
+    ? craft.createHdrPostPipeline(T, renderer, { samples: isCompactDevice ? 0 : 4, exposure: 0.94 })
     : null;
   const woodNoise = craft ? craft.bakeWoodNoiseField(T, renderer) : null;
   const studioEnv = craft ? craft.buildStudioEnv(T, renderer) : null;
@@ -468,22 +468,23 @@
   scene.add(bpFloorPlane);
 
   // ── Lights (Calibrated Shadow Map + Interior & Courtyard Warm Lamps) ──
-  const shadowRes = 1024;
-  const sunLight = new T.DirectionalLight(0xfff0d4, 2.35);
+  const shadowRes = isCompactDevice ? 1024 : 2048;
+  const sunLight = new T.DirectionalLight(0xfff0d4, 2.65);
   sunLight.position.set(6.5, 9.5, 5.8);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 28;
-  sunLight.shadow.camera.left = -8.5;
-  sunLight.shadow.camera.right = 8.5;
-  sunLight.shadow.camera.top = 8.5;
-  sunLight.shadow.camera.bottom = -8.5;
+  sunLight.shadow.camera.far = 26;
+  const shSpan = isCompactDevice ? 8.2 : 6.8;
+  sunLight.shadow.camera.left = -shSpan;
+  sunLight.shadow.camera.right = shSpan;
+  sunLight.shadow.camera.top = shSpan;
+  sunLight.shadow.camera.bottom = -shSpan;
   sunLight.shadow.bias = -0.00025;
-  sunLight.shadow.normalBias = isCompactDevice ? 0.014 : 0.0085;
+  sunLight.shadow.normalBias = isCompactDevice ? 0.012 : 0.0055;
   scene.add(sunLight);
 
-  const hemiLight = new T.HemisphereLight(0xdcece2, 0x18221b, 0.72);
+  const hemiLight = new T.HemisphereLight(0x9ec0d8, 0x0c110d, 0.34);
   scene.add(hemiLight);
 
   // Ceiling warm ambient + Tokonoma alcove accent + Andon floor lamp + Stone Lantern flame
@@ -537,9 +538,9 @@
     roughness: 0.52, metalness: 0.0,
   }, 'hinoki', 0.42);
   const keyakiMat = makeTimberMat({
-    map: tex.keyaki.map, bumpMap: tex.keyaki.bumpMap, bumpScale: 0.008,
-    roughness: 0.40, metalness: 0.0, clearcoat: 0.44, clearcoatRoughness: 0.34,
-  }, 'keyaki', 0.46);
+    map: tex.keyaki.map, bumpMap: tex.keyaki.bumpMap, bumpScale: 0.011,
+    roughness: 0.46, metalness: 0.0, clearcoat: 0.12, clearcoatRoughness: 0.48,
+  }, 'keyaki', 0.34);
   const engawaMat = makeTimberMat({
     map: tex.engawa.map, bumpMap: tex.engawa.bumpMap, bumpScale: 0.012,
     roughness: 0.54, metalness: 0.0, clearcoat: 0.12, clearcoatRoughness: 0.52,
@@ -590,7 +591,7 @@
     roughness: 0.78,
   }), 0.84);
   const ironArareMat = makeConductorMat({
-    bumpMap: tex.arareBump, bumpScale: 0.018,
+    bumpMap: tex.arareBump, bumpScale: 0.034,
   }, 'iron');
   const rakuCeramicMat = patchIntroMat(new T.MeshPhysicalMaterial({
     color: 0x22322b, roughness: 0.24, metalness: 0.06, clearcoat: 0.78, clearcoatRoughness: 0.22,
@@ -774,7 +775,9 @@
   const plankDepth = 0.136;
   const plankPitch = 0.144;
   const pegMats = [];
+  const plankMats = [];
   const totalEngawaLen = 5.48;
+  const unitCamberedPlankGeo = makeCamberedPlankGeo(1, 0.044, plankDepth);
   for (let p = 0; p < plankCount; p++) {
     const pz = 1.615 + p * plankPitch;
     // Staggered butt joint alternating between structural bearers (-0.82, 0.82, 0.0)
@@ -784,20 +787,29 @@
     const leftCx = -totalEngawaLen * 0.5 + leftLen * 0.5;
     const rightCx = seamX + 0.005 + rightLen * 0.5;
     const yOff = 0.354 + (p % 2 === 0 ? 0.001 : -0.001);
-    addMesh(deckGrp.content, makeCamberedPlankGeo(leftLen, 0.044, plankDepth), engawaMat, leftCx, yOff, pz, { edge: p === 0 || p === plankCount - 1 });
-    addMesh(deckGrp.content, makeCamberedPlankGeo(rightLen, 0.044, plankDepth), engawaMat, rightCx, yOff, pz, { edge: p === 0 || p === plankCount - 1 });
+    plankMats.push(
+      { x: leftCx, y: yOff, z: pz, sx: leftLen, sy: 1, sz: 1 },
+      { x: rightCx, y: yOff, z: pz, sx: rightLen, sy: 1, sz: 1 }
+    );
     // Recessed wooden fastener pegs flanking each staggered butt joint
     pegMats.push({ x: seamX - 0.05, y: yOff + 0.023, z: pz - 0.032 });
     pegMats.push({ x: seamX - 0.05, y: yOff + 0.023, z: pz + 0.032 });
     pegMats.push({ x: seamX + 0.05, y: yOff + 0.023, z: pz - 0.032 });
     pegMats.push({ x: seamX + 0.05, y: yOff + 0.023, z: pz + 0.032 });
   }
+  addInstanced(deckGrp.content, unitCamberedPlankGeo, engawaMat, plankMats, true, true);
   addInstanced(deckGrp.content, new T.CylinderGeometry(0.007, 0.007, 0.006, 6), cedarDarkMat, pegMats, false);
   // Front Engawa beveled nose beam (Kamachi) & perimeter sill rail
   addMesh(deckGrp.content, new T.BoxGeometry(5.52, 0.105, 0.09), hinokiMat, 0, 0.355, 2.56, { edge: true });
   addMesh(deckGrp.content, new T.BoxGeometry(5.46, 0.04, 0.09), hinokiMat, 0, 0.44, 1.54);
 
-  // 6 Authentic Non-Grid Tatami Mats with Dark Indigo Brocade Hems (Tatami-beri)
+  // Shared unit primitives reused across instanced architectural members (optimize-threejs-games)
+  const unitBoxGeo = new T.BoxGeometry(1, 1, 1);
+  const unitCyl8Geo = new T.CylinderGeometry(1, 1, 1, 8);
+  const unitSphereGeo = new T.SphereGeometry(1, 8, 6);
+  const unitPlaneGeo = new T.PlaneGeometry(2, 2);
+
+  // 6 Authentic Non-Grid Tatami Mats with Instanced Dark Indigo Brocade Hems (Tatami-beri)
   const tatamiSpecs = [
     // Back row (3 vertical-ish mats, z: -2.12..-0.30)
     { x: -1.75, z: -1.21, w: 1.72, d: 1.80, mat: tatamiMatA, hemAxis: 'z' },
@@ -807,16 +819,22 @@
     { x: -1.31, z: 0.60,  w: 2.59, d: 1.74, mat: tatamiMatB, hemAxis: 'x' },
     { x: 1.31,  z: 0.60,  w: 2.59, d: 1.74, mat: tatamiMatA, hemAxis: 'x' },
   ];
+  const tatamiHems = [];
   for (const tm of tatamiSpecs) {
     addMesh(deckGrp.content, new T.BoxGeometry(tm.w - 0.015, 0.052, tm.d - 0.015), tm.mat, tm.x, 0.442, tm.z, { cast: false });
     if (tm.hemAxis === 'z') {
-      addMesh(deckGrp.content, new T.BoxGeometry(0.036, 0.055, tm.d), tatamiHemMat, tm.x - tm.w * 0.5 + 0.016, 0.443, tm.z, { cast: false });
-      addMesh(deckGrp.content, new T.BoxGeometry(0.036, 0.055, tm.d), tatamiHemMat, tm.x + tm.w * 0.5 - 0.016, 0.443, tm.z, { cast: false });
+      tatamiHems.push(
+        { x: tm.x - tm.w * 0.5 + 0.016, y: 0.443, z: tm.z, sx: 0.036, sy: 0.055, sz: tm.d },
+        { x: tm.x + tm.w * 0.5 - 0.016, y: 0.443, z: tm.z, sx: 0.036, sy: 0.055, sz: tm.d }
+      );
     } else {
-      addMesh(deckGrp.content, new T.BoxGeometry(tm.w, 0.055, 0.036), tatamiHemMat, tm.x, 0.443, tm.z - tm.d * 0.5 + 0.016, { cast: false });
-      addMesh(deckGrp.content, new T.BoxGeometry(tm.w, 0.055, 0.036), tatamiHemMat, tm.x, 0.443, tm.z + tm.d * 0.5 - 0.016, { cast: false });
+      tatamiHems.push(
+        { x: tm.x, y: 0.443, z: tm.z - tm.d * 0.5 + 0.016, sx: tm.w, sy: 0.055, sz: 0.036 },
+        { x: tm.x, y: 0.443, z: tm.z + tm.d * 0.5 - 0.016, sx: tm.w, sy: 0.055, sz: 0.036 }
+      );
     }
   }
+  addInstanced(deckGrp.content, unitBoxGeo, tatamiHemMat, tatamiHems, false, true);
 
   // Hewn Kutsunugi-ishi veranda stepping boulder right in front of Engawa
   addMesh(deckGrp.content, makeNaturalStoneGeo(0.56, 0.22, 0.34, 2.3), smoothStoneMat, 0.22, 0.11, 2.82, { edge: true });
@@ -827,27 +845,29 @@
   const backWallGrp = makeOrigamiPivot(house, 0, 0.46, -2.2);
 
   // Main plaster wall sections flanking Tokonoma & Chigaidana
-  // Right wall behind Marumado window (x: 0.94..2.66) + flush exterior Yakisugi cladding & exterior Marumado frame
+  // Right wall behind Marumado window (x: 0.94..2.66) + exterior Marumado frame
   addMesh(backWallGrp.content, new T.BoxGeometry(1.76, 2.58, 0.14), plasterMat, 1.80, 1.75, -2.18, { edge: true });
-  addMesh(backWallGrp.content, new T.BoxGeometry(1.76, 2.60, 0.05), cedarDarkMat, 1.80, 1.76, -2.27);
   addMesh(backWallGrp.content, new T.CircleGeometry(0.54, 36), shojiMat, 1.80, 1.62, -2.30, { ry: Math.PI, cast: false });
   addMesh(backWallGrp.content, new T.TorusGeometry(0.55, 0.036, 14, 42), cedarDarkMat, 1.80, 1.62, -2.30);
   // Upper frieze header above Tokonoma & Chigaidana (y: 2.48..3.04)
   addMesh(backWallGrp.content, new T.BoxGeometry(3.64, 0.56, 0.14), plasterMat, -0.84, 2.76, -2.18, { edge: true });
-  // Completely sealed exterior Yakisugi alcove box behind recessed Tokonoma & Chigaidana (x: -2.68..0.98, z: -2.76..-2.18)
-  addMesh(backWallGrp.content, new T.BoxGeometry(3.68, 2.62, 0.06), cedarDarkMat, -0.85, 1.76, -2.77);
-  addMesh(backWallGrp.content, new T.BoxGeometry(0.08, 2.62, 0.64), cedarDarkMat, -2.66, 1.76, -2.47);
-  addMesh(backWallGrp.content, new T.BoxGeometry(0.08, 2.62, 0.64), cedarDarkMat, 0.96, 1.76, -2.47);
-  addMesh(backWallGrp.content, new T.BoxGeometry(3.68, 0.08, 0.64), cedarDarkMat, -0.85, 3.03, -2.47);
-  addMesh(backWallGrp.content, new T.BoxGeometry(3.68, 0.12, 0.64), cedarDarkMat, -0.85, 0.44, -2.47);
+  // Completely sealed exterior Yakisugi alcove box + base molding (batched into 1 InstancedMesh)
+  addInstanced(backWallGrp.content, unitBoxGeo, cedarDarkMat, [
+    { x: 1.80, y: 1.76, z: -2.27, sx: 1.76, sy: 2.60, sz: 0.05 },
+    { x: -0.85, y: 1.76, z: -2.77, sx: 3.68, sy: 2.62, sz: 0.06 },
+    { x: -2.66, y: 1.76, z: -2.47, sx: 0.08, sy: 2.62, sz: 0.64 },
+    { x: 0.96, y: 1.76, z: -2.47, sx: 0.08, sy: 2.62, sz: 0.64 },
+    { x: -0.85, y: 3.03, z: -2.47, sx: 3.68, sy: 0.08, sz: 0.64 },
+    { x: -0.85, y: 0.44, z: -2.47, sx: 3.68, sy: 0.12, sz: 0.64 },
+    { x: 0, y: 0.50, z: -2.15, sx: 5.36, sy: 0.07, sz: 0.14 },
+  ]);
 
-  // Structural cedar posts, Nageshi horizontal tie-beams & base molding
+  // Structural cedar posts & Nageshi horizontal tie-beams
   for (const px of [-2.62, -0.52, 0.95, 2.62]) {
     addMesh(backWallGrp.content, new T.BoxGeometry(0.13, 2.62, 0.13), cedarDarkMat, px, 1.76, -2.16, { edge: true });
   }
   addMesh(backWallGrp.content, new T.BoxGeometry(5.38, 0.085, 0.15), hinokiMat, 0, 2.48, -2.14, { edge: true });
   addMesh(backWallGrp.content, new T.BoxGeometry(5.38, 0.095, 0.15), cedarDarkMat, 0, 3.00, -2.16, { edge: true });
-  addMesh(backWallGrp.content, new T.BoxGeometry(5.36, 0.07, 0.14), cedarDarkMat, 0, 0.50, -2.15);
 
   // Carved Ranma Kumiko Transom Lattice above right Nageshi (x: 1.02..2.54, y: 2.54..2.94)
   addMesh(backWallGrp.content, new T.BoxGeometry(1.52, 0.36, 0.02), shojiMat, 1.78, 2.74, -2.15, { cast: false });
@@ -930,17 +950,19 @@
   // ── Circular Kyoto Marumado Lattice Window on right back wall (x: 1.80, y: 1.62) ──
   addMesh(backWallGrp.content, new T.CircleGeometry(0.54, 36), shojiMat, 1.80, 1.62, -2.10, { cast: false });
   addMesh(backWallGrp.content, new T.TorusGeometry(0.55, 0.036, 14, 42), cedarDarkMat, 1.80, 1.62, -2.10);
-  // Slender bamboo lattice mullions crossing the circular window
+  // Slender instanced bamboo lattice mullions crossing the circular Marumado window
+  const maruMullions = [];
   for (const bx of [1.54, 1.71, 1.89, 2.06]) {
     const dx = bx - 1.80;
     const h = Math.sqrt(Math.max(0.02, 0.53 * 0.53 - dx * dx)) * 2;
-    addMesh(backWallGrp.content, new T.CylinderGeometry(0.008, 0.008, h, 8), agedBambooMat, bx, 1.62, -2.095, { cast: false });
+    maruMullions.push({ x: bx, y: 1.62, z: -2.095, sx: 0.008, sy: h, sz: 0.008 });
   }
   for (const by of [1.44, 1.62, 1.80]) {
     const dy = by - 1.62;
     const w = Math.sqrt(Math.max(0.02, 0.53 * 0.53 - dy * dy)) * 2;
-    addMesh(backWallGrp.content, new T.CylinderGeometry(0.008, 0.008, w, 8), agedBambooMat, 1.80, by, -2.092, { rz: Math.PI * 0.5, cast: false });
+    maruMullions.push({ x: 1.80, y: by, z: -2.092, rz: Math.PI * 0.5, sx: 0.008, sy: w, sz: 0.008 });
   }
+  addInstanced(backWallGrp.content, unitCyl8Geo, agedBambooMat, maruMullions, false, true);
 
   // ═══════════════════════════════════════════════════════════════════════
   // 3. LEFT WALL — YUKIMI-SHOJI FINE KUMIKO LATTICE & LEFT ENGAWA PILLAR
@@ -957,20 +979,25 @@
   // Upper Ranma translucent band above Shoji
   addMesh(leftWallGrp.content, new T.BoxGeometry(0.03, 0.44, 3.60), shojiMat, -2.62, 2.74, -0.32, { cast: false });
 
-  // 3 Sliding Yukimi-Shoji Panels with dense instanced Hinoki Kumiko grid!
-  const leftKumiko = [];
+  // 3 Sliding Yukimi-Shoji Panels — perimeter stiles, Kumiko mullions & Engawa railing batched into 1 InstancedMesh!
+  const leftKumiko = [
+    { x: -2.62, y: 0.92, z: 2.0, sx: 0.06, sy: 0.045, sz: 0.90 },
+  ];
+  for (let rz = 1.72; rz <= 2.34; rz += 0.15) {
+    leftKumiko.push({ x: -2.62, y: 0.66, z: rz, sx: 0.024, sy: 0.50, sz: 0.024 });
+  }
   for (let pIdx = 0; pIdx < 3; pIdx++) {
     const pz = -1.52 + pIdx * 1.18;
     const px = pIdx === 1 ? -2.59 : -2.64; // Authentic double-track depth offset
-    // Panel perimeter stiles
-    addMesh(leftWallGrp.content, new T.BoxGeometry(0.036, 1.50, 0.045), hinokiMat, px, 1.72, pz - 0.58);
-    addMesh(leftWallGrp.content, new T.BoxGeometry(0.036, 1.50, 0.045), hinokiMat, px, 1.72, pz + 0.58);
-    addMesh(leftWallGrp.content, new T.BoxGeometry(0.036, 0.045, 1.18), hinokiMat, px, 2.45, pz);
-    addMesh(leftWallGrp.content, new T.BoxGeometry(0.036, 0.045, 1.18), hinokiMat, px, 1.00, pz);
+    leftKumiko.push(
+      { x: px, y: 1.72, z: pz - 0.58, sx: 0.036, sy: 1.50, sz: 0.045 },
+      { x: px, y: 1.72, z: pz + 0.58, sx: 0.036, sy: 1.50, sz: 0.045 },
+      { x: px, y: 2.45, z: pz, sx: 0.036, sy: 0.045, sz: 1.18 },
+      { x: px, y: 1.00, z: pz, sx: 0.036, sy: 0.045, sz: 1.18 }
+    );
     // Upper glowing Mulberry Washi paper (y: 1.34..2.43) + lower Yukimi viewing glass (y: 1.02..1.34)
     addMesh(leftWallGrp.content, new T.BoxGeometry(0.012, 1.08, 1.14), shojiMat, px, 1.89, pz, { cast: false });
     addMesh(leftWallGrp.content, new T.BoxGeometry(0.008, 0.30, 1.14), glassMat, px, 1.17, pz, { cast: false, receive: false });
-    // Fine Kumiko vertical & horizontal mullions
     for (let k = 1; k <= 4; k++) {
       leftKumiko.push({ x: px, y: 1.89, z: pz - 0.58 + (k / 5) * 1.16, sx: 0.024, sy: 1.08, sz: 0.015 });
     }
@@ -978,13 +1005,7 @@
       leftKumiko.push({ x: px, y: 1.34 + (r / 5) * 1.08, z: pz, sx: 0.024, sy: 0.015, sz: 1.14 });
     }
   }
-  addInstanced(leftWallGrp.content, new T.BoxGeometry(1, 1, 1), hinokiMat, leftKumiko, true, false);
-
-  // Subtle low cedar railing along left Engawa edge (z: 1.58..2.42)
-  addMesh(leftWallGrp.content, new T.BoxGeometry(0.06, 0.045, 0.90), hinokiMat, -2.62, 0.92, 2.0);
-  for (let rz = 1.72; rz <= 2.34; rz += 0.15) {
-    addMesh(leftWallGrp.content, new T.BoxGeometry(0.024, 0.50, 0.024), hinokiMat, -2.62, 0.66, rz, { cast: false });
-  }
+  addInstanced(leftWallGrp.content, unitBoxGeo, hinokiMat, leftKumiko, true, false);
 
   // ═══════════════════════════════════════════════════════════════════════
   // 4. RIGHT WALL — OPEN COURTYARD SHOJI, PILLAR & COPPER RAIN CHAIN (锁樋)
@@ -997,15 +1018,17 @@
   addMesh(rightWallGrp.content, new T.BoxGeometry(0.14, 0.11, 4.74), cedarDarkMat, 2.62, 2.98, 0.16, { edge: true });
   addMesh(rightWallGrp.content, new T.BoxGeometry(0.11, 0.08, 3.68), hinokiMat, 2.62, 2.48, -0.32);
 
-  // Rear half dual-panel Shoji sliding screen (z: -2.12..-0.14) — front stays open to the Black Pine!
+  // Rear half dual-panel Shoji sliding screen (z: -2.12..-0.14) — stiles & Kumiko batched in 1 InstancedMesh!
   const rightKumiko = [];
   for (let pIdx = 0; pIdx < 2; pIdx++) {
     const pz = -1.62 + pIdx * 0.98;
     const px = pIdx === 0 ? 2.64 : 2.59;
-    addMesh(rightWallGrp.content, new T.BoxGeometry(0.036, 1.98, 0.045), hinokiMat, px, 1.48, pz - 0.49);
-    addMesh(rightWallGrp.content, new T.BoxGeometry(0.036, 1.98, 0.045), hinokiMat, px, 1.48, pz + 0.49);
-    addMesh(rightWallGrp.content, new T.BoxGeometry(0.036, 0.045, 1.00), hinokiMat, px, 2.46, pz);
-    addMesh(rightWallGrp.content, new T.BoxGeometry(0.036, 0.045, 1.00), hinokiMat, px, 0.50, pz);
+    rightKumiko.push(
+      { x: px, y: 1.48, z: pz - 0.49, sx: 0.036, sy: 1.98, sz: 0.045 },
+      { x: px, y: 1.48, z: pz + 0.49, sx: 0.036, sy: 1.98, sz: 0.045 },
+      { x: px, y: 2.46, z: pz, sx: 0.036, sy: 0.045, sz: 1.00 },
+      { x: px, y: 0.50, z: pz, sx: 0.036, sy: 0.045, sz: 1.00 }
+    );
     addMesh(rightWallGrp.content, new T.BoxGeometry(0.012, 1.92, 0.96), shojiMat, px, 1.48, pz, { cast: false });
     for (let k = 1; k <= 3; k++) {
       rightKumiko.push({ x: px, y: 1.48, z: pz - 0.48 + (k / 4) * 0.96, sx: 0.024, sy: 1.92, sz: 0.015 });
@@ -1014,7 +1037,7 @@
       rightKumiko.push({ x: px, y: 0.52 + (r / 8) * 1.92, z: pz, sx: 0.024, sy: 0.015, sz: 0.96 });
     }
   }
-  addInstanced(rightWallGrp.content, new T.BoxGeometry(1, 1, 1), hinokiMat, rightKumiko, true, false);
+  addInstanced(rightWallGrp.content, unitBoxGeo, hinokiMat, rightKumiko, true, false);
 
   // Copper Kusari-doi Rain Chain (stone catch basin grounded now; chain descends cleanly once roof settles in Act 4)
   addMesh(rightWallGrp.content, new T.CylinderGeometry(0.24, 0.28, 0.14, 14), stoneMat, 2.86, 0.07, 2.74);
@@ -1043,20 +1066,21 @@
   // ═══════════════════════════════════════════════════════════════════════
   const tableGrp = makeOrigamiPivot(house, 0, 0.46, 0);
 
-  // Lacquered Keyaki Chabudai (tabletop surface at y = 0.855)
+  // Lacquered Keyaki Chabudai (tabletop surface at y = 0.856) + instanced legs & stretchers
   addMesh(tableGrp.content, new T.BoxGeometry(1.58, 0.056, 0.98), keyakiMat, 0, 0.828, -0.05, { edge: true });
-  addMesh(tableGrp.content, new T.BoxGeometry(1.42, 0.048, 0.84), cedarDarkMat, 0, 0.785, -0.05);
-  for (const [lx, lz, sx, sz] of [
-    [-0.64, -0.38, -0.06, -0.06], [0.64, -0.38, 0.06, -0.06],
-    [-0.64, 0.28, -0.06, 0.06],   [0.64, 0.28, 0.06, 0.06],
-  ]) {
-    addMesh(tableGrp.content, new T.CylinderGeometry(0.036, 0.028, 0.34, 12), cedarDarkMat, lx, 0.635, lz, { rz: -sx, rx: sz });
-  }
-  // Table side stretchers
-  addMesh(tableGrp.content, new T.BoxGeometry(0.03, 0.032, 0.64), cedarDarkMat, -0.64, 0.56, -0.05);
-  addMesh(tableGrp.content, new T.BoxGeometry(0.03, 0.032, 0.64), cedarDarkMat, 0.64, 0.56, -0.05);
+  addInstanced(tableGrp.content, new T.CylinderGeometry(0.036, 0.028, 0.34, 12), cedarDarkMat, [
+    { x: -0.64, y: 0.635, z: -0.38, rz: 0.06, rx: -0.06 },
+    { x: 0.64, y: 0.635, z: -0.38, rz: -0.06, rx: -0.06 },
+    { x: -0.64, y: 0.635, z: 0.28, rz: 0.06, rx: 0.06 },
+    { x: 0.64, y: 0.635, z: 0.28, rz: -0.06, rx: 0.06 },
+  ]);
+  const tableCedarBoxes = [
+    { x: 0, y: 0.785, z: -0.05, sx: 1.42, sy: 0.048, sz: 0.84 },
+    { x: -0.64, y: 0.56, z: -0.05, sx: 0.03, sy: 0.032, sz: 0.64 },
+    { x: 0.64, y: 0.56, z: -0.05, sx: 0.03, sy: 0.032, sz: 0.64 },
+  ];
 
-  // 4 Sculpted Pillow-Beveled Linen Zabuton Cushions with center tuft & corner gold tassels (3d-cloth-material)
+  // 4 Sculpted Pillow-Beveled Linen Zabuton Cushions + 20 corner tassels (batched into 2 InstancedMeshes!)
   function makeZabutonGeo() {
     const geo = new T.BoxGeometry(0.60, 0.088, 0.56, 12, 4, 12);
     const p = geo.attributes.position;
@@ -1072,24 +1096,18 @@
     return geo;
   }
   const zabutonGeo = makeZabutonGeo();
+  const zabutonMats = [];
+  const tasselMats = [];
   for (const [zx, zz, ry] of [[-0.42, 0.84, 0.08], [0.46, 0.86, -0.11], [-0.46, -0.92, -0.06], [0.44, -0.94, 0.09]]) {
-    const zg = new T.Group();
-    zg.position.set(zx, 0.506, zz);
-    zg.rotation.y = ry;
-    const cushion = new T.Mesh(zabutonGeo, zabutonMat);
-    cushion.castShadow = cushion.receiveShadow = true;
-    zg.add(cushion);
-    // Center tuft button + 4 corner silk tassels
-    const tuftDot = new T.Mesh(new T.SphereGeometry(0.015, 8, 6), zabutonTasselMat);
-    tuftDot.position.set(0, 0.036, 0);
-    zg.add(tuftDot);
+    zabutonMats.push({ x: zx, y: 0.506, z: zz, ry });
+    tasselMats.push({ x: zx, y: 0.542, z: zz, sx: 0.015, sy: 0.015, sz: 0.015 });
+    const c = Math.cos(ry), s = Math.sin(ry);
     for (const [tx, tz] of [[-0.29, -0.27], [0.29, -0.27], [-0.29, 0.27], [0.29, 0.27]]) {
-      const ts = new T.Mesh(new T.SphereGeometry(0.018, 8, 6), zabutonTasselMat);
-      ts.position.set(tx, -0.014, tz);
-      zg.add(ts);
+      tasselMats.push({ x: zx + tx * c + tz * s, y: 0.492, z: zz - tx * s + tz * c, sx: 0.018, sy: 0.018, sz: 0.018 });
     }
-    tableGrp.content.add(zg);
   }
+  addInstanced(tableGrp.content, zabutonGeo, zabutonMat, zabutonMats, true, true);
+  addInstanced(tableGrp.content, unitSphereGeo, zabutonTasselMat, tasselMats, false, true);
 
   // Nambu Tekki Arare Hobnail Cast-Iron Tetsubin Kettle on trivet (x: 0.28, y: 0.856, z: -0.10)
   addMesh(tableGrp.content, new T.TorusGeometry(0.095, 0.012, 10, 24), ironArareMat, 0.28, 0.865, -0.10, { rx: Math.PI * 0.5 });
@@ -1145,38 +1163,86 @@
   addMesh(tableGrp.content, new T.BoxGeometry(0.11, 0.022, 0.075), ironArareMat, -0.58, 0.867, 0.12, { ry: -0.22 });
   addMesh(tableGrp.content, new T.BoxGeometry(0.032, 0.046, 0.032), vermilionMat, -0.44, 0.879, 0.18, { ry: 0.3 });
 
-  // Corner Andon Wooden Floor Lantern (x: 1.98, z: -1.48)
+  // Corner Andon Wooden Floor Lantern (x: 1.98, z: -1.48) — corner posts batched with table frame
   addMesh(tableGrp.content, new T.BoxGeometry(0.38, 0.04, 0.38), cedarDarkMat, 1.98, 0.485, -1.48, { edge: true });
-  addMesh(tableGrp.content, new T.BoxGeometry(0.38, 0.036, 0.38), cedarDarkMat, 1.98, 1.24, -1.48);
+  tableCedarBoxes.push({ x: 1.98, y: 1.24, z: -1.48, sx: 0.38, sy: 0.036, sz: 0.38 });
   for (const [ax, az] of [[-0.165, -0.165], [0.165, -0.165], [-0.165, 0.165], [0.165, 0.165]]) {
-    addMesh(tableGrp.content, new T.BoxGeometry(0.028, 0.78, 0.028), cedarDarkMat, 1.98 + ax, 0.86, -1.48 + az);
+    tableCedarBoxes.push({ x: 1.98 + ax, y: 0.86, z: -1.48 + az, sx: 0.028, sy: 0.78, sz: 0.028 });
   }
+  addInstanced(tableGrp.content, unitBoxGeo, cedarDarkMat, tableCedarBoxes, true, true);
   addMesh(tableGrp.content, new T.BoxGeometry(0.31, 0.68, 0.31), shojiMat, 1.98, 0.86, -1.48, { cast: false });
   const andonFlame = new T.Mesh(new T.SphereGeometry(0.038, 10, 8), flameMat);
   andonFlame.scale.set(0.8, 1.45, 0.8);
   andonFlame.position.set(1.98, 0.78, -1.48);
   tableGrp.content.add(andonFlame);
 
-  // Grounded soft radial contact shadow pools (3d-wood-lighting-scorecard: prevent floating tea table & stone lantern)
-  function makeContactShadowPool(rx, rz, opacity) {
+  // Pure-black, fog-free contact AO shadow pools (3d-wood-lighting-scorecard: alphaMap + color 0x000000 + fog:false -> zero teal haze!)
+  const sharedContactAlpha = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    const grad = g.createRadialGradient(64, 64, 14, 64, 64, 62);
-    grad.addColorStop(0, `rgba(6, 10, 8, ${opacity})`);
-    grad.addColorStop(0.55, `rgba(6, 10, 8, ${(opacity * 0.48).toFixed(3)})`);
-    grad.addColorStop(1, 'rgba(6, 10, 8, 0)');
+    const grad = g.createRadialGradient(64, 64, 18, 64, 64, 62);
+    grad.addColorStop(0, 'rgb(255, 255, 255)');
+    grad.addColorStop(0.46, 'rgb(205, 205, 205)');
+    grad.addColorStop(0.78, 'rgb(64, 64, 64)');
+    grad.addColorStop(1, 'rgb(0, 0, 0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    const t = new T.CanvasTexture(c);
-    const m = new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false });
-    const mesh = new T.Mesh(new T.PlaneGeometry(rx * 2, rz * 2), m);
+    const texC = new T.CanvasTexture(c);
+    texC.needsUpdate = true;
+    return texC;
+  })();
+  const contactMatStrong = new T.MeshBasicMaterial({
+    color: 0x000000,
+    alphaMap: sharedContactAlpha,
+    transparent: true,
+    opacity: 0.90,
+    fog: false,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const contactMatSoft = new T.MeshBasicMaterial({
+    color: 0x000000,
+    alphaMap: sharedContactAlpha,
+    transparent: true,
+    opacity: 0.68,
+    fog: false,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  function makeContactShadowPool(rx, rz, opacity) {
+    const mesh = new T.Mesh(unitPlaneGeo, opacity >= 0.8 ? contactMatStrong : contactMatSoft);
     mesh.rotation.x = -Math.PI * 0.5;
+    mesh.scale.set(rx, rz, 1);
     return mesh;
   }
-  const tableShadow = makeContactShadowPool(0.86, 0.62, 0.58);
-  tableShadow.position.set(0.05, 0.470, -0.05);
-  tableGrp.content.add(tableShadow);
+  function addContact(parent, x, y, z, rx, rz, opacity) {
+    const s = makeContactShadowPool(rx, rz, opacity);
+    s.position.set(x, y, z);
+    parent.add(s);
+    return s;
+  }
+  // Batch Chabudai & prop contact pools into 2 InstancedMeshes (strong tabletop creases + soft floor AO)
+  addInstanced(tableGrp.content, unitPlaneGeo, contactMatSoft, [
+    { x: 0.05, y: 0.469, z: -0.05, rx: -Math.PI * 0.5, sx: 0.92, sy: 0.66, sz: 1 },
+    { x: -0.42, y: 0.469, z: 0.84, rx: -Math.PI * 0.5, sx: 0.35, sy: 0.32, sz: 1 },
+    { x: 0.46, y: 0.469, z: 0.86, rx: -Math.PI * 0.5, sx: 0.35, sy: 0.32, sz: 1 },
+    { x: -0.46, y: 0.469, z: -0.92, rx: -Math.PI * 0.5, sx: 0.35, sy: 0.32, sz: 1 },
+    { x: 0.44, y: 0.469, z: -0.94, rx: -Math.PI * 0.5, sx: 0.35, sy: 0.32, sz: 1 },
+    { x: 1.98, y: 0.469, z: -1.48, rx: -Math.PI * 0.5, sx: 0.28, sy: 0.28, sz: 1 },
+  ], false, false);
+  addInstanced(tableGrp.content, unitPlaneGeo, contactMatStrong, [
+    { x: 0.28, y: 0.858, z: -0.075, rx: -Math.PI * 0.5, sx: 0.24, sy: 0.24, sz: 1 },
+    { x: 0.28, y: 0.8585, z: -0.10, rx: -Math.PI * 0.5, sx: 0.155, sy: 0.155, sz: 1 },
+    { x: -0.16, y: 0.858, z: 0.14, rx: -Math.PI * 0.5, sx: 0.14, sy: 0.14, sz: 1 },
+    { x: 0.02, y: 0.858, z: 0.22, rx: -Math.PI * 0.5, sx: 0.068, sy: 0.068, sz: 1 },
+    { x: 0.16, y: 0.858, z: 0.24, rx: -Math.PI * 0.5, sx: 0.088, sy: 0.088, sz: 1 },
+    { x: 0.48, y: 0.858, z: 0.16, rx: -Math.PI * 0.5, sx: 0.102, sy: 0.102, sz: 1 },
+    { x: -0.58, y: 0.858, z: 0.12, rx: -Math.PI * 0.5, sx: 0.09, sy: 0.068, sz: 1 },
+    { x: -0.44, y: 0.858, z: 0.18, rx: -Math.PI * 0.5, sx: 0.048, sy: 0.048, sz: 1 },
+  ], false, false);
 
   // Visible wisps of warm tea steam rising gently from the Tetsubin kettle spout & lid
   const steamGroup = new T.Group();
@@ -1197,14 +1263,16 @@
   // ═══════════════════════════════════════════════════════════════════════
   const roofGrp = makeOrigamiPivot(house, 0, 2.98, -2.2);
 
-  // Interior coffered Hinoki ceiling (Saobuchi-tenjo) with dark transverse battens
+  // Interior coffered Hinoki ceiling (Saobuchi-tenjo) with instanced dark transverse battens & beams
   addMesh(roofGrp.content, new T.BoxGeometry(5.36, 0.05, 4.74), hinokiMat, 0, 2.96, 0.14, { cast: false });
+  const ceilingBattens = [];
   for (let cz = -1.9; cz <= 2.3; cz += 0.56) {
-    addMesh(roofGrp.content, new T.BoxGeometry(5.34, 0.045, 0.045), cedarDarkMat, 0, 2.92, cz, { cast: false });
+    ceilingBattens.push({ x: 0, y: 2.92, z: cz, sx: 5.34, sy: 0.045, sz: 0.045 });
   }
   for (const bx of [-2.55, 0, 2.55]) {
-    addMesh(roofGrp.content, new T.BoxGeometry(0.11, 0.10, 4.78), cedarDarkMat, bx, 2.94, 0.14);
+    ceilingBattens.push({ x: bx, y: 2.94, z: 0.14, sx: 0.11, sy: 0.10, sz: 4.78 });
   }
+  addInstanced(roofGrp.content, unitBoxGeo, cedarDarkMat, ceilingBattens, false, true);
 
   // Sweeping Pitched Front & Back Roof Deck Planes (ridge at y = 4.18, z = -0.12)
   const ridgeY = 4.16, ridgeZ = -0.12;
@@ -1235,15 +1303,15 @@
   addMesh(roofGrp.content, gableGeo, plasterMat, -2.56, 2.98, 0, { edge: true });
   addMesh(roofGrp.content, gableGeo, plasterMat, 2.70, 2.98, 0, { edge: true });
 
-  // Instanced Exposed Hinoki Eave Rafters (Taruki) protruding under both slopes
+  // Instanced Exposed Weathered Cedar/Engawa Eave Rafters (Taruki) cleanly proportioned under both slopes
   const rafterMats = [];
   const rafterCount = 19;
   for (let i = 0; i < rafterCount; i++) {
     const rx = lerp(-3.24, 3.24, i / (rafterCount - 1));
-    rafterMats.push({ x: rx, y: frontCenterY - 0.10, z: frontCenterZ + 0.04, rx: frontSlopeAng, sx: 0.065, sy: 0.08, sz: frontSlopeLen + 0.24 });
-    rafterMats.push({ x: rx, y: backCenterY - 0.10, z: backCenterZ - 0.04, rx: -backSlopeAng, sx: 0.065, sy: 0.08, sz: backSlopeLen + 0.2 });
+    rafterMats.push({ x: rx, y: frontCenterY - 0.088, z: frontCenterZ + 0.01, rx: frontSlopeAng, sx: 0.052, sy: 0.064, sz: frontSlopeLen + 0.12 });
+    rafterMats.push({ x: rx, y: backCenterY - 0.088, z: backCenterZ - 0.01, rx: -backSlopeAng, sx: 0.052, sy: 0.064, sz: backSlopeLen + 0.12 });
   }
-  addInstanced(roofGrp.content, new T.BoxGeometry(1, 1, 1), hinokiMat, rafterMats);
+  addInstanced(roofGrp.content, unitBoxGeo, engawaMat, rafterMats);
 
   // Instanced Ceramic Kawara Barrel Tile Ribs (本瓦葺) + Circular Nokimarugawara Eave-End Medallions!
   const tileRibMats = [];
@@ -1254,13 +1322,19 @@
   const backEaveZ = ridgeZ - Math.cos(backSlopeAng) * backSlopeLen;
   const backEaveY = ridgeY - Math.sin(backSlopeAng) * backSlopeLen;
 
-  // Kasumidera 200% Under-Eave Joinery: Front/back purlin fascia (Kayaoi) & carved corbel bearing blocks (Hijiki)
-  addMesh(roofGrp.content, new T.BoxGeometry(roofW + 0.06, 0.075, 0.08), cedarDarkMat, 0, frontEaveY - 0.06, frontEaveZ - 0.05, { rx: frontSlopeAng });
-  addMesh(roofGrp.content, new T.BoxGeometry(roofW + 0.06, 0.075, 0.08), cedarDarkMat, 0, backEaveY - 0.06, backEaveZ + 0.05, { rx: -backSlopeAng });
+  // Kasumidera 200% Under-Eave Joinery: Front/back purlin fascia (Kayaoi) & instanced carved corbel bearing blocks (Hijiki)
+  addInstanced(roofGrp.content, unitBoxGeo, cedarDarkMat, [
+    { x: 0, y: frontEaveY - 0.06, z: frontEaveZ - 0.05, rx: frontSlopeAng, sx: roofW + 0.06, sy: 0.075, sz: 0.08 },
+    { x: 0, y: backEaveY - 0.06, z: backEaveZ + 0.05, rx: -backSlopeAng, sx: roofW + 0.06, sy: 0.075, sz: 0.08 },
+  ], true, true);
+  const corbelMats = [];
   for (const hx of [-2.62, -0.88, 0.88, 2.62]) {
-    addMesh(roofGrp.content, new T.BoxGeometry(0.16, 0.09, 0.34), keyakiMat, hx, 3.04, 2.48);
-    addMesh(roofGrp.content, new T.BoxGeometry(0.16, 0.09, 0.30), keyakiMat, hx, 3.04, 1.52);
+    corbelMats.push(
+      { x: hx, y: 3.04, z: 2.48, sx: 0.16, sy: 0.09, sz: 0.34 },
+      { x: hx, y: 3.04, z: 1.52, sx: 0.16, sy: 0.09, sz: 0.30 }
+    );
   }
+  addInstanced(roofGrp.content, unitBoxGeo, keyakiMat, corbelMats, true, true);
 
   for (let i = 0; i < tileCols; i++) {
     const tx = lerp(-3.32, 3.32, i / (tileCols - 1));
@@ -1307,11 +1381,13 @@
     new T.Vector2(0.12, 0.72), new T.Vector2(0.24, 0.80), new T.Vector2(0.28, 0.88), new T.Vector2(0.0, 0.88),
   ];
   addMesh(lanternGrp.content, new T.LatheGeometry(shaftPts, 6), stoneMat, -3.1, 0.17, 2.2, { edge: true });
-  // Hollow pierced 6-pillar firebox (Hibukuro) with inner glowing flame
+  // Hollow pierced 6-pillar firebox (Hibukuro) instanced into 1 draw call
+  const fireboxPillars = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    addMesh(lanternGrp.content, new T.BoxGeometry(0.055, 0.34, 0.055), stoneMat, -3.1 + Math.cos(a) * 0.19, 1.21, 2.2 + Math.sin(a) * 0.19);
+    fireboxPillars.push({ x: -3.1 + Math.cos(a) * 0.19, y: 1.21, z: 2.2 + Math.sin(a) * 0.19, sx: 0.055, sy: 0.34, sz: 0.055 });
   }
+  addInstanced(lanternGrp.content, unitBoxGeo, stoneMat, fireboxPillars, true, true);
   addMesh(lanternGrp.content, new T.CylinderGeometry(0.14, 0.14, 0.30, 6), shojiMat, -3.1, 1.21, 2.2, { cast: false });
   const lanternFlame = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), flameMat);
   lanternFlame.scale.set(0.85, 1.4, 0.85);
@@ -1327,6 +1403,7 @@
 
   // Tsukubai Carved Water Basin & Animated Shishi-odoshi Bamboo Rocker (x: -1.95, z: 2.85)
   const tsukubaiGrp = makeOrigamiPivot(house, -1.95, 0, 2.85);
+  addContact(tsukubaiGrp.content, -1.95, 0.004, 2.85, 0.46, 0.46, 0.66);
   const basinPts = [
     new T.Vector2(0.0, 0.0), new T.Vector2(0.28, 0.0), new T.Vector2(0.36, 0.16),
     new T.Vector2(0.34, 0.34), new T.Vector2(0.26, 0.36), new T.Vector2(0.22, 0.22), new T.Vector2(0.0, 0.20),
@@ -1393,24 +1470,33 @@
     fenceSlats.push({ x: -4.55, y: 0.86, z: fz, ry: Math.PI * 0.5 });
   }
   addInstanced(fenceGrp.content, fenceGeo, agedBambooMat, fenceSlats);
-  // Horizontal bamboo cross-rails (Oshibuchi), cap rails & black hemp knot bands
+  // Instanced horizontal bamboo cross-rails (Oshibuchi), cap rails, posts & hemp rope knots (-17 draw calls)
+  const fenceCrossRails = [];
   for (const ry of [0.36, 1.02, 1.62]) {
-    addMesh(fenceGrp.content, new T.CylinderGeometry(0.032, 0.032, 2.75, 8), bambooMat, 4.12, ry, -2.18, { rz: Math.PI * 0.5 });
-    addMesh(fenceGrp.content, new T.CylinderGeometry(0.032, 0.032, 1.82, 8), bambooMat, -3.65, ry, -2.31, { rz: Math.PI * 0.5 });
-    addMesh(fenceGrp.content, new T.CylinderGeometry(0.032, 0.032, 4.24, 8), bambooMat, -4.51, ry, -0.22, { rx: Math.PI * 0.5 });
+    fenceCrossRails.push(
+      { x: 4.12, y: ry, z: -2.18, rz: Math.PI * 0.5, sx: 0.032, sy: 2.75, sz: 0.032 },
+      { x: -3.65, y: ry, z: -2.31, rz: Math.PI * 0.5, sx: 0.032, sy: 1.82, sz: 0.032 },
+      { x: -4.51, y: ry, z: -0.22, rx: Math.PI * 0.5, sx: 0.032, sy: 4.24, sz: 0.032 }
+    );
   }
-  addMesh(fenceGrp.content, new T.CylinderGeometry(0.05, 0.05, 2.80, 10), agedBambooMat, 4.12, 1.74, -2.22, { rz: Math.PI * 0.5 });
-  addMesh(fenceGrp.content, new T.CylinderGeometry(0.05, 0.05, 1.86, 10), agedBambooMat, -3.65, 1.74, -2.35, { rz: Math.PI * 0.5 });
-  addMesh(fenceGrp.content, new T.CylinderGeometry(0.05, 0.05, 4.28, 10), agedBambooMat, -4.55, 1.74, -0.22, { rx: Math.PI * 0.5 });
-  // Fence end posts + black rope bindings
-  for (const [px, pz] of [[5.48, -2.22], [-4.55, -2.35], [-4.55, 1.88]]) {
-    addMesh(fenceGrp.content, new T.CylinderGeometry(0.055, 0.06, 1.82, 10), cedarDarkMat, px, 0.91, pz);
-  }
+  addInstanced(fenceGrp.content, unitCyl8Geo, bambooMat, fenceCrossRails, true, true);
+  addInstanced(fenceGrp.content, unitCyl8Geo, agedBambooMat, [
+    { x: 4.12, y: 1.74, z: -2.22, rz: Math.PI * 0.5, sx: 0.05, sy: 2.80, sz: 0.05 },
+    { x: -3.65, y: 1.74, z: -2.35, rz: Math.PI * 0.5, sx: 0.05, sy: 1.86, sz: 0.05 },
+    { x: -4.55, y: 1.74, z: -0.22, rx: Math.PI * 0.5, sx: 0.05, sy: 4.28, sz: 0.05 },
+  ], true, true);
+  addInstanced(fenceGrp.content, unitCyl8Geo, cedarDarkMat, [
+    { x: 5.48, y: 0.91, z: -2.22, sx: 0.058, sy: 1.82, sz: 0.058 },
+    { x: -4.55, y: 0.91, z: -2.35, sx: 0.058, sy: 1.82, sz: 0.058 },
+    { x: -4.55, y: 0.91, z: 1.88, sx: 0.058, sy: 1.82, sz: 0.058 },
+  ], true, true);
+  const ropeKnots = [];
   for (const rx of [3.45, 4.75]) {
     for (const ry of [0.36, 1.02, 1.62]) {
-      addMesh(fenceGrp.content, new T.TorusGeometry(0.038, 0.011, 6, 10), ropeMat, rx, ry, -2.18, { ry: Math.PI * 0.5, cast: false });
+      ropeKnots.push({ x: rx, y: ry, z: -2.18, ry: Math.PI * 0.5 });
     }
   }
+  addInstanced(fenceGrp.content, new T.TorusGeometry(0.038, 0.011, 6, 10), ropeMat, ropeKnots, false, true);
 
   // Organic Tobi-ishi Stepping Stones & Mossy Garden Boulders (Act 4 reveal)
   const stones = [];
@@ -1493,38 +1579,56 @@
   tuftGeo.computeVertexNormals();
 
   const cloudCenters = [
-    [-1.26, 2.34, 0.28, 0.72, 0.30, 0.60],
-    [-0.86, 2.18, 0.16, 0.56, 0.26, 0.48],
+    [-0.92, 2.40, 0.52, 0.66, 0.28, 0.56],
+    [-0.62, 2.24, 0.40, 0.52, 0.24, 0.44],
     [0.86,  2.60, -0.34, 0.84, 0.34, 0.68],
-    [-1.32, 3.20, -0.36, 0.80, 0.32, 0.66],
+    [-1.12, 3.24, -0.26, 0.76, 0.31, 0.62],
     [0.62,  3.58, 0.38, 0.78, 0.32, 0.64],
-    [-1.12, 3.96, 0.14, 0.88, 0.35, 0.72],
-    [-0.56, 4.14, 0.08, 0.94, 0.38, 0.78],
+    [-0.96, 3.98, 0.22, 0.86, 0.35, 0.70],
+    [-0.50, 4.16, 0.14, 0.92, 0.37, 0.76],
   ];
+  // Layered Cloud-Pruned Pine Foliage Clusters (玉散らし — 35 sub-tufts batched into 3 InstancedMeshes, -32 draw calls!)
+  const canopyPadSpecs = { dark: [], mid: [], sun: [] };
   for (const [cx, cy, cz, rx, ry, rz] of cloudCenters) {
-    const grp = new T.Group();
-    grp.position.set(cx, cy, cz);
-    const subTufts = [
-      { ox: 0, oy: -0.03, oz: 0, sx: rx * 0.94, sy: ry * 0.64, sz: rz * 0.92, mat: needleDarkMat },
-      { ox: -rx * 0.36, oy: 0.02, oz: rz * 0.22, sx: rx * 0.58, sy: ry * 0.78, sz: rz * 0.56, mat: needleMidMat },
-      { ox: rx * 0.34, oy: 0.02, oz: -rz * 0.20, sx: rx * 0.56, sy: ry * 0.76, sz: rz * 0.54, mat: needleMidMat },
-      { ox: -rx * 0.12, oy: 0.06, oz: -rz * 0.28, sx: rx * 0.52, sy: ry * 0.70, sz: rz * 0.50, mat: needleMidMat },
-      { ox: 0.05, oy: 0.10, oz: 0.06, sx: rx * 0.62, sy: ry * 0.64, sz: rz * 0.56, mat: needleSunMat },
-    ];
-    for (const st of subTufts) {
-      const m = new T.Mesh(tuftGeo, st.mat);
-      m.position.set(st.ox, st.oy, st.oz);
-      m.scale.set(st.sx, st.sy, st.sz);
-      m.castShadow = true;
-      grp.add(m);
+    canopyPadSpecs.dark.push({ cx, cy, cz, ox: 0, oy: -0.03, oz: 0, sx: rx * 0.94, sy: ry * 0.64, sz: rz * 0.92 });
+    canopyPadSpecs.mid.push(
+      { cx, cy, cz, ox: -rx * 0.36, oy: 0.02, oz: rz * 0.22, sx: rx * 0.58, sy: ry * 0.78, sz: rz * 0.56 },
+      { cx, cy, cz, ox: rx * 0.34, oy: 0.02, oz: -rz * 0.20, sx: rx * 0.56, sy: ry * 0.76, sz: rz * 0.54 },
+      { cx, cy, cz, ox: -rx * 0.12, oy: 0.06, oz: -rz * 0.28, sx: rx * 0.52, sy: ry * 0.70, sz: rz * 0.50 }
+    );
+    canopyPadSpecs.sun.push({ cx, cy, cz, ox: 0.05, oy: 0.10, oz: 0.06, sx: rx * 0.62, sy: ry * 0.64, sz: rz * 0.56 });
+  }
+  const canopyInstBatches = [
+    { inst: new T.InstancedMesh(tuftGeo, needleDarkMat, canopyPadSpecs.dark.length), specs: canopyPadSpecs.dark },
+    { inst: new T.InstancedMesh(tuftGeo, needleMidMat, canopyPadSpecs.mid.length), specs: canopyPadSpecs.mid },
+    { inst: new T.InstancedMesh(tuftGeo, needleSunMat, canopyPadSpecs.sun.length), specs: canopyPadSpecs.sun },
+  ];
+  const canopyDummy = new T.Object3D();
+  canopyInstBatches.forEach((b) => {
+    b.inst.castShadow = true;
+    b.inst.receiveShadow = true;
+    b.inst.visible = false;
+    pineGroup.add(b.inst);
+  });
+  function updateCanopyScale(s) {
+    const show = s > 0.01;
+    for (let bi = 0; bi < canopyInstBatches.length; bi++) {
+      const b = canopyInstBatches[bi];
+      b.inst.visible = show;
+      if (!show) continue;
+      for (let i = 0; i < b.specs.length; i++) {
+        const sp = b.specs[i];
+        canopyDummy.position.set(sp.cx + sp.ox * s, sp.cy + sp.oy * s, sp.cz + sp.oz * s);
+        canopyDummy.rotation.set(0, 0, 0);
+        canopyDummy.scale.set(sp.sx * s, sp.sy * s, sp.sz * s);
+        canopyDummy.updateMatrix();
+        b.inst.setMatrixAt(i, canopyDummy.matrix);
+      }
+      b.inst.instanceMatrix.needsUpdate = true;
     }
-    grp.userData.targetScale = new T.Vector3(1, 1, 1);
-    grp.scale.setScalar(0.001);
-    pineGroup.add(grp);
-    canopyPads.push(grp);
   }
 
-  // Lush 3D Courtyard Ferns nestled beside the Pine, Stone Lantern & Tsukubai
+  // Lush 3D Courtyard Ferns batched into 1 InstancedMesh (28 fronds -> 1 draw call!)
   const frondGeo = new T.PlaneGeometry(0.14, 0.54, 2, 6);
   const fpos = frondGeo.attributes.position;
   for (let i = 0; i < fpos.count; i++) {
@@ -1537,21 +1641,29 @@
   }
   frondGeo.computeVertexNormals();
   const fernMat = new T.MeshStandardMaterial({ color: 0x355c34, roughness: 0.72, side: T.DoubleSide });
-  const fernClumps = [];
+  const fernSpecs = [];
   for (const [fx, fz, sc] of [[3.22, 1.38, 1.05], [3.95, 0.92, 0.92], [-2.55, 2.48, 0.88], [-3.48, 2.52, 0.95]]) {
-    const fg = new T.Group();
-    fg.position.set(fx, 0.02, fz);
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2 + fx;
-      const fr = new T.Mesh(frondGeo, fernMat);
-      fr.rotation.set(0.62 + (k % 3) * 0.14, a, 0);
-      fr.scale.setScalar(sc);
-      fg.add(fr);
+      fernSpecs.push({ x: fx, y: 0.02, z: fz, rx: 0.62 + (k % 3) * 0.14, ry: a, sc });
     }
-    fg.userData.targetScale = new T.Vector3(1, 1, 1);
-    fg.scale.setScalar(0.001);
-    scene.add(fg);
-    fernClumps.push(fg);
+  }
+  const fernInst = new T.InstancedMesh(frondGeo, fernMat, fernSpecs.length);
+  fernInst.visible = false;
+  scene.add(fernInst);
+  function updateFernsScale(s) {
+    const show = s > 0.02;
+    fernInst.visible = show;
+    if (!show) return;
+    for (let i = 0; i < fernSpecs.length; i++) {
+      const f = fernSpecs[i];
+      canopyDummy.position.set(f.x, f.y, f.z);
+      canopyDummy.rotation.set(f.rx, f.ry, 0);
+      canopyDummy.scale.setScalar(f.sc * s);
+      canopyDummy.updateMatrix();
+      fernInst.setMatrixAt(i, canopyDummy.matrix);
+    }
+    fernInst.instanceMatrix.needsUpdate = true;
   }
 
   // Sculptural Deciduous Kyoto Sakura / Momiji Courtyard Tree beside the left stone lantern & bamboo fence
@@ -1667,17 +1779,25 @@
     [new T.Color(0xeef5fc), new T.Color(0xdbe9f6), new T.Color(0xffffff), new T.Color(0xcfe0f0)], // Winter fallback
   ];
   const leafTmpCol = new T.Color();
-  const leafData = Array.from({ length: leafCount }, (_, i) => ({
-    baseX: (Math.sin(i * 19.3) * 0.5) * 9.8,
-    y: 0.4 + ((i * 0.37) % 4.9),
-    z: -1.4 + ((i * 0.73) % 7.2),
-    phase: i * 1.31,
-    omega: 1.55 + (i % 7) * 0.24,
-    rollRate: 0.55 + (i % 5) * 0.14,
-    slip: 0.42 + (i % 6) * 0.09,
-    dir: (i % 2 === 0 ? 1 : -1) * (0.75 + (i % 4) * 0.12),
-    fall: 0.24 + (i % 5) * 0.065,
-  }));
+  const leafData = Array.from({ length: leafCount }, (_, i) => {
+    let bx = (Math.sin(i * 19.3) * 0.5) * 10.4;
+    const bz = -1.4 + ((i * 0.73) % 7.2);
+    // Keep initial leaves strictly outside the Machiya roof footprint
+    if (Math.abs(bx) < 3.25 && bz < 2.95 && bz > -2.65) {
+      bx = bx >= 0 ? 3.45 + (i % 5) * 0.34 : -3.45 - (i % 5) * 0.34;
+    }
+    return {
+      baseX: bx,
+      y: 0.4 + ((i * 0.37) % 4.9),
+      z: bz,
+      phase: i * 1.31,
+      omega: 1.55 + (i % 7) * 0.24,
+      rollRate: 0.55 + (i % 5) * 0.14,
+      slip: 0.42 + (i % 6) * 0.09,
+      dir: (i % 2 === 0 ? 1 : -1) * (0.75 + (i % 4) * 0.12),
+      fall: 0.24 + (i % 5) * 0.065,
+    };
+  });
   const dummy = new T.Object3D();
   scene.add(leafInst);
 
@@ -1793,11 +1913,12 @@
   }
 
   // ── Time-of-Day Moods (Morning -> Afternoon -> Dusk -> Moonlit Night) ──
+  // Calibrated per 3d-wood-lighting-scorecard: warm key over cool restrained sky fill so wood grain & shadows read crisply
   const MOODS = [
-    { bg: new T.Color(0x1f3028), fog: new T.Color(0x22332b), sunCol: new T.Color(0xfff1d6), sunInt: 2.35, sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0xdcece2), hemiInt: 0.72, lamp: 0.62, shoji: 0.16, dusk: 0.0 },
-    { bg: new T.Color(0x28382e), fog: new T.Color(0x293930), sunCol: new T.Color(0xffe5b8), sunInt: 2.75, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0xf7ecd4), hemiInt: 0.68, lamp: 0.44, shoji: 0.24, dusk: 0.18 },
-    { bg: new T.Color(0x261f1e), fog: new T.Color(0x241d1c), sunCol: new T.Color(0xff9a56), sunInt: 2.05, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0xd6a580), hemiInt: 0.52, lamp: 1.98, shoji: 0.58, dusk: 0.78 },
-    { bg: new T.Color(0x0b141a), fog: new T.Color(0x0d171d), sunCol: new T.Color(0x88b4d8), sunInt: 0.96, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x4b6a82), hemiInt: 0.42, lamp: 3.05, shoji: 0.86, dusk: 1.0 },
+    { bg: new T.Color(0x18261f), fog: new T.Color(0x1b2b23), sunCol: new T.Color(0xfff1d2), sunInt: 2.75, sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0x9ec0d8), hemiInt: 0.34, lamp: 0.36, shoji: 0.18, dusk: 0.0 },
+    { bg: new T.Color(0x1f2d25), fog: new T.Color(0x212f27), sunCol: new T.Color(0xffe2ae), sunInt: 3.15, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0x94b8d6), hemiInt: 0.30, lamp: 0.24, shoji: 0.22, dusk: 0.18 },
+    { bg: new T.Color(0x1e1818), fog: new T.Color(0x1d1717), sunCol: new T.Color(0xff944e), sunInt: 2.35, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0x7e8ca8), hemiInt: 0.28, lamp: 1.95, shoji: 0.60, dusk: 0.78 },
+    { bg: new T.Color(0x091117), fog: new T.Color(0x0b141a), sunCol: new T.Color(0x88b4d8), sunInt: 1.05, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x3b5874), hemiInt: 0.26, lamp: 3.25, shoji: 0.88, dusk: 1.0 },
   ];
 
   const tmpCol = new T.Color();
@@ -1845,9 +1966,9 @@
     const winterWarmth = 1 + wWin * 0.35;
     const lampBase = lerp(A.lamp, B.lamp, u) * winterWarmth;
     roomLamp.intensity = lampBase;
-    tokonomaLight.intensity = 0.45 + lampBase * 0.35;
-    andonLight.intensity = (0.55 + lampBase * 0.62) * flicker;
-    gardenLanternLight.intensity = (0.45 + lampBase * 0.72) * flicker;
+    tokonomaLight.intensity = 0.22 + lampBase * 0.34;
+    andonLight.intensity = (0.28 + lampBase * 0.66) * flicker;
+    gardenLanternLight.intensity = (0.32 + lampBase * 0.76) * flicker;
     shojiMat.emissiveIntensity = lerp(A.shoji, B.shoji, u) + wWin * 0.14;
   }
 
@@ -1933,14 +2054,9 @@
     }
     const padT = smoothstep(5.32, 6.55, t);
     const backEase = padT <= 0 ? 0 : padT >= 1 ? 1 : 1 + 1.8 * Math.pow(padT - 1, 3) + 0.8 * Math.pow(padT - 1, 2);
-    for (const pad of canopyPads) {
-      pad.visible = padT > 0.01;
-      pad.scale.copy(pad.userData.targetScale).multiplyScalar(Math.max(0.001, backEase));
-    }
-    for (const fern of fernClumps) {
-      fern.visible = padT > 0.02;
-      fern.scale.setScalar(Math.max(0.001, clamp(backEase, 0.001, 1.06)));
-    }
+    updateCanopyScale(padT > 0.01 ? Math.max(0.001, backEase) : 0);
+    updateFernsScale(padT > 0.02 ? Math.max(0.001, clamp(backEase, 0.001, 1.06)) : 0);
+    renderer.shadowMap.needsUpdate = true;
     for (const st of stones) st.visible = growT > 0.05;
     // Rain chain descends smoothly only once the roof eave settles into place
     const chainT = smoothstep(5.0, 5.65, t);
@@ -2492,9 +2608,11 @@
   let lastShadowSunY = NaN;
   let lastShadowSunZ = NaN;
   let lastShadowIntroDone = false;
+  let debugFrozen = false;
+  let debugCameraOverride = null;
 
   function shouldRunContinuous() {
-    return !contextLost && !document.hidden && !isBlocked();
+    return !contextLost && !document.hidden && !isBlocked() && !debugFrozen;
   }
 
   function stopLoop() {
@@ -2524,6 +2642,62 @@
     }
   }
 
+  // ── GPU refract-rain-glass HUD Capsule Sync (measured only on resize/fonts/pointer — zero per-frame layout reads) ──
+  const glassCapsuleEls = [
+    document.getElementById('pav-back'),
+    document.getElementById('pav-moods'),
+    document.getElementById('pav-seasons'),
+    document.getElementById('pav-tools-group'),
+  ];
+  const glassRects = [null, null, null, null];
+  const glassContact = [0.5, 0.5, 0, 0];
+  let glassPressTarget = 0;
+  let gpuGlassActive = false;
+
+  function syncGlassCapsules() {
+    const canUse = !!(hdrPost && hdrPost.enabled && !isCompactDevice && window.innerWidth > 820 && !reducedMotion.matches);
+    gpuGlassActive = canUse;
+    document.body.classList.toggle('has-gpu-glass', canUse);
+    if (!canUse) {
+      for (let i = 0; i < 4; i++) glassRects[i] = null;
+      return;
+    }
+    const vh = cssHeight || window.innerHeight || 900;
+    for (let i = 0; i < 4; i++) {
+      const el = glassCapsuleEls[i];
+      if (!el) { glassRects[i] = null; continue; }
+      const r = el.getBoundingClientRect();
+      if (r.width < 12 || r.height < 12) { glassRects[i] = null; continue; }
+      glassRects[i] = [
+        r.left + r.width * 0.5,
+        vh - (r.top + r.height * 0.5),
+        r.width * 0.5,
+        r.height * 0.5,
+      ];
+    }
+  }
+  glassCapsuleEls.forEach((el, idx) => {
+    if (!el) return;
+    const oneBased = idx + 1;
+    const updateLocal = (e) => {
+      if (!gpuGlassActive) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      glassContact[0] = clamp((e.clientX - r.left) / r.width, 0, 1);
+      glassContact[1] = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
+      glassContact[2] = oneBased;
+    };
+    el.addEventListener('pointerenter', updateLocal);
+    el.addEventListener('pointermove', updateLocal);
+    el.addEventListener('pointerdown', (e) => { updateLocal(e); glassPressTarget = 1; requestRenderOnce(); });
+    el.addEventListener('pointerup', () => { glassPressTarget = 0; requestRenderOnce(); });
+    el.addEventListener('pointercancel', () => { glassPressTarget = 0; glassContact[2] = 0; });
+    el.addEventListener('pointerleave', () => { glassPressTarget = 0; glassContact[2] = 0; });
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => { syncGlassCapsules(); requestRenderOnce(); });
+  }
+
   // Synchronized Fixed 200% / Auto Retina Resize Pipeline (3d-retina-resolution + optimize-threejs-games)
   const resBtn = document.getElementById('pav-res');
   function resize3D(force = false) {
@@ -2542,8 +2716,9 @@
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     if (hdrPost && hdrPost.enabled) {
-      hdrPost.resize(renderer.domElement.width, renderer.domElement.height);
+      hdrPost.resize(renderer.domElement.width, renderer.domElement.height, w, h);
     }
+    syncGlassCapsules();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (resBtn) {
@@ -2612,6 +2787,7 @@
   let prevRCycle = 0;
   let firstFrameDone = false;
   let fpsAvg = 60;
+  let shadowTick = 0;
 
   function frame(now) {
     rafId = 0;
@@ -2633,7 +2809,7 @@
       }
     }
     last = now;
-    const blocked = isBlocked();
+    const blocked = isBlocked() || debugFrozen;
     if (!blocked) clock += dt;
     bpUniforms.uTime.value = clock;
 
@@ -2659,7 +2835,18 @@
     }
     if (seasonDirty || !introDone) applySeasonalVisuals();
 
-    if (!introDone) {
+    if (debugCameraOverride) {
+      camera.position.copy(debugCameraOverride.pos);
+      camera.lookAt(debugCameraOverride.target);
+      const ovFov = focalToFov(debugCameraOverride.focalMm || 36);
+      if (Math.abs(camera.fov - ovFov) > 0.02) {
+        camera.fov = ovFov;
+        camera.updateProjectionMatrix();
+      }
+      const targetM = userMood === 'auto' ? curMood : Number(userMood);
+      curMood = targetM;
+      applyMoodBlend(curMood, clock);
+    } else if (!introDone) {
       introTime = blocked ? INTRO_DUR : Math.min(INTRO_DUR, introTime + dt);
       applyIntro(introTime);
     } else if (orbitMode) {
@@ -2829,7 +3016,13 @@
           l.y -= l.fall * fallMult * dt;
           if (l.y < 0.04) {
             l.y = 4.95;
-            l.baseX = (Math.sin(i * 19.3 + clock * 0.7) * 0.5) * 9.8;
+            // Respawn strictly outside the Machiya roof footprint so leaves never fall inside the tea room
+            let nx = (Math.sin(i * 19.3 + clock * 0.7) * 0.5) * 10.6;
+            const nz = l.z;
+            if (Math.abs(nx) < 3.25 && nz < 2.95 && nz > -2.65) {
+              nx = nx >= 0 ? 3.45 + (i % 5) * 0.32 : -3.45 - (i % 5) * 0.32;
+            }
+            l.baseX = nx;
           }
         }
         const angle = l.phase + l.omega * clock;
@@ -2871,7 +3064,7 @@
       wagtail.update(dt, clock, introDone || introTime > 5.0, blocked);
     }
 
-    // Re-rasterize directional shadow map only when origami unfolds, season blends, or sun moves
+    // Dirty-flag shadow map refresh: 0 shadow passes when static/paused; throttled refresh when dynamic casters move
     const sunMoved =
       !introDone ||
       !lastShadowIntroDone ||
@@ -2885,14 +3078,36 @@
       lastShadowSunY = sunLight.position.y;
       lastShadowSunZ = sunLight.position.z;
       lastShadowIntroDone = introDone;
+      shadowTick = 0;
+    } else if (!blocked) {
+      shadowTick = (shadowTick + 1) % 6;
+      if (shadowTick === 0) renderer.shadowMap.needsUpdate = true;
     }
 
     if (hdrPost && hdrPost.enabled) {
       const realW = introDone ? 1 : smoothstep(3.15, 4.55, introTime);
+      glassContact[3] += (glassPressTarget - glassContact[3]) * (blocked ? 1 : 1 - Math.exp(-16 * dt));
+      const daylightRay = Math.max(0, 1 - Math.max(0, (curMood - 1.95) / 0.85));
+      const rayStrength = !isCompactDevice && introDone
+        ? 0.24 * daylightRay * (1 - rainWeight * 0.82) * (1 - wWin * 0.25)
+        : 0;
       hdrPost.render(scene, camera, {
         vignette: realW * 0.22,
         focusBlur: curFocusBlur,
         focusCenter: focusCenterUv,
+        skyRays: rayStrength > 0.004 ? {
+          strength: rayStrength,
+          sunPos: sunLight.position,
+          color: sunLight.color,
+          hide: [skyDome?.dome, panoCylinder, sunShafts?.group, depthSnow?.mesh, courtyardRain?.mesh, bpFloorPlane, steamGroup, outerSkirt],
+        } : null,
+        glassHud: gpuGlassActive ? {
+          enabled: true,
+          rects: glassRects,
+          contact: glassContact,
+          clock: blocked ? 3.2 : clock,
+          rainMix: rainWeight,
+        } : null,
       });
     } else {
       renderer.render(scene, camera);
@@ -2908,6 +3123,28 @@
     }
   }
 
+  function projectPoint(wx, wy, wz) {
+    const v = new T.Vector3(wx, wy, wz).project(camera);
+    return [(v.x + 1) * 0.5, (1 - v.y) * 0.5];
+  }
+  function projectBoxRect(pts, pad) {
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const [x, y, z] of pts) {
+      const [px, py] = projectPoint(x, y, z);
+      if (px < x0) x0 = px;
+      if (px > x1) x1 = px;
+      if (py < y0) y0 = py;
+      if (py > y1) y1 = py;
+    }
+    const p = pad || 0;
+    return [
+      clamp(x0 - p, 0.01, 0.99),
+      clamp(y0 - p, 0.01, 0.99),
+      clamp(x1 + p, 0.01, 0.99),
+      clamp(y1 + p, 0.01, 0.99),
+    ];
+  }
+
   window.__sceneDebug = {
     setIntroTime(sec) {
       introTime = clamp(sec, 0, INTRO_DUR);
@@ -2920,6 +3157,92 @@
     setMacroInspect,
     inspectArtifact,
     openHiddenColophon,
+    setResMode(mode) {
+      resMode = mode === 'fixed200' ? 'fixed200' : 'auto';
+      resize3D(true);
+    },
+    freeze(on, fixedClock) {
+      debugFrozen = !!on;
+      if (typeof fixedClock === 'number' && Number.isFinite(fixedClock)) {
+        clock = fixedClock;
+      }
+      if (debugFrozen) {
+        stopLoop();
+      } else if (shouldRunContinuous()) {
+        scheduleLoop();
+      }
+    },
+    setCamera(posArr, targetArr, focalMm) {
+      if (!posArr || !targetArr) {
+        debugCameraOverride = null;
+        requestRenderOnce();
+        return;
+      }
+      debugCameraOverride = {
+        pos: new T.Vector3(posArr[0], posArr[1], posArr[2]),
+        target: new T.Vector3(targetArr[0], targetArr[1], targetArr[2]),
+        focalMm: focalMm || 36,
+      };
+      frame(performance.now());
+    },
+    renderNow(nudgeX = 0, nudgeY = 0) {
+      if (contextLost) return;
+      const bw = canvas.width || 1;
+      const bh = canvas.height || 1;
+      if (nudgeX || nudgeY) {
+        camera.setViewOffset(bw, bh, nudgeX, nudgeY, bw, bh);
+      } else {
+        camera.clearViewOffset();
+      }
+      const prevFrozen = debugFrozen;
+      debugFrozen = true;
+      frame(performance.now());
+      if (nudgeX || nudgeY) camera.clearViewOffset();
+      debugFrozen = prevFrozen;
+    },
+    regions() {
+      camera.updateMatrixWorld();
+      const gA = projectPoint(-0.18, 0.858, -0.34);
+      const gB = projectPoint(0.46, 0.858, -0.34);
+      const grainAngle = Math.atan2(gB[1] - gA[1], gB[0] - gA[0]);
+      return {
+        grain: {
+          rect: projectBoxRect([
+            [-0.12, 0.858, 0.22], [0.34, 0.858, 0.22],
+            [-0.12, 0.858, 0.39], [0.34, 0.858, 0.39],
+          ]),
+          angle: grainAngle,
+        },
+        spec: projectBoxRect([
+          [-0.20, 0.858, 0.18], [0.44, 0.858, 0.18],
+          [-0.20, 0.858, 0.42], [0.44, 0.858, 0.42],
+        ]),
+        lit: projectBoxRect([
+          [-0.86, 0.47, -0.78], [-0.46, 0.47, -0.78],
+          [-0.86, 0.47, -0.45], [-0.46, 0.47, -0.45],
+        ]),
+        shade: projectBoxRect([
+          [-0.45, 0.78, 0.42], [0.30, 0.78, 0.42],
+          [-0.45, 0.72, 0.42], [0.30, 0.72, 0.42],
+        ]),
+        litRef: projectBoxRect([
+          [-0.95, 0.47, -0.82], [-0.52, 0.47, -0.82],
+          [-0.95, 0.47, -0.48], [-0.52, 0.47, -0.48],
+        ]),
+        shadow: projectBoxRect([
+          [-0.58, 0.47, 0.46], [-0.24, 0.47, 0.46],
+          [-0.58, 0.47, 0.72], [-0.24, 0.47, 0.72],
+        ]),
+        contact: {
+          p0: projectPoint(0.28, 0.862, 0.045),
+          p1: projectPoint(0.28, 0.862, 0.31),
+        },
+        wall: projectBoxRect([
+          [-1.25, 1.32, -2.18], [-0.58, 1.32, -2.18],
+          [-1.25, 1.85, -2.18], [-0.58, 1.85, -2.18],
+        ]),
+      };
+    },
     setMood(m) {
       userMood = String(m);
       moodBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mood === userMood)));
@@ -2938,21 +3261,24 @@
       bufW: canvas.width,
       bufH: canvas.height,
     }),
-    perf: () => ({
-      fps: Math.round(fpsAvg),
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-      textures: renderer.info.memory.textures,
-      programs: renderer.info.programs ? renderer.info.programs.length : 0,
-      mobile: isCompactDevice,
-      shadowRes,
-      resMode,
-      ratio: effectiveRatio,
-      hdrPost: !!(hdrPost && hdrPost.enabled),
-      hdrSamples: hdrPost ? hdrPost.samples : 0,
-      loopActive: !!rafId,
-    }),
+    perf: () => {
+      const hdrStats = hdrPost && hdrPost.enabled && hdrPost.getStats ? hdrPost.getStats() : null;
+      return {
+        fps: Math.round(fpsAvg),
+        drawCalls: hdrStats ? hdrStats.calls : renderer.info.render.calls,
+        triangles: hdrStats ? hdrStats.triangles : renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        programs: renderer.info.programs ? renderer.info.programs.length : 0,
+        mobile: isCompactDevice,
+        shadowRes,
+        resMode,
+        ratio: effectiveRatio,
+        hdrPost: !!(hdrPost && hdrPost.enabled),
+        hdrSamples: hdrPost ? hdrPost.samples : 0,
+        loopActive: !!rafId,
+      };
+    },
     state: () => ({
       introTime,
       introDone,

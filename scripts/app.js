@@ -579,7 +579,13 @@
     populateNoteDialog(noteId);
     dialog.removeAttribute('data-closing');
     dialog.showModal();
-    window.GardenPaperCinder?.sweep(dialog, { theme: 'paper', dir: 1, duration: 960 });
+    if (window.GardenPaperCinder) {
+      window.GardenPaperCinder.sweep(dialog, { theme: 'paper', dir: 1, duration: 960 });
+    } else if (window.GardenLoadScript) {
+      window.GardenLoadScript('./scripts/paper-cinder.js')
+        .then(() => { if (dialog.open) window.GardenPaperCinder?.sweep(dialog, { theme: 'paper', dir: 1, duration: 960 }); })
+        .catch(() => {});
+    }
     syncBackgroundModulesForDialog(true);
     requestAnimationFrame(syncDialogProgress);
   }
@@ -1062,8 +1068,33 @@
   }
 
   const rainToggle = document.getElementById('rain-toggle');
-  if (rainToggle && window.GardenKyotoRain) {
-    window.GardenKyotoRain.bindButton(rainToggle);
+  let rainLoading = null;
+  async function toggleKyotoRain() {
+    if (!window.GardenKyotoRain) {
+      if (!rainLoading) {
+        rainLoading = window.GardenLoadScript('./scripts/kyoto-rain.js').catch(() => {
+          rainLoading = null;
+        });
+      }
+      await rainLoading;
+      if (rainToggle && window.GardenKyotoRain) {
+        window.GardenKyotoRain.bindButton(rainToggle);
+      }
+    }
+    return window.GardenKyotoRain?.toggle?.();
+  }
+  window.GardenToggleRain = toggleKyotoRain;
+  if (rainToggle) {
+    if (window.GardenKyotoRain) {
+      window.GardenKyotoRain.bindButton(rainToggle);
+    } else {
+      rainToggle.title = '开启京都夜雨氛围（雨丝与玻璃水珠）';
+      const firstRainClick = () => {
+        rainToggle.removeEventListener('click', firstRainClick);
+        toggleKyotoRain();
+      };
+      rainToggle.addEventListener('click', firstRainClick);
+    }
   }
 
   const motionToggle = document.getElementById('motion-toggle');
@@ -1335,16 +1366,33 @@
       .then(() => window.GardenWaxSeal3D?.init())
       .catch(() => {});
   }, '0px 0px -10% 0px');
+  nearScene('notes', () => {
+    window.GardenLoadScript('./scripts/paper-cinder.js').catch(() => {});
+  }, '480px 0px');
   nearScene('tools', () => {
-    window.GardenPhotoRipples.init(cfg.hero.specimen);
+    window.GardenLoadScript('./scripts/photo-ripples.js')
+      .then(() => window.GardenPhotoRipples?.init(cfg.hero.specimen))
+      .catch(() => {});
     Promise.all([
       window.GardenLoadScript('./scripts/craft-models.js'),
       window.GardenLoadScript('./scripts/craft-objects-3d.js'),
     ])
       .then(() => window.GardenCraftObjects?.init())
       .catch(() => {});
-  });
-  nearScene('atlas', () => window.GardenTopography.init(cfg.atlas));
+  }, '480px 0px');
+  let topoInitPromise = null;
+  window.GardenEnsureTopography = () => {
+    if (window.GardenTopographyState) return Promise.resolve();
+    if (!topoInitPromise) {
+      topoInitPromise = window.GardenLoadScript('./scripts/topography.js')
+        .then(() => { window.GardenTopography?.init(cfg.atlas); })
+        .catch(() => { topoInitPromise = null; });
+    }
+    return topoInitPromise;
+  };
+  nearScene('atlas', () => {
+    window.GardenEnsureTopography();
+  }, '480px 0px');
   if (window.GardenScrollStory) {
     window.GardenScrollStory.initMaskedReveals();
     window.GardenScrollStory.initOffscreenObserver();
