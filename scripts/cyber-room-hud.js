@@ -7,8 +7,7 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  var STATION_COUNT = 5;
-  var FALLBACK_HINT = '拖拽环视 · 点击桌面终端 / 复古主机 / 吉他 / 夜雨窗交互';
+  var FALLBACK_HINT = '拖拽环视 · 快捷键 1-6 切换机位（含 06 露台俯瞰新京都）· 点击物件交互';
 
   function byId(id) {
     return document.getElementById(id);
@@ -39,6 +38,7 @@
     sitBtn: byId('cr-btn-sit'),
     essayBtn: byId('cr-btn-essay'),
     rainBtn: byId('cr-btn-rain'),
+    hdrBtn: byId('cr-btn-hdr'),
     audioBtn: byId('cr-btn-audio'),
     motionBtn: byId('cr-btn-motion'),
     inspector: byId('cr-inspector'),
@@ -54,13 +54,16 @@
   var state = {
     callbacks: {},
     bound: false,
+    stationCount: Math.max(dom.stationButtons.length, 6),
     activeStation: 0,
     sitMode: false,
     rain: true,
+    hdr: true,
     motionPaused: false,
     inspectorOpen: false,
     inspectorItem: null,
     mapExpanded: dom.minimapBody ? !dom.minimapBody.hidden : true,
+    userToggledMap: false,
     lastMapCam: '',
     lastTrain: dom.trainReadout ? dom.trainReadout.textContent : null,
     lastHint: dom.hoverLabel ? dom.hoverLabel.textContent.trim() : null,
@@ -205,7 +208,8 @@
 
   function syncStation(idx, sitMode) {
     var raw = finiteNumber(idx);
-    var station = raw === null ? 0 : Math.max(0, Math.min(STATION_COUNT - 1, Math.round(raw)));
+    var maxIdx = Math.max(0, state.stationCount - 1);
+    var station = raw === null ? 0 : Math.max(0, Math.min(maxIdx, Math.round(raw)));
     state.activeStation = station;
     if (sitMode !== undefined) state.sitMode = !!sitMode;
 
@@ -222,6 +226,11 @@
   function syncRain(active) {
     state.rain = !!active;
     if (dom.rainBtn) dom.rainBtn.setAttribute('aria-pressed', String(state.rain));
+  }
+
+  function syncHdr(enabled) {
+    state.hdr = !!enabled;
+    if (dom.hdrBtn) dom.hdrBtn.setAttribute('aria-pressed', String(state.hdr));
   }
 
   function syncMotion(paused) {
@@ -360,6 +369,7 @@
     if (dom.sitBtn) dom.sitBtn.addEventListener('click', function () { invoke('onSit'); });
     if (dom.essayBtn) dom.essayBtn.addEventListener('click', function () { invoke('onCycleEssay'); });
     if (dom.rainBtn) dom.rainBtn.addEventListener('click', function () { invoke('onToggleRain'); });
+    if (dom.hdrBtn) dom.hdrBtn.addEventListener('click', function () { invoke('onToggleHdr'); });
     if (dom.motionBtn) dom.motionBtn.addEventListener('click', function () { invoke('onToggleMotion'); });
     if (dom.inspClose) dom.inspClose.addEventListener('click', function () { invoke('onCloseInspector'); });
 
@@ -368,6 +378,7 @@
         dom.mapToggle.setAttribute('aria-controls', 'cr-minimap-body');
       }
       dom.mapToggle.addEventListener('click', function () {
+        state.userToggledMap = true;
         setMapExpanded(!state.mapExpanded);
       });
     }
@@ -389,7 +400,7 @@
       if (event.repeat) return;
 
       var key = event.key;
-      if (key && key.length === 1 && key >= '1' && key <= '5') {
+      if (key && key.length === 1 && key >= '1' && key <= String(Math.min(9, state.stationCount))) {
         invoke('onStation', Number(key) - 1);
         return;
       }
@@ -402,6 +413,11 @@
     window.addEventListener('keydown', onKeyDown);
 
     window.addEventListener('resize', function () {
+      if (!state.userToggledMap) {
+        var shouldCollapse = window.innerWidth <= 640;
+        if (shouldCollapse && state.mapExpanded) setMapExpanded(false);
+        else if (!shouldCollapse && !state.mapExpanded) setMapExpanded(true);
+      }
       if (state.inspectorOpen && state.lastAnchor) {
         positionInspector(state.lastAnchor.x, state.lastAnchor.y);
       }
@@ -410,6 +426,10 @@
 
   function init(callbacks) {
     state.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
+    var countVal = finiteNumber(state.callbacks.stationCount);
+    state.stationCount = countVal !== null && countVal > 0
+      ? Math.round(countVal)
+      : Math.max(dom.stationButtons.length, 6);
 
     if (!state.bound) {
       bindEvents();
@@ -419,10 +439,12 @@
     if (Array.isArray(state.callbacks.landmarks)) {
       renderLandmarks(state.callbacks.landmarks);
     }
+    if (window.innerWidth <= 640) state.mapExpanded = false;
     setMapExpanded(state.mapExpanded);
     bindAudioButton();
     syncStation(state.activeStation, state.sitMode);
     syncRain(state.rain);
+    syncHdr(state.hdr);
     syncMotion(document.documentElement.classList.contains('motion-paused'));
   }
 
@@ -430,6 +452,7 @@
     init: init,
     syncStation: syncStation,
     syncRain: syncRain,
+    syncHdr: syncHdr,
     syncMotion: syncMotion,
     setHoverHint: setHoverHint,
     setInspector: setInspector,

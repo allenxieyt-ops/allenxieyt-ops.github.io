@@ -12,11 +12,13 @@
     { id: 'archives', code: '02', title: '手稿 ARCHIVES', desc: '双栏终端解码器 · 09 篇随笔' },
     { id: 'hardware', code: '03', title: '器物 HARDWARE', desc: '3D 复古主机与 09 枚卡带检视柜' },
     { id: 'orbital', code: '04', title: '星图 ORBITAL', desc: '3D 粒子星图球 · AR 坐标 · 年份站' },
+    { id: 'lab', code: '05', title: '实验 LAB', desc: '深夜电台频谱 · 曼城战术板 · 四层解剖台' },
   ];
 
   const COMMAND_NAMES = [
     'help', 'ls', 'open', 'read', 'inspect', 'scan', 'audio',
     'room', 'pavilion', 'switch', 'garden', 'exit', 'clear',
+    'radio', 'tactics', 'dissect',
   ];
 
   const VIEW_ALIASES = {
@@ -26,18 +28,22 @@
     notes: 'archives',
     hardware: 'hardware',
     orbital: 'orbital',
+    lab: 'lab',
   };
 
   const COMMAND_ITEMS = [
     { cmd: 'help', title: 'help · 列出全部可用命令', desc: 'CLI 指令帮助', keywords: '帮助 指令 命令 help commands' },
-    { cmd: 'ls', title: 'ls · 列出工作区与手稿编码', desc: '05 views · LOG-01..09', keywords: 'list 列表 工作区 手稿 编码' },
-    { cmd: 'open archives', title: 'open <view> · 切换工作区', desc: 'override / profile / archives / notes / hardware / orbital', keywords: '切换 视图 工作区 open 打开 notes override profile archives hardware orbital' },
+    { cmd: 'ls', title: 'ls · 列出工作区与手稿编码', desc: '06 views · LOG-01..09', keywords: 'list 列表 工作区 手稿 编码' },
+    { cmd: 'open archives', title: 'open <view> · 切换工作区', desc: 'override / profile / archives / notes / hardware / orbital / lab', keywords: '切换 视图 工作区 open 打开 notes override profile archives hardware orbital lab' },
     { cmd: 'read 1', title: 'read <1-9 | id | 关键词> · 解码手稿', desc: '打开手稿解码阅读器', keywords: '阅读 手稿 文件 read note 文章' },
     { cmd: 'inspect 1', title: 'inspect <1-9 | 关键词> · 检视卡带', desc: '拾起对应 3D 卡带', keywords: '检视 卡带 器物 inspect cartridge hardware' },
     { cmd: 'scan', title: 'scan · 重播线框扫描', desc: '切至总控并重播 3D 线框核心扫描', keywords: '扫描 线框 总控 scan core replay' },
     { cmd: 'audio', title: 'audio · 开关赛博环境音效', desc: '切换环境拟音与交互音效', keywords: '音频 声音 音效 环境音 audio sound' },
     { cmd: 'room', title: 'room · 进入 3D 赛博房间', desc: './cyber-room.html', keywords: '房间 赛博 3d room cyber' },
     { cmd: 'pavilion', title: 'pavilion · 进入京都茶阁 3D', desc: './pavilion.html', keywords: '茶阁 展馆 京都 3d pavilion' },
+    { cmd: 'radio', title: 'radio · 打开 05 LAB 深夜电台', desc: '虚拟黑胶 · 实时频谱 · 4 频道', keywords: '电台 深夜 黑胶 频谱 音乐 radio lab 实验' },
+    { cmd: 'tactics', title: 'tactics · 打开 05 LAB 曼城战术板', desc: '3-2-4-1 控场 · KDB 直塞 · 多库突破', keywords: '战术 曼城 足球 德布劳内 哈兰德 多库 tactics lab 实验' },
+    { cmd: 'dissect', title: 'dissect · 打开 05 LAB 四层解剖台', desc: '事实 → 逻辑 → 情绪需求 → 边界动作', keywords: '解剖 四层 复盘 对话 情绪 边界 dissect lab 实验' },
     { cmd: 'switch garden', title: 'switch garden · 切回静谧花园', desc: 'garden / exit 同样可用', keywords: '切回 花园 退出 主题 garden exit switch' },
     { cmd: 'clear', title: 'clear · 清空终端输出', desc: '清空回显抽屉', keywords: '清空 清除 终端 clear' },
   ];
@@ -45,14 +51,17 @@
   const HELP_LINES = [
     'NEO-KYOTO.OS // COMMAND REFERENCE',
     '  help                              列出全部可用命令',
-    '  ls                                列出 5 个工作区视图与 09 篇手稿编码',
-    '  open <override|profile|archives|notes|hardware|orbital>  切换工作区',
+    '  ls                                列出 6 个工作区视图与 09 篇手稿编码',
+    '  open <override|profile|archives|notes|hardware|orbital|lab>  切换工作区',
     '  read <1-9 | id | 关键词>           打开手稿解码阅读',
     '  inspect <1-9 | 关键词>             拾起检视对应 3D 卡带',
     '  scan                              切至总控并重播 3D 线框扫描',
     '  audio                             开关赛博环境音效',
     '  room                              跳转 ./cyber-room.html',
     '  pavilion                          跳转 ./pavilion.html',
+    '  radio                             打开 05 LAB · 深夜电台',
+    '  tactics                           打开 05 LAB · 曼城赛博战术板',
+    '  dissect                           打开 05 LAB · 四层解剖工作台',
     '  switch garden | garden | exit     切回静谧花园',
     '  clear                             清空终端输出',
   ];
@@ -175,7 +184,7 @@
         autocomplete: 'off',
         autocapitalize: 'off',
         spellcheck: 'false',
-        placeholder: '输入 help · ls · open archives · read 1 · inspect 3',
+        placeholder: 'help · ls · radio · tactics · dissect',
         'aria-label': '终端命令行，输入 help 查看全部指令',
         'aria-describedby': 'cyber-cmd-output',
       });
@@ -296,10 +305,10 @@
     }
   }
 
-  function writeLine(text, type) {
+  function writeLine(text, type, silent) {
     if (!refs.output) ensureDom();
     if (!refs.output) return;
-    setDrawerOpen(true);
+    if (!silent) setDrawerOpen(true);
     const classes = 'cyber-cmd-line' + (type ? ' is-' + type : '');
     refs.output.appendChild(el('div', {
       class: classes,
@@ -311,9 +320,9 @@
     refs.output.scrollTop = refs.output.scrollHeight;
   }
 
-  function emitLines(lines, type) {
+  function emitLines(lines, type, silent) {
     const list = Array.isArray(lines) ? lines : String(lines == null ? '' : lines).split('\n');
-    list.forEach((line) => writeLine(line, type));
+    list.forEach((line) => writeLine(line, type, silent));
   }
 
   function clearOutput() {
@@ -631,8 +640,9 @@
     return { ok: false };
   }
 
-  function ok(lines) {
-    emitLines(lines, 'ok');
+  function ok(lines, keepClosed) {
+    emitLines(lines, 'ok', !!keepClosed);
+    if (keepClosed) closeDrawer();
     return { ok: true };
   }
 
@@ -706,7 +716,7 @@
   }
 
   function lsLines() {
-    const lines = ['VIEWS // 05'];
+    const lines = ['VIEWS // 06'];
     VIEW_ITEMS.forEach((v) => {
       lines.push('  ' + v.code + '  ' + v.id + '  ·  ' + v.title + '  —  ' + v.desc);
     });
@@ -750,14 +760,14 @@
       if (!rest) {
         return fail([
           'ERR // open 需要一个工作区名称',
-          '用法: open <override|profile|archives|notes|hardware|orbital>',
+          '用法: open <override|profile|archives|notes|hardware|orbital|lab>',
         ]);
       }
       const target = VIEW_ALIASES[rest.toLowerCase()];
       if (!target) {
         return fail([
           'ERR // 未知工作区: ' + rest,
-          '可用: override / profile / archives / notes / hardware / orbital',
+          '可用: override / profile / archives / notes / hardware / orbital / lab',
         ]);
       }
       if (shellApi && typeof shellApi.openView === 'function') shellApi.openView(target);
@@ -798,6 +808,18 @@
         'CARTRIDGE → ' + (item.code || ('FIG. ' + String(resolved.index + 1).padStart(2, '0'))) +
         ' · ' + (item.name || ''),
       ]);
+    }
+
+    if (head === 'radio' || head === 'tactics' || head === 'dissect') {
+      const tabLabel = head === 'radio'
+        ? '深夜电台'
+        : head === 'tactics' ? '曼城赛博战术板' : '四层解剖工作台';
+      if (shellApi && typeof shellApi.openLabTab === 'function') {
+        shellApi.openLabTab(head);
+      } else if (shellApi && typeof shellApi.openView === 'function') {
+        shellApi.openView('lab');
+      }
+      return ok(['VIEW → 05 LAB · ' + tabLabel], true);
     }
 
     if (head === 'scan') {

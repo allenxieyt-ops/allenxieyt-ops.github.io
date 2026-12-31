@@ -380,7 +380,7 @@
 .cr-minimap-svg {
   display: block;
   width: 160px;
-  height: 146px;
+  height: 176px;
   max-width: none;
   overflow: visible;
   shape-rendering: geometricPrecision;
@@ -950,15 +950,15 @@
   }
 
   .cr-mini-toggle {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
     border-radius: 9px;
   }
 
   .cr-minimap-svg {
     width: 112px;
-    height: 102px;
+    height: 123px;
   }
 
   .cr-bottom-left {

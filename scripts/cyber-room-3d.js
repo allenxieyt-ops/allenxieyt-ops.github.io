@@ -1,9 +1,12 @@
 /**
- * Neo-Kyoto Cyberpunk Room 07 — Standalone Interactive 3D Studio (Three.js r188)
- * Implements MengTo/Skills:
- *   - build-a-cyberpunk-room (metre-scale room, threshold->desk route, practical cyan window
- *     rake + warm amber service tube + passing rail clock driving synced highlights, solid-occluded picking)
- *   - model-retro-consoles + inspect-game-cartridges (mm-scale console & beveled cartridges on left rack)
+ * Neo-Kyoto Cyberpunk Room 07 — Modular 3D Orchestrator (Three.js r188)
+ * Orchestrates window.CyberRoomParts:
+ *   - post   (scripts/cyber-room-post.js)          : HalfFloat HDR MSAA + Lens Raindrops + Window Rays
+ *   - kyoto  (scripts/cyber-room-kyoto.js)         : Rainy Neo-Kyoto Vista + 06 Sky Balcony (360°)
+ *   - desk   (scripts/cyber-room-models-desk.js)   : High-Poly Workstation Kit + Neo-Kyoto Desk Ornaments
+ *   - rack   (scripts/cyber-room-models-rack.js)   : Louvered Retro Console + CRT + 6 Gold-Pin Cartridges
+ *   - guitar (scripts/cyber-room-models-guitar.js) : Cutaway Acoustic-Electric Guitar + Glowing Tube Amp
+ * Single WebGLRenderer + single rAF loop + shared material/texture cache (DrawCalls < 260).
  * Zero-build classic IIFE (100% file:// compatible).
  */
 (function () {
@@ -11,6 +14,7 @@
 
   const T = window.THREE;
   const craft = window.CyberRoomCraft;
+  const parts = window.CyberRoomParts || {};
   const canvas = document.getElementById('cr-canvas');
   if (!T || !craft || !canvas) return;
 
@@ -23,7 +27,7 @@
   const isCompact = window.innerWidth < 768 || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
   const loaderEl = document.getElementById('cr-loader');
   const loaderBar = document.getElementById('cr-loader-bar');
-  if (loaderBar) loaderBar.style.transform = 'scaleX(0.35)';
+  if (loaderBar) loaderBar.style.transform = 'scaleX(0.28)';
 
   let renderer;
   try {
@@ -34,403 +38,355 @@
   }
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
 
   const scene = new T.Scene();
   scene.background = new T.Color(0x04070e);
-  scene.fog = new T.FogExp2(0x050912, 0.055);
+  scene.fog = new T.FogExp2(0x050912, 0.024);
 
-  const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.08, 45);
+  const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.08, 120);
   const envRT = craft.createRoomEnv(T, renderer);
   scene.environment = envRT.texture;
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
 
-  if (loaderBar) loaderBar.style.transform = 'scaleX(0.62)';
+  if (loaderBar) loaderBar.style.transform = 'scaleX(0.45)';
 
-  // ── Shared Procedural Materials (Distinct roughness triad: metal / ceramic / woven textile) ──
-  const metalTex = craft.makeBrushedMetalTexture(T, '#1e2a3a', 0.06);
-  const wallTex = craft.makeConcreteWallTexture(T);
-  const fabricTex = craft.makeFabricTexture(T);
-  const woodTex = craft.makeSpruceWoodTexture(T);
-  const kbTex = craft.makeKeyboardTexture(T);
+  // ── Unified Material & Texture Caches (zero duplicate allocations across 3D part modules) ──
+  const texCache = new Map();
+  const matCache = new Map();
+  const textures = {
+    get(key, factory) {
+      if (texCache.has(key)) return texCache.get(key);
+      const created = factory(T, craft, maxAniso);
+      if (created && typeof created.anisotropy === 'number' && !created.anisotropy) {
+        created.anisotropy = Math.min(4, maxAniso);
+      }
+      texCache.set(key, created);
+      return created;
+    },
+  };
+  const materials = {
+    get(key, factory) {
+      if (matCache.has(key)) return matCache.get(key);
+      const created = factory(T, textures, craft);
+      matCache.set(key, created);
+      return created;
+    },
+  };
 
-  const wallMat = new T.MeshStandardMaterial({ map: wallTex, roughness: 0.84, metalness: 0.08 });
-  const floorMat = new T.MeshStandardMaterial({ map: metalTex, color: 0x141e2c, roughness: 0.34, metalness: 0.35 });
-  const ceilMat = new T.MeshStandardMaterial({ color: 0x0c121d, roughness: 0.9, metalness: 0.06 });
-  const deskMetalMat = new T.MeshStandardMaterial({ map: metalTex, color: 0x2a3b50, roughness: 0.32, metalness: 0.65 });
-  const darkSteelMat = new T.MeshStandardMaterial({ color: 0x1d2838, roughness: 0.40, metalness: 0.58 });
-  const fabricMat = new T.MeshStandardMaterial({ map: fabricTex, color: 0x263244, roughness: 0.86, metalness: 0.04 });
-  const kbTopMat = new T.MeshStandardMaterial({ map: kbTex, emissiveMap: kbTex, emissive: 0x62f4f0, emissiveIntensity: 0.42, roughness: 0.45, metalness: 0.25 });
-  const ceramicMat = new T.MeshPhysicalMaterial({ color: 0xdce6e8, roughness: 0.14, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.12 });
-  const spruceMat = new T.MeshStandardMaterial({ map: woodTex, roughness: 0.44, metalness: 0.04 });
-  const goldPinMat = new T.MeshStandardMaterial({ color: 0xf5c84c, emissive: 0x3b2606, emissiveIntensity: 0.4, metalness: 0.88, roughness: 0.24 });
-  const cyanEmissive = new T.MeshBasicMaterial({ color: 0x3cf2e6 });
-  const amberEmissive = new T.MeshBasicMaterial({ color: 0xffaa2c });
-  const crimsonEmissive = new T.MeshBasicMaterial({ color: 0xff3b6b });
+  // Pre-seed canonical PBR materials shared by room + all 4 DeepSeek modeling modules
+  const wallTex = textures.get('concrete-wall', () => craft.makeConcreteWallTexture(T));
+  const wallBump = textures.get('concrete-bump', () => craft.makeConcreteBumpTexture(T));
+  const metalTex = textures.get('brushed-metal', () => craft.makeBrushedMetalTexture(T, '#1e2a3a', 0.06));
+  const metalRough = textures.get('brushed-metal-rough', () => craft.makeBrushedMetalRoughness(T));
+  const fabricTex = textures.get('fabric', () => craft.makeFabricTexture(T));
+  const woodTex = textures.get('spruce-wood', () => craft.makeSpruceWoodTexture(T));
 
+  const wallMat = materials.get('wall', () => new T.MeshStandardMaterial({
+    map: wallTex, bumpMap: wallBump, bumpScale: 0.014, roughness: 0.86, metalness: 0.08,
+  }));
+  const floorMat = materials.get('floor', () => new T.MeshStandardMaterial({
+    map: metalTex, roughnessMap: metalRough, color: 0x131d2b, roughness: 0.36, metalness: 0.38,
+  }));
+  const ceilMat = materials.get('ceiling', () => new T.MeshStandardMaterial({
+    color: 0x0c121d, roughness: 0.90, metalness: 0.06,
+  }));
+  const deskMetalMat = materials.get('desk-metal', () => new T.MeshStandardMaterial({
+    map: metalTex, roughnessMap: metalRough, color: 0x2a3c52, roughness: 0.32, metalness: 0.68,
+  }));
+  const darkSteelMat = materials.get('dark-steel', () => new T.MeshStandardMaterial({
+    color: 0x1d293a, roughness: 0.38, metalness: 0.62,
+  }));
+  const fabricMat = materials.get('fabric', () => new T.MeshStandardMaterial({
+    map: fabricTex, color: 0x263345, roughness: 0.88, metalness: 0.04,
+  }));
+  const ceramicMat = materials.get('ceramic', () => new T.MeshPhysicalMaterial({
+    color: 0xe2ecee, roughness: 0.14, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.1,
+  }));
+  const spruceMat = materials.get('spruce', () => new T.MeshStandardMaterial({
+    map: woodTex, roughness: 0.42, metalness: 0.04,
+  }));
+  const goldPinMat = materials.get('gold-pin', () => new T.MeshStandardMaterial({
+    color: 0xf6c94d, emissive: 0x3f2806, emissiveIntensity: 0.45, metalness: 0.90, roughness: 0.22,
+  }));
+  const cyanEmissive = materials.get('cyan-emissive', () => new T.MeshBasicMaterial({ color: 0x3cf2e6 }));
+  const amberEmissive = materials.get('amber-emissive', () => new T.MeshBasicMaterial({ color: 0xffaa2c }));
+  const crimsonEmissive = materials.get('crimson-emissive', () => new T.MeshBasicMaterial({ color: 0xff3b6b }));
+
+  // ── Unified Registry & Helpers Passed to Every Module via ctx ──
   const solidPickables = [];
   const interactiveGroups = new Map();
+  const animateCallbacks = [];
+  const moduleHooks = [];
+
+  // Shared single-source-of-truth world XZ -> SVG minimap (viewBox 0 0 160 176)
+  // World bounds: x in [-3.2, 3.2], z in [-5.2, 2.1] (North Balcony z < -2.1, Room 07 z in [-2.1, 2.1])
+  const MAP_BOUNDS = { xMin: -3.2, xMax: 3.2, zMin: -5.2, zMax: 2.1, padX: 12, padY: 10, w: 136, h: 156 };
+  function worldToMap(wx, wz) {
+    const u = Math.max(0, Math.min(1, (wx - MAP_BOUNDS.xMin) / (MAP_BOUNDS.xMax - MAP_BOUNDS.xMin)));
+    const v = Math.max(0, Math.min(1, (wz - MAP_BOUNDS.zMin) / (MAP_BOUNDS.zMax - MAP_BOUNDS.zMin)));
+    return [MAP_BOUNDS.padX + u * MAP_BOUNDS.w, MAP_BOUNDS.padY + v * MAP_BOUNDS.h];
+  }
 
   function addSolid(parent, geo, mat, x, y, z, opts) {
     const m = new T.Mesh(geo, mat);
     m.position.set(x, y, z);
-    if (opts) {
-      if (opts.rx) m.rotation.x = opts.rx;
-      if (opts.ry) m.rotation.y = opts.ry;
-      if (opts.rz) m.rotation.z = opts.rz;
-      m.castShadow = opts.cast !== false;
-      m.receiveShadow = opts.receive !== false;
-      if (opts.interact) m.userData.interactKey = opts.interact;
-    } else {
-      m.castShadow = true;
-      m.receiveShadow = true;
+    const o = opts || {};
+    if (o.rx) m.rotation.x = o.rx;
+    if (o.ry) m.rotation.y = o.ry;
+    if (o.rz) m.rotation.z = o.rz;
+    if (o.sx != null || o.sy != null || o.sz != null) {
+      m.scale.set(o.sx == null ? 1 : o.sx, o.sy == null ? 1 : o.sy, o.sz == null ? 1 : o.sz);
     }
+    m.castShadow = o.cast !== undefined ? !!o.cast : true;
+    m.receiveShadow = o.receive !== undefined ? !!o.receive : true;
+    if (o.interact) m.userData.interactKey = o.interact;
     parent.add(m);
-    if (!opts || opts.solid !== false) solidPickables.push(m);
+    const shouldPick = o.pick !== undefined ? !!o.pick : (o.solid !== false);
+    if (shouldPick) solidPickables.push(m);
     return m;
   }
 
-  // ── 1. Architectural Shell (4.6m W x 2.9m H x 4.2m D) ──
+  function addInstanced(parent, geo, mat, matrices, opts) {
+    const list = Array.isArray(matrices) ? matrices : [];
+    if (!list.length) return null;
+    const o = opts || {};
+    const inst = new T.InstancedMesh(geo, mat, list.length);
+    for (let i = 0; i < list.length; i++) inst.setMatrixAt(i, list[i]);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = !!o.cast;
+    inst.receiveShadow = o.receive !== false;
+    if (o.interact) inst.userData.interactKey = o.interact;
+    parent.add(inst);
+    if (o.pick) solidPickables.push(inst);
+    return inst;
+  }
+
+  function addInteractive(spec) {
+    if (!spec || !spec.key) return;
+    interactiveGroups.set(spec.key, spec);
+  }
+
+  // Dynamic Camera Stations (01..05 indoor + 06 North Sky Balcony registered by kyoto module)
+  const STATIONS = [
+    { id: 'threshold', label: '01', pos: new T.Vector3(1.52, 1.56, 2.00), target: new T.Vector3(0.22, 1.04, -1.05), mapXY: worldToMap(1.38, 1.72), rainBias: 0.0, rayStrength: 0.28 },
+    { id: 'desk',      label: '02', pos: new T.Vector3(0.02, 1.32, 0.56), target: new T.Vector3(-0.04, 0.96, -1.32), mapXY: worldToMap(-0.05, -0.78), rainBias: 0.0, rayStrength: 0.20 },
+    { id: 'console',   label: '03', pos: new T.Vector3(-0.28, 1.28, 0.24), target: new T.Vector3(-2.06, 1.28, -0.25), mapXY: worldToMap(-1.72, -0.22), rainBias: 0.0, rayStrength: 0.12 },
+    { id: 'guitar',    label: '04', pos: new T.Vector3(0.14, 1.06, 1.74), target: new T.Vector3(1.56, 0.62, 0.50), mapXY: worldToMap(1.48, 0.62), rainBias: 0.0, rayStrength: 0.12 },
+    { id: 'window',    label: '05', pos: new T.Vector3(-0.24, 1.56, 0.14), target: new T.Vector3(0.0, 1.58, -2.55), mapXY: worldToMap(0.0, -1.86), rainBias: 0.18, dropMaskY: 0.44, rayStrength: 0.34 },
+  ];
+
+  function addStation(spec) {
+    if (!spec || !spec.pos || !spec.target) return STATIONS.length - 1;
+    const entry = {
+      id: spec.id || ('station-' + STATIONS.length),
+      label: spec.label || String(STATIONS.length + 1).padStart(2, '0'),
+      pos: spec.pos.clone ? spec.pos.clone() : new T.Vector3(spec.pos[0], spec.pos[1], spec.pos[2]),
+      target: spec.target.clone ? spec.target.clone() : new T.Vector3(spec.target[0], spec.target[1], spec.target[2]),
+      mapXY: spec.mapXY || worldToMap(spec.pos.x != null ? spec.pos.x : spec.pos[0], spec.pos.z != null ? spec.pos.z : spec.pos[2]),
+      yawLimit: spec.yawLimit || 1.05,
+      pitchLimit: spec.pitchLimit || 0.45,
+      rainBias: spec.rainBias != null ? spec.rainBias : 0.45,
+      rayStrength: spec.rayStrength != null ? spec.rayStrength : 0.0,
+      balcony: !!spec.balcony,
+    };
+    const idx = STATIONS.findIndex((s) => s.id === entry.id);
+    if (idx >= 0) {
+      STATIONS[idx] = entry;
+      return idx;
+    }
+    STATIONS.push(entry);
+    return STATIONS.length - 1;
+  }
+
+  // ── Shared Live Screens & Runtime State ──
+  const essays = (window.SITE_CONFIG && window.SITE_CONFIG.notes && window.SITE_CONFIG.notes.items) || [];
+  let activeEssayIdx = 0;
+  const termScreen = craft.createTerminalScreen(T);
+  termScreen.draw(essays[0], 0, Math.max(1, essays.length));
+  const scopeScreen = craft.createScopeScreen(T);
+  const clockScreen = craft.createDeskClockTexture(T);
+
+  const sharedState = {
+    rainActive: true,
+    hdrEnabled: true,
+    sitMode: false,
+    curStation: 0,
+    activeEssayIdx: 0,
+    trainNearWindow: 0,
+    trainX: -9,
+    essays,
+    termScreen,
+    scopeScreen,
+    clockScreen,
+  };
+
+  // ── 1. Architectural Shell (4.6m W x 2.9m H x 4.2m D) + Contact Grounding Skirt ──
   const roomGrp = new T.Group();
   scene.add(roomGrp);
-  // Floor & Ceiling
   addSolid(roomGrp, new T.BoxGeometry(4.6, 0.08, 4.2), floorMat, 0, -0.04, 0, { cast: false });
   addSolid(roomGrp, new T.BoxGeometry(4.6, 0.08, 4.2), ceilMat, 0, 2.94, 0, { cast: false, receive: false });
-  // Left & Right Concrete Walls + Front Wall behind camera
   addSolid(roomGrp, new T.BoxGeometry(0.12, 2.9, 4.2), wallMat, -2.36, 1.45, 0, { cast: false });
   addSolid(roomGrp, new T.BoxGeometry(0.12, 2.9, 4.2), wallMat, 2.36, 1.45, 0, { cast: false });
   addSolid(roomGrp, new T.BoxGeometry(4.6, 2.9, 0.12), wallMat, 0, 1.45, 2.16, { cast: false });
-  // Rear Wall framed around Recessed Louver Window (x in [-1.15, 1.15], y in [0.98, 2.38])
-  addSolid(roomGrp, new T.BoxGeometry(1.15, 2.9, 0.16), wallMat, -1.725, 1.45, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(1.15, 2.9, 0.16), wallMat, 1.725, 1.45, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(2.3, 0.98, 0.16), wallMat, 0, 0.49, -2.1, { cast: false });
-  addSolid(roomGrp, new T.BoxGeometry(2.3, 0.52, 0.16), wallMat, 0, 2.64, -2.1, { cast: false });
-
-  // Ceiling structural ribs & warm amber service light tube grazing rear wall
+  // North Rear Wall framed around wide Recessed Rain Louver Window + Balcony Glass Aperture
+  addSolid(roomGrp, new T.BoxGeometry(1.05, 2.9, 0.16), wallMat, -1.775, 1.45, -2.1, { cast: false });
+  addSolid(roomGrp, new T.BoxGeometry(1.05, 2.9, 0.16), wallMat, 1.775, 1.45, -2.1, { cast: false });
+  addSolid(roomGrp, new T.BoxGeometry(2.5, 0.94, 0.16), wallMat, 0, 0.47, -2.1, { cast: false });
+  addSolid(roomGrp, new T.BoxGeometry(2.5, 0.48, 0.16), wallMat, 0, 2.66, -2.1, { cast: false });
+  // Floor baseboards & ceiling structural ribs (instanced to save DrawCalls)
+  const ribMats = [];
+  const dummy = new T.Object3D();
   for (let i = -1; i <= 1; i++) {
-    addSolid(roomGrp, new T.BoxGeometry(4.5, 0.1, 0.12), darkSteelMat, 0, 2.85, i * 1.2, { cast: false });
+    dummy.position.set(0, 2.85, i * 1.2);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    ribMats.push(dummy.matrix.clone());
   }
-  addSolid(roomGrp, new T.BoxGeometry(1.9, 0.04, 0.05), amberEmissive, 0, 2.52, -1.96, { cast: false, receive: false });
+  addInstanced(roomGrp, new T.BoxGeometry(4.5, 0.10, 0.12), darkSteelMat, ribMats, { cast: false, receive: true });
+  // Subtle dark steel baseboards grounding wall-floor seam
+  addSolid(roomGrp, new T.BoxGeometry(0.03, 0.08, 4.18), darkSteelMat, -2.285, 0.04, 0, { cast: false, pick: false });
+  addSolid(roomGrp, new T.BoxGeometry(0.03, 0.08, 4.18), darkSteelMat, 2.285, 0.04, 0, { cast: false, pick: false });
+  // Warm amber service light tube grazing rear wall
+  addSolid(roomGrp, new T.BoxGeometry(2.1, 0.04, 0.05), amberEmissive, 0, 2.52, -1.96, { cast: false, receive: false, pick: false });
 
-  // ── 2. Recessed Rain Louver Window + Exterior Neo-Kyoto Skyline & Commuter Rail ──
+  // Recessed Rain Louver Window Frame + Instanced Louver Slats
   const windowGrp = new T.Group();
-  windowGrp.userData.interactKey = 'window';
   scene.add(windowGrp);
-  interactiveGroups.set('window', {
-    key: 'window',
-    code: 'ENV // 05',
-    title: '百叶夜雨窗 · 新京都高架线',
-    desc: '窗外高架轨道列车每 14 秒掠过一次，车厢光带与冷电青雨幕实时驱动室内桌面的掠射高光。',
-    anchor: new T.Vector3(0, 1.65, -2.02),
-    station: 4,
-    actions: [{ label: '开关夜雨', id: 'toggle-rain' }, { label: '步入京都茶阁 ↗', href: './pavilion.html' }],
-  });
-  // Window sill & frame + 7 angled louver slats
-  addSolid(windowGrp, new T.BoxGeometry(2.34, 0.06, 0.24), darkSteelMat, 0, 0.98, -2.06, { interact: 'window' });
+  addSolid(windowGrp, new T.BoxGeometry(2.54, 0.06, 0.26), darkSteelMat, 0, 0.94, -2.06, { interact: 'window' });
+  addSolid(windowGrp, new T.BoxGeometry(2.54, 0.05, 0.24), darkSteelMat, 0, 2.42, -2.06, { cast: false, pick: false });
+  const slatMats = [];
   for (let s = 0; s < 7; s++) {
-    addSolid(windowGrp, new T.BoxGeometry(2.26, 0.015, 0.1), darkSteelMat, 0, 1.14 + s * 0.19, -2.06, {
-      rx: 0.34, interact: 'window',
-    });
+    dummy.position.set(0, 1.12 + s * 0.19, -2.06);
+    dummy.rotation.set(0.32, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    slatMats.push(dummy.matrix.clone());
   }
-  // Translucent window click pane (lets exterior show clearly)
+  addInstanced(windowGrp, new T.BoxGeometry(2.44, 0.015, 0.095), darkSteelMat, slatMats, { cast: true, receive: true });
+  // Translucent window click pane (solid occlusion boundary for clicking window)
   const glassPane = new T.Mesh(
-    new T.PlaneGeometry(2.26, 1.38),
-    new T.MeshPhysicalMaterial({ color: 0x3cf2e6, transparent: true, opacity: 0.08, roughness: 0.12, metalness: 0.1 })
+    new T.PlaneGeometry(2.44, 1.44),
+    new T.MeshPhysicalMaterial({ color: 0x3cf2e6, transparent: true, opacity: 0.07, roughness: 0.10, metalness: 0.08 })
   );
   glassPane.position.set(0, 1.68, -2.14);
   glassPane.userData.interactKey = 'window';
   windowGrp.add(glassPane);
   solidPickables.push(glassPane);
 
-  // Exterior megastructures
-  const towerMat = new T.MeshStandardMaterial({ color: 0x060b14, roughness: 0.78, metalness: 0.25 });
-  [
-    [-4.2, 2.2, -9.5, 2.2, 7.6, 2.2],
-    [-1.4, 2.8, -12.0, 2.4, 9.2, 2.4],
-    [1.8, 2.4, -10.5, 2.1, 8.2, 2.1],
-    [4.4, 1.8, -9.0, 2.2, 6.8, 2.2],
-  ].forEach(([x, y, z, w, h, d], idx) => {
-    const b = new T.Mesh(new T.BoxGeometry(w, h, d), towerMat);
-    b.position.set(x, y, z);
-    scene.add(b);
-    // Vertical neon accent rib + sparse lit window rows on distant skyscraper
-    const rib = new T.Mesh(
-      new T.BoxGeometry(0.06, h * 0.65, 0.06),
-      idx % 2 === 0 ? cyanEmissive : amberEmissive
-    );
-    rib.position.set(x + (idx % 2 ? -w * 0.48 : w * 0.48), y + 0.3, z + d * 0.51);
-    scene.add(rib);
-    for (let r = 0; r < 5; r++) {
-      const winRow = new T.Mesh(
-        new T.BoxGeometry(w * 0.56, 0.06, 0.04),
-        (r + idx) % 3 === 0 ? amberEmissive : cyanEmissive
-      );
-      winRow.position.set(x, y - 0.6 + r * 0.58, z + d * 0.51);
-      scene.add(winRow);
-    }
-  });
-
-  // Exterior Elevated Commuter Rail & Animated Train
-  const railBeam = new T.Mesh(new T.BoxGeometry(22, 0.28, 0.65), darkSteelMat);
-  railBeam.position.set(0, 1.12, -4.6);
-  scene.add(railBeam);
-  const trainGrp = new T.Group();
-  trainGrp.position.set(-9, 1.48, -4.55);
-  for (let c = 0; c < 4; c++) {
-    const car = new T.Mesh(new T.BoxGeometry(2.15, 0.44, 0.48), darkSteelMat);
-    car.position.x = c * 2.28;
-    trainGrp.add(car);
-    const strip = new T.Mesh(new T.BoxGeometry(1.9, 0.12, 0.50), c % 2 === 0 ? cyanEmissive : amberEmissive);
-    strip.position.set(c * 2.28, 0.04, 0);
-    trainGrp.add(strip);
-  }
-  scene.add(trainGrp);
-
-  // Exterior Rain Streaks
-  const rainCount = isCompact ? 110 : 220;
-  const rainPos = new Float32Array(rainCount * 6);
-  let rSeed = 7711;
-  const rRand = () => { rSeed = (Math.imul(1664525, rSeed) + 1013904223) >>> 0; return rSeed / 4294967296; };
-  for (let i = 0; i < rainCount; i++) {
-    const rx = (rRand() - 0.5) * 4.4;
-    const ry = rRand() * 2.8 + 0.5;
-    const rz = -2.35 - rRand() * 2.2;
-    const o = i * 6;
-    rainPos[o] = rx; rainPos[o + 1] = ry; rainPos[o + 2] = rz;
-    rainPos[o + 3] = rx - 0.03; rainPos[o + 4] = ry - 0.24; rainPos[o + 5] = rz;
-  }
-  const rainGeo = new T.BufferGeometry();
-  rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3));
-  const rainLines = new T.LineSegments(rainGeo, new T.LineBasicMaterial({ color: 0x3cf2e6, transparent: true, opacity: 0.42 }));
-  scene.add(rainLines);
-
-  // ── 3. Multi-Screen Code Workbench & Swivel Chair (desk @ z = -1.35, y = 0.74) ──
-  const deskGrp = new T.Group();
-  scene.add(deskGrp);
-  // Worktop + folded metal lip + legs
-  addSolid(deskGrp, new T.BoxGeometry(2.14, 0.048, 0.78), deskMetalMat, -0.05, 0.74, -1.35, { interact: 'terminal' });
-  addSolid(deskGrp, new T.BoxGeometry(0.05, 0.72, 0.70), darkSteelMat, -1.04, 0.36, -1.35);
-  addSolid(deskGrp, new T.BoxGeometry(0.05, 0.72, 0.70), darkSteelMat, 0.94, 0.36, -1.35);
-  // Cable loom routing to rear wall
-  const cableCurve = new T.CatmullRomCurve3([
-    new T.Vector3(0.25, 0.72, -1.68),
-    new T.Vector3(0.32, 0.48, -1.86),
-    new T.Vector3(0.35, 0.14, -1.96),
-  ]);
-  addSolid(deskGrp, new T.TubeGeometry(cableCurve, 12, 0.016, 6, false), darkSteelMat, 0, 0, 0, { cast: false });
-
-  // Center Ultra-Wide Essay Terminal Monitor (displays live SITE_CONFIG essays!)
-  const essays = (window.SITE_CONFIG && window.SITE_CONFIG.notes && window.SITE_CONFIG.notes.items) || [];
-  let activeEssayIdx = 0;
-  const termScreen = craft.createTerminalScreen(T);
-  termScreen.draw(essays[0], 0, Math.max(1, essays.length));
-  const termMat = new T.MeshBasicMaterial({ map: termScreen.texture });
-
-  addSolid(deskGrp, new T.BoxGeometry(0.96, 0.48, 0.036), darkSteelMat, -0.06, 1.09, -1.56, { interact: 'terminal' });
-  addSolid(deskGrp, new T.PlaneGeometry(0.90, 0.43), termMat, -0.06, 1.09, -1.54, { cast: false, receive: false, interact: 'terminal' });
-  addSolid(deskGrp, new T.BoxGeometry(0.08, 0.24, 0.06), darkSteelMat, -0.06, 0.86, -1.58);
-
-  // Left Vertical Oscilloscope Monitor
-  const scopeScreen = craft.createScopeScreen(T);
-  const scopeMat = new T.MeshBasicMaterial({ map: scopeScreen.texture });
-  const leftMon = new T.Group();
-  leftMon.position.set(-0.74, 1.08, -1.42);
-  leftMon.rotation.y = 0.36;
-  addSolid(leftMon, new T.BoxGeometry(0.36, 0.46, 0.032), darkSteelMat, 0, 0, 0, { interact: 'terminal' });
-  addSolid(leftMon, new T.PlaneGeometry(0.32, 0.42), scopeMat, 0, 0, 0.018, { cast: false, receive: false, interact: 'terminal' });
-  deskGrp.add(leftMon);
-
-  // Backlit mechanical keyboard + ceramic coffee mug + desk task lamp
-  addSolid(deskGrp, new T.BoxGeometry(0.42, 0.022, 0.145), darkSteelMat, -0.06, 0.774, -1.16, { interact: 'terminal' });
-  addSolid(deskGrp, new T.PlaneGeometry(0.40, 0.132), kbTopMat, -0.06, 0.786, -1.16, { rx: -Math.PI * 0.5, cast: false, receive: false, interact: 'terminal' });
-  addSolid(deskGrp, new T.CylinderGeometry(0.042, 0.038, 0.095, 18), ceramicMat, 0.46, 0.81, -1.18, { interact: 'terminal' });
-  // Desk task lamp
-  addSolid(deskGrp, new T.CylinderGeometry(0.07, 0.08, 0.02, 16), darkSteelMat, 0.76, 0.77, -1.48);
-  addSolid(deskGrp, new T.CylinderGeometry(0.01, 0.01, 0.42, 8), darkSteelMat, 0.76, 0.98, -1.48, { rz: 0.18 });
-  addSolid(deskGrp, new T.BoxGeometry(0.18, 0.03, 0.08), darkSteelMat, 0.66, 1.17, -1.46);
-  addSolid(deskGrp, new T.PlaneGeometry(0.15, 0.05), amberEmissive, 0.66, 1.153, -1.46, { rx: Math.PI * 0.5, cast: false, receive: false });
-
-  // Slightly off-axis swivel chair (woven textile material)
-  const chairGrp = new T.Group();
-  chairGrp.position.set(0.14, 0, -0.42);
-  chairGrp.rotation.y = -0.34;
-  addSolid(chairGrp, new T.CylinderGeometry(0.24, 0.24, 0.04, 16), darkSteelMat, 0, 0.04, 0);
-  addSolid(chairGrp, new T.CylinderGeometry(0.032, 0.032, 0.42, 10), darkSteelMat, 0, 0.25, 0);
-  addSolid(chairGrp, new T.BoxGeometry(0.48, 0.065, 0.46), fabricMat, 0, 0.47, 0, { interact: 'terminal' });
-  addSolid(chairGrp, new T.BoxGeometry(0.44, 0.56, 0.065), fabricMat, 0, 0.78, 0.21, { rx: -0.1, interact: 'terminal' });
-  scene.add(chairGrp);
-
-  interactiveGroups.set('terminal', {
-    key: 'terminal',
-    code: 'SYS // 01',
-    title: '多屏代码与随笔解码桌',
-    desc: '中央宽屏实时解码档案库中的 09 篇个人手稿；可坐下对齐屏幕法线阅览或循环切换下一篇。',
-    anchor: new T.Vector3(-0.06, 1.44, -1.52),
-    station: 1,
-    actions: [{ label: '切换下一篇手稿', id: 'cycle-essay' }, { label: '坐下看屏', id: 'toggle-sit' }],
-  });
-
-  // ── 4. Left Wall Retro Console & P3/P5 Cartridge Shelf (mm-scale scaled 0.001 + shelf wash LEDs) ──
-  const shelfGrp = new T.Group();
-  shelfGrp.position.set(-2.06, 0, -0.25);
-  scene.add(shelfGrp);
-  addSolid(shelfGrp, new T.BoxGeometry(0.44, 0.04, 1.36), deskMetalMat, 0, 0.88, 0, { interact: 'console' });
-  addSolid(shelfGrp, new T.BoxGeometry(0.44, 0.04, 1.36), deskMetalMat, 0, 1.38, 0, { interact: 'console' });
-  addSolid(shelfGrp, new T.BoxGeometry(0.44, 0.035, 1.36), deskMetalMat, 0, 1.84, 0, { interact: 'console' });
-  addSolid(shelfGrp, new T.BoxGeometry(0.04, 1.86, 0.04), darkSteelMat, 0.18, 0.93, -0.64);
-  addSolid(shelfGrp, new T.BoxGeometry(0.04, 1.86, 0.04), darkSteelMat, 0.18, 0.93, 0.64);
-  // Under-shelf practical LED strips washing both cartridge deck & console bay
-  addSolid(shelfGrp, new T.BoxGeometry(0.02, 0.015, 1.24), cyanEmissive, 0.12, 1.815, 0, { cast: false, receive: false });
-  addSolid(shelfGrp, new T.BoxGeometry(0.02, 0.015, 1.24), amberEmissive, 0.12, 1.355, 0, { cast: false, receive: false });
-
-  // Retro console deck on lower shelf (mm scale * 0.001) with crisp cyan edge silhouette
-  const deck = new T.Group();
-  deck.scale.setScalar(0.001);
-  deck.position.set(0.02, 0.90, -0.20);
-  deck.rotation.y = Math.PI * 0.5;
-  addSolid(deck, new T.BoxGeometry(240, 48, 168), deskMetalMat, 0, 24, 0, { interact: 'console' });
-  addSolid(deck, new T.BoxGeometry(130, 16, 36), darkSteelMat, 0, 52, -20, { interact: 'console' });
-  const deckEdges = new T.LineSegments(
-    new T.EdgesGeometry(new T.BoxGeometry(242, 50, 170)),
-    new T.LineBasicMaterial({ color: 0x3cf2e6, transparent: true, opacity: 0.38 })
-  );
-  deckEdges.position.set(0, 24, 0);
-  deck.add(deckEdges);
-  for (let r = 0; r < 6; r++) {
-    addSolid(deck, new T.BoxGeometry(5, 4, 62), darkSteelMat, -82 + r * 11, 50, 22, { cast: false, interact: 'console' });
-  }
-  addSolid(deck, new T.BoxGeometry(18, 5, 6), cyanEmissive, 80, 34, 86, { cast: false, receive: false });
-  addSolid(deck, new T.BoxGeometry(12, 5, 6), crimsonEmissive, 56, 34, 86, { cast: false, receive: false });
-  // Compact companion OLED monitor beside console
-  addSolid(deck, new T.BoxGeometry(170, 136, 110), darkSteelMat, 250, 68, -10, { interact: 'console' });
-  addSolid(deck, new T.PlaneGeometry(142, 102), scopeMat, 250, 72, 47, { cast: false, receive: false, interact: 'console' });
-  shelfGrp.add(deck);
-
-  // 6 Detailed Beveled P3/P5/ManCity/Guitar Cartridges with printed CanvasTextures & protruding gold PCB edge pins
-  const cartSpecs = [
-    ['FIG.01', 'GUITAR', 'AUDIO', '#3cf2e6'],
-    ['FIG.02', 'P3 / P5 OST', 'SOUND', '#ff3b6b'],
-    ['FIG.03', 'NIGHT MIX', 'DECK', '#ffaa2c'],
-    ['FIG.05', 'MAN CITY', 'PITCH', '#3cf2e6'],
-    ['FIG.07', 'AI MIRROR', 'CORE', '#ffaa2c'],
-    ['FIG.09', 'GARDEN-09', 'ARCH', '#3cf2e6'],
-  ];
-  const shelfCartMat = new T.MeshStandardMaterial({ color: 0x26384c, roughness: 0.36, metalness: 0.45 });
-  const shelfPcbMat = new T.MeshStandardMaterial({ color: 0x103830, roughness: 0.45, metalness: 0.2 });
-  cartSpecs.forEach(([code, title, tag, hex], i) => {
-    const cg = new T.Group();
-    cg.position.set(0.05, 1.49, -0.48 + i * 0.19);
-    cg.rotation.y = Math.PI * 0.5 + (i % 2 === 0 ? 0.10 : -0.08);
-    addSolid(cg, new T.BoxGeometry(0.122, 0.136, 0.018), shelfCartMat, 0, 0, 0, { interact: 'console' });
-    const lTex = craft.makeMiniCartridgeTexture(T, code, title, tag, hex);
-    const lMat = new T.MeshStandardMaterial({ map: lTex, emissiveMap: lTex, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.55, metalness: 0.05 });
-    addSolid(cg, new T.PlaneGeometry(0.104, 0.104), lMat, 0, 0.012, 0.010, { cast: false, interact: 'console' });
-    // Protruding bottom PCB + 8 gold contact teeth clearly visible above shelf
-    addSolid(cg, new T.BoxGeometry(0.094, 0.018, 0.008), shelfPcbMat, 0, -0.072, 0.004, { cast: false, interact: 'console' });
-    for (let p = 0; p < 8; p++) {
-      addSolid(cg, new T.BoxGeometry(0.006, 0.014, 0.010), goldPinMat, -0.035 + p * 0.010, -0.073, 0.005, { cast: false, interact: 'console' });
-    }
-    shelfGrp.add(cg);
-  });
-
-  interactiveGroups.set('console', {
-    key: 'console',
-    code: 'HW // 03',
-    title: '复古主机与 P3 / P5 卡带陈列架',
-    desc: '按毫米级尺度复刻的赛博主机、伴生监视器与 6 枚倒角镀金触点卡带，收录 P3/P5 原声、曼城夜赛与 Vibe Coding 模块。',
-    anchor: new T.Vector3(-1.92, 2.02, -0.25),
-    station: 2,
-    actions: [{ label: '近距离检视', id: 'focus-console' }, { label: '返回主站 3D 卡带柜', href: './index.html' }],
-  });
-
-  // ── 5. Right Corner Acoustic-Electric Guitar & Tube Amp ──
-  const guitarGrp = new T.Group();
-  guitarGrp.position.set(1.62, 0, 0.56);
-  guitarGrp.rotation.y = -0.78;
-  scene.add(guitarGrp);
-  // Steel A-frame stand
-  addSolid(guitarGrp, new T.BoxGeometry(0.32, 0.025, 0.26), darkSteelMat, 0, 0.02, 0, { interact: 'guitar' });
-  // Guitar body (lower bout + upper bout + waist + soundhole + neck + headstock)
-  const gBody = new T.Group();
-  gBody.position.set(0, 0.42, 0);
-  gBody.rotation.x = -0.14;
-  addSolid(gBody, new T.CylinderGeometry(0.19, 0.19, 0.10, 24), spruceMat, 0, -0.11, 0, { rx: Math.PI * 0.5, interact: 'guitar' });
-  addSolid(gBody, new T.CylinderGeometry(0.145, 0.145, 0.095, 24), spruceMat, 0, 0.11, 0, { rx: Math.PI * 0.5, interact: 'guitar' });
-  addSolid(gBody, new T.CylinderGeometry(0.052, 0.052, 0.104, 20), darkSteelMat, 0, 0.04, 0, { rx: Math.PI * 0.5, interact: 'guitar' });
-  addSolid(gBody, new T.BoxGeometry(0.052, 0.56, 0.026), darkSteelMat, 0, 0.48, 0.036, { interact: 'guitar' });
-  addSolid(gBody, new T.BoxGeometry(0.074, 0.14, 0.022), darkSteelMat, 0, 0.81, 0.032, { interact: 'guitar' });
-  guitarGrp.add(gBody);
-  // Matte Studio Amp beside guitar
-  addSolid(guitarGrp, new T.BoxGeometry(0.38, 0.34, 0.24), fabricMat, 0.44, 0.17, -0.12, { interact: 'guitar' });
-  addSolid(guitarGrp, new T.BoxGeometry(0.34, 0.05, 0.02), darkSteelMat, 0.44, 0.29, 0.005, { interact: 'guitar' });
-  addSolid(guitarGrp, new T.BoxGeometry(0.04, 0.014, 0.01), amberEmissive, 0.56, 0.29, 0.018, { cast: false, receive: false });
-
-  interactiveGroups.set('guitar', {
-    key: 'guitar',
-    code: 'SND // 04',
-    title: '民谣原声木吉他与电子管音箱',
-    desc: '云杉面板原声木琴配暖琥珀电子管监听箱——脑子里的杂念散不去时，弹完一段和弦比任何分析都直接。',
-    anchor: new T.Vector3(1.62, 0.92, 0.56),
-    station: 3,
-    actions: [{ label: '拨响 A3 泛音', id: 'strum-guitar' }],
-  });
-
-  // ── 6. Practical Lighting (Cool Cyan Window Rake + Warm Amber Service Tube + Passing Rail) ──
-  const windowLight = new T.DirectionalLight(0x52eef0, 2.35);
-  windowLight.position.set(-0.6, 2.2, -3.6);
+  // ── 2. Practical Room Lighting (Shared key/fill — sub-modules MUST NOT spam per-prop PointLights) ──
+  const windowLight = new T.DirectionalLight(0x52eef0, 2.25);
+  windowLight.position.set(-0.6, 2.4, -4.4);
   windowLight.target.position.set(0, 0.6, 0.2);
   windowLight.castShadow = true;
   windowLight.shadow.mapSize.set(isCompact ? 1024 : 2048, isCompact ? 1024 : 2048);
-  windowLight.shadow.bias = -0.0006;
+  windowLight.shadow.bias = -0.0005;
   scene.add(windowLight);
   scene.add(windowLight.target);
 
-  const serviceTubeLight = new T.PointLight(0xffaa38, 2.4, 6.2, 1.7);
+  const serviceTubeLight = new T.PointLight(0xffaa38, 2.35, 6.4, 1.65);
   serviceTubeLight.position.set(0, 2.42, -1.68);
   scene.add(serviceTubeLight);
 
-  const deskLampLight = new T.PointLight(0xffb44c, 1.65, 3.6, 1.8);
-  deskLampLight.position.set(0.62, 1.12, -1.36);
+  const deskLampLight = new T.PointLight(0xffb44c, 1.75, 3.8, 1.75);
+  deskLampLight.position.set(0.66, 1.14, -1.36);
   scene.add(deskLampLight);
 
-  const consoleAccentLight = new T.PointLight(0x88f4f6, 2.5, 4.2, 1.5);
+  const consoleAccentLight = new T.PointLight(0x88f4f6, 2.45, 4.4, 1.5);
   consoleAccentLight.position.set(-1.35, 1.58, -0.20);
   scene.add(consoleAccentLight);
 
-  const consoleWarmWash = new T.PointLight(0xffaa3c, 1.35, 3.2, 1.6);
+  const consoleWarmWash = new T.PointLight(0xffaa3c, 1.35, 3.4, 1.6);
   consoleWarmWash.position.set(-1.55, 1.12, -0.22);
   scene.add(consoleWarmWash);
 
-  const guitarAccentLight = new T.PointLight(0xffb44c, 1.65, 3.8, 1.5);
+  const guitarAccentLight = new T.PointLight(0xffb44c, 1.75, 4.0, 1.5);
   guitarAccentLight.position.set(1.22, 1.05, 0.85);
   scene.add(guitarAccentLight);
 
-  const trainLight = new T.PointLight(0x3cf2e6, 2.2, 9.0, 1.5);
+  const trainLight = new T.PointLight(0x3cf2e6, 2.2, 11.0, 1.45);
   trainLight.position.set(-6, 1.7, -3.2);
   scene.add(trainLight);
 
-  scene.add(new T.HemisphereLight(0x4a7ea0, 0x101824, 0.88));
+  scene.add(new T.HemisphereLight(0x4c82a8, 0x101824, 0.86));
 
-  // ── 7. Camera Waypoints, Seated Desk Mode, Smooth Orbit & 3-Landmark Map Calibration ──
-  const STATIONS = [
-    { pos: new T.Vector3(1.56, 1.58, 1.98), target: new T.Vector3(0.08, 0.96, -0.95) }, // 01 Threshold (frames rack + desk + guitar!)
-    { pos: new T.Vector3(0.05, 1.24, 0.16), target: new T.Vector3(-0.08, 1.08, -1.48) }, // 02 Code Workbench
-    { pos: new T.Vector3(-0.32, 1.26, 0.18), target: new T.Vector3(-2.06, 1.24, -0.25) }, // 03 Retro Console & Cartridges
-    { pos: new T.Vector3(0.36, 1.16, 1.44), target: new T.Vector3(1.62, 0.68, 0.56) }, // 04 Guitar Corner
-    { pos: new T.Vector3(-0.36, 1.48, 0.08), target: new T.Vector3(0.0, 1.48, -2.25) }, // 05 Rain Window
-  ];
+  const lights = { windowLight, serviceTubeLight, deskLampLight, consoleAccentLight, consoleWarmWash, guitarAccentLight, trainLight };
 
-  // Exact 3-landmark affine calibration (world XZ -> SVG 160x146, validated on 4th corner!)
-  function worldToMap(wx, wz) {
-    const u = (wx + 2.3) / 4.6;
-    const v = (wz + 2.1) / 4.2;
-    return [12 + u * 136, 12 + v * 122];
+  // ── 3. Build Shared Context & Invoke Registered Modular Parts ──
+  const ctx = {
+    T,
+    craft,
+    scene,
+    renderer,
+    camera,
+    lights,
+    isCompact,
+    isBlocked,
+    state: sharedState,
+    materials,
+    textures,
+    addSolid,
+    addInstanced,
+    addInteractive,
+    addStation,
+    worldToMap,
+    animateCallbacks,
+    solidPickables,
+    actions: {
+      focusStation: (i) => focusStation(i),
+      cycleEssay: () => cycleEssay(),
+      toggleSit: () => toggleSit(),
+      toggleRain: () => setRain(!sharedState.rainActive),
+      strumGuitar: () => {
+        [0, 2, 4, 5].forEach((step, i) => setTimeout(() => window.GardenAudio?.play?.('note', { step }), i * 75));
+      },
+    },
+  };
+
+  if (loaderBar) loaderBar.style.transform = 'scaleX(0.60)';
+
+  const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
+
+  ['kyoto', 'desk', 'rack', 'guitar'].forEach((name) => {
+    if (typeof parts[name] === 'function') {
+      try {
+        const res = parts[name](ctx);
+        if (res) moduleHooks.push(res);
+      } catch (err) {
+        console.error(`[CyberRoom] Failed to init part "${name}":`, err);
+      }
+    }
+  });
+
+  // Ensure default window interaction exists even if kyoto part omits it
+  if (!interactiveGroups.has('window')) {
+    addInteractive({
+      key: 'window',
+      code: 'ENV // 05',
+      title: '百叶夜雨窗 · 新京都雨夜天际线',
+      desc: '窗外是黑瓦町屋、鸭川倒影与八坂五重塔剪影；可步出 06 露台 360° 俯瞰整片雨夜新京都。',
+      anchor: new T.Vector3(0, 1.72, -2.02),
+      station: 4,
+      actions: [
+        { label: '步出 06 露台', id: 'goto-balcony' },
+        { label: '开关夜雨', id: 'toggle-rain' },
+        { label: '京都茶阁 3D ↗', href: './pavilion.html' },
+      ],
+      onAction(id) {
+        if (id === 'goto-balcony') focusStation(STATIONS.length - 1);
+        else if (id === 'toggle-rain') setRain(!sharedState.rainActive);
+      },
+    });
   }
 
+  if (loaderBar) loaderBar.style.transform = 'scaleX(0.84)';
+
+  // ── 4. Camera Navigation, Seated Desk Mode & 360° Balcony Orbit ──
   let curStation = 0;
   let sitMode = false;
-  let rainActive = true;
   let selectedKey = null;
   let yawOffset = 0, pitchOffset = 0;
   const curPos = STATIONS[0].pos.clone();
@@ -442,22 +398,29 @@
   function focusStation(idx) {
     const i = Math.max(0, Math.min(STATIONS.length - 1, Number(idx) || 0));
     curStation = i;
+    sharedState.curStation = i;
     sitMode = (i === 1 && sitMode);
+    sharedState.sitMode = sitMode;
     yawOffset = 0;
     pitchOffset = 0;
     goalPos.copy(STATIONS[i].pos);
     goalTarget.copy(STATIONS[i].target);
+    // Widen fog slightly on balcony so Five-Story Pagoda & distant skyline read crisply
+    scene.fog.density = STATIONS[i].balcony ? 0.017 : 0.024;
     window.CyberRoomHUD?.syncStation?.(i, sitMode);
     requestFrame();
   }
 
   function toggleSit() {
     sitMode = !sitMode;
+    sharedState.sitMode = sitMode;
     if (sitMode) {
       curStation = 1;
+      sharedState.curStation = 1;
       yawOffset = 0; pitchOffset = 0;
       goalPos.set(-0.04, 1.15, -0.46);
       goalTarget.set(-0.06, 1.09, -1.54);
+      scene.fog.density = 0.024;
     } else {
       focusStation(curStation);
     }
@@ -468,16 +431,23 @@
   function cycleEssay() {
     if (!essays.length) return;
     activeEssayIdx = (activeEssayIdx + 1) % essays.length;
+    sharedState.activeEssayIdx = activeEssayIdx;
     termScreen.draw(essays[activeEssayIdx], activeEssayIdx, essays.length);
     window.GardenAudio?.play?.('note', { step: activeEssayIdx % 6 });
     requestFrame();
   }
 
   function setRain(on) {
-    rainActive = !!on;
-    rainLines.visible = rainActive;
-    window.CyberRoomHUD?.syncRain?.(rainActive);
-    window.GardenAudio?.setRain?.(rainActive);
+    sharedState.rainActive = !!on;
+    window.CyberRoomHUD?.syncRain?.(sharedState.rainActive);
+    window.GardenAudio?.setRain?.(sharedState.rainActive);
+    requestFrame();
+  }
+
+  function setHdr(on) {
+    sharedState.hdrEnabled = !!on;
+    if (post && typeof post.setHdrEnabled === 'function') post.setHdrEnabled(sharedState.hdrEnabled);
+    window.CyberRoomHUD?.syncHdr?.(sharedState.hdrEnabled);
     requestFrame();
   }
 
@@ -491,7 +461,7 @@
     requestFrame();
   }
 
-  // ── Pointer Orbit + Unified Solid-Occluded Raycast Picking ──
+  // ── 5. Pointer Orbit + Unified Solid-Occluded Raycast Picking ──
   const raycaster = new T.Raycaster();
   const ndc = new T.Vector2();
   let dragging = false, moved = false;
@@ -508,7 +478,6 @@
     raycaster.setFromCamera(ndc, camera);
     const hits = raycaster.intersectObjects(solidPickables, false);
     if (!hits.length) return null;
-    // Closest solid hit terminates search (walls block clicks behind them!)
     const key = hits[0].object.userData.interactKey || null;
     return key && interactiveGroups.has(key) ? interactiveGroups.get(key) : null;
   }
@@ -526,8 +495,13 @@
       const dy = e.clientY - lastY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
       lastX = e.clientX; lastY = e.clientY;
-      yawOffset = Math.max(-1.05, Math.min(1.05, yawOffset - dx * 0.0045));
-      pitchOffset = Math.max(-0.45, Math.min(0.45, pitchOffset - dy * 0.0035));
+      const st = STATIONS[curStation] || STATIONS[0];
+      const yLim = st.yawLimit || 1.05;
+      const pLim = st.pitchLimit || 0.45;
+      yawOffset = yLim >= Math.PI * 1.99
+        ? yawOffset - dx * 0.0052
+        : Math.max(-yLim, Math.min(yLim, yawOffset - dx * 0.0045));
+      pitchOffset = Math.max(-pLim, Math.min(pLim, pitchOffset - dy * 0.0035));
       requestFrame();
       return;
     }
@@ -549,21 +523,28 @@
     }
   });
 
-  // ── Render Loop with On-Demand Pause & Accurate Clock ──
+  // ── 6. Single-Loop Renderer + Post Pipeline ──
   let rafId = 0;
   let clock = 0;
   let lastTs = 0;
   let scopeAccum = 0;
+  let clockAccum = 0;
   let fpsAvg = 60;
   let firstFrame = false;
+  const rayAnchor = new T.Vector3(0, 1.78, -2.25);
 
   function resize() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.25 : 1.75));
+    const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1.25 : 1.75);
+    renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
+    if (post && typeof post.setSize === 'function') post.setSize(w, h, dpr);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    for (let i = 0; i < moduleHooks.length; i++) {
+      if (typeof moduleHooks[i].resize === 'function') moduleHooks[i].resize(w, h, dpr);
+    }
     requestFrame();
   }
 
@@ -579,7 +560,8 @@
     if (dt > 0.002) fpsAvg = fpsAvg * 0.92 + (1 / dt) * 0.08;
 
     const blocked = isBlocked();
-    if (!blocked) clock += dt;
+    const simDt = blocked ? 0 : dt;
+    clock += simDt;
 
     // Smooth camera interpolation + gentle look offset
     const kCam = blocked ? 1 : 1 - Math.exp(-5.5 * dt);
@@ -599,39 +581,50 @@
       curPos.z + Math.cos(ny) * Math.cos(np) * dist
     );
 
-    // Passing elevated Neo-Kyoto train on 14s cycle driving synced interior specular sweep
+    // Passing elevated train clock (drives kyoto viaduct train + synced interior specular sweep)
     const trainPhase = (clock % 14) / 14;
-    const trainX = -12 + trainPhase * 24;
-    trainGrp.position.x = trainX;
-    trainLight.position.x = Math.max(-3.5, Math.min(3.5, trainX * 0.45));
-    const nearWindow = Math.exp(-Math.pow((trainX + 3.2) / 3.4, 2));
-    trainLight.intensity = 0.35 + nearWindow * 2.85;
-    windowLight.intensity = 2.05 + nearWindow * 0.75;
+    const trainX = -16 + trainPhase * 32;
+    sharedState.trainX = trainX;
+    trainLight.position.x = Math.max(-4.0, Math.min(4.0, trainX * 0.35));
+    const nearWindow = Math.exp(-Math.pow((trainX + 1.2) / 4.2, 2));
+    sharedState.trainNearWindow = nearWindow;
+    trainLight.intensity = 0.35 + nearWindow * 2.9;
+    windowLight.intensity = 2.0 + nearWindow * 0.8;
 
-    // Animate exterior rain
-    if (rainActive && !blocked) {
-      const attr = rainGeo.getAttribute('position');
-      const arr = attr.array;
-      for (let i = 0; i < rainCount; i++) {
-        const o = i * 6;
-        arr[o + 1] -= dt * 4.8;
-        arr[o + 4] -= dt * 4.8;
-        if (arr[o + 1] < 0.3) {
-          arr[o + 1] += 2.9;
-          arr[o + 4] += 2.9;
-        }
-      }
-      attr.needsUpdate = true;
+    // Subtle single unstable circuit dip on rear amber service tube (MengTo rendering.md)
+    const dip = Math.sin(clock * 1.9) * Math.sin(clock * 7.3) > 0.965 ? 0.86 : 1.0;
+    serviceTubeLight.intensity = 2.35 * dip;
+
+    // Run all registered modular part animations
+    for (let i = 0; i < animateCallbacks.length; i++) {
+      animateCallbacks[i](clock, simDt, sharedState);
     }
 
-    // Throttle oscilloscope canvas refresh (~12Hz) to stay light on GPU uploads
-    scopeAccum += dt;
-    if (!blocked && scopeAccum > 0.085) {
+    // Throttle oscilloscope & desk clock canvas uploads
+    scopeAccum += simDt;
+    if (scopeAccum > 0.085) {
       scopeAccum = 0;
-      scopeScreen.update(clock, rainActive);
+      scopeScreen.update(clock, sharedState.rainActive);
+    }
+    clockAccum += dt;
+    if (clockAccum > 0.5) {
+      clockAccum = 0;
+      clockScreen.update();
     }
 
-    renderer.render(scene, camera);
+    const activeStationCfg = STATIONS[curStation] || STATIONS[0];
+    if (post && typeof post.render === 'function') {
+      post.render(scene, camera, simDt, {
+        rainActive: sharedState.rainActive,
+        rainBias: activeStationCfg.rainBias,
+        dropMaskY: activeStationCfg.dropMaskY || 0.0,
+        rayStrength: activeStationCfg.rayStrength,
+        rayAnchor,
+        balcony: activeStationCfg.balcony,
+      });
+    } else {
+      renderer.render(scene, camera);
+    }
 
     // Sync HUD minimap & world-anchored inspector
     const [mx, my] = worldToMap(camera.position.x, camera.position.z);
@@ -652,7 +645,9 @@
       mapX: mx,
       mapY: my,
       headingDeg,
-      trainStatus: nearWindow > 0.25 ? 'RAIL · PASSING WINDOW' : 'RAIL · NEXT 14S',
+      trainStatus: activeStationCfg.balcony
+        ? 'BALCONY 06 · 360° NEO-KYOTO'
+        : (nearWindow > 0.25 ? 'RAIL · PASSING WINDOW' : 'RAIL · NEXT 14S'),
       inspScreen,
     });
 
@@ -667,12 +662,14 @@
     }
   }
 
-  // Wire HUD callbacks
+  // Wire HUD callbacks dynamically from registered STATIONS
   window.CyberRoomHUD?.init?.({
+    stationCount: STATIONS.length,
     onStation: focusStation,
     onSit: toggleSit,
     onCycleEssay: cycleEssay,
-    onToggleRain: () => setRain(!rainActive),
+    onToggleRain: () => setRain(!sharedState.rainActive),
+    onToggleHdr: () => setHdr(!sharedState.hdrEnabled),
     onToggleMotion: () => {
       userPaused = !userPaused;
       document.documentElement.classList.toggle('motion-paused', userPaused);
@@ -681,21 +678,19 @@
     },
     onCloseInspector: () => selectObject(null),
     onInspectorAction: (actionId) => {
+      const curItem = selectedKey ? interactiveGroups.get(selectedKey) : null;
+      if (curItem && typeof curItem.onAction === 'function') {
+        curItem.onAction(actionId);
+        return;
+      }
       if (actionId === 'cycle-essay') cycleEssay();
       else if (actionId === 'toggle-sit') toggleSit();
-      else if (actionId === 'toggle-rain') setRain(!rainActive);
+      else if (actionId === 'toggle-rain') setRain(!sharedState.rainActive);
       else if (actionId === 'focus-console') focusStation(2);
-      else if (actionId === 'strum-guitar') {
-        [0, 2, 4, 5].forEach((step, i) => setTimeout(() => window.GardenAudio?.play?.('note', { step }), i * 75));
-      }
+      else if (actionId === 'goto-balcony') focusStation(STATIONS.length - 1);
+      else if (actionId === 'strum-guitar') ctx.actions.strumGuitar();
     },
-    landmarks: [
-      { label: '01', xy: worldToMap(1.38, 1.72), station: 0 },   // South-east threshold
-      { label: '02', xy: worldToMap(-0.05, -0.78), station: 1 }, // Code workbench
-      { label: '03', xy: worldToMap(-1.72, -0.22), station: 2 }, // West retro console rack
-      { label: '04', xy: worldToMap(1.48, 0.62), station: 3 },   // East guitar corner
-      { label: '05', xy: worldToMap(0.0, -1.86), station: 4 },   // North rain louver window
-    ],
+    landmarks: STATIONS.map((s, idx) => ({ label: s.label, xy: s.mapXY, station: idx })),
   });
 
   window.addEventListener('resize', resize);
@@ -707,21 +702,29 @@
     focusStation,
     selectObject,
     setRain,
+    setHdr,
     cycleEssay,
     toggleSit,
-    perf: () => ({
-      fps: Math.round(fpsAvg),
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-      textures: renderer.info.memory.textures,
-      loopActive: !!rafId,
-      mobile: isCompact,
-    }),
+    perf: () => {
+      const pState = post ? post.getState() : { hdrEnabled: false, supported: false };
+      return {
+        fps: Math.round(fpsAvg),
+        drawCalls: pState.drawCalls || renderer.info.render.calls,
+        triangles: pState.triangles || renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        loopActive: !!rafId,
+        mobile: isCompact,
+        post: pState,
+        stationsCount: STATIONS.length,
+      };
+    },
     state: () => ({
       station: curStation,
+      stationId: STATIONS[curStation] ? STATIONS[curStation].id : null,
       sitMode,
-      rainActive,
+      rainActive: sharedState.rainActive,
+      hdrEnabled: sharedState.hdrEnabled,
       activeEssayIdx,
       selectedObject: selectedKey,
       audio: window.GardenAudio?.state?.() || null,

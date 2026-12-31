@@ -401,7 +401,7 @@
 
     const cartRoot = new T.Group();
     cartRoot.name = 'rack-cartridge-row';
-    cartRoot.position.set(0.035, 1.490, 0);
+    cartRoot.position.set(0.035, 1.516, 0);
     rackGrp.add(cartRoot);
 
     // 4.1 Stepped, beveled cartridge shells (6 Instanced, 1 DrawCall)
@@ -425,8 +425,8 @@
       const accent = info[3];
       const labelTex = TX('rack-label-tex-' + code, (t, c) => c.makeMiniCartridgeTexture(t, code, title, tag, accent));
       const labelMat = P('rack-label-mat-' + code, () => new T.MeshStandardMaterial({
-        map: labelTex, emissiveMap: labelTex, emissive: 0xffffff, emissiveIntensity: 0.18,
-        roughness: 0.44, metalness: 0.12,
+        map: labelTex, emissiveMap: labelTex, emissive: 0xffffff, emissiveIntensity: 0.09,
+        roughness: 0.48, metalness: 0.10,
       }));
       const labelMesh = addDetail(cartRoot, labelGeo, labelMat, false);
       labelMesh.position.set(0.0176, -0.002, CART_Z[ci]);
@@ -450,15 +450,12 @@
     }
     ctx.addInstanced(cartRoot, unitBox, cartPcbMat, pcbMats, { pick: false, cast: false });
 
-    // 4.5 48 gold contact pins: 6 × 8 = 48 in ONE InstancedMesh (1 DrawCall)
+    // 4.5 48 gold contact pins: 6 × 8 gleaming edge-connector teeth visible above shelf (1 DrawCall)
     const pinMats = [];
-    const pinCols = [-0.01125, -0.00375, 0.00375, 0.01125];
-    const pinRows = [-0.079, -0.0855];
     for (let ci = 0; ci < CART_Z.length; ci++) {
-      for (let ri = 0; ri < pinRows.length; ri++) {
-        for (let pi = 0; pi < pinCols.length; pi++) {
-          pinMats.push(makeMatrix(0.0036, pinRows[ri], CART_Z[ci] - pinCols[pi], 0, Math.PI / 2, 0, 0.0052, 0.0032, 0.0024));
-        }
+      for (let pi = 0; pi < 8; pi++) {
+        const dz = -0.0245 + pi * 0.007;
+        pinMats.push(makeMatrix(0.0038, -0.083, CART_Z[ci] + dz, 0, Math.PI / 2, 0, 0.0044, 0.013, 0.0032));
       }
     }
     ctx.addInstanced(cartRoot, unitBox, goldPinMat, pinMats, { pick: false, cast: false });

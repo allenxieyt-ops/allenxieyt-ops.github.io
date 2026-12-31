@@ -20,6 +20,7 @@
 
   let ctx = null;
   let master = null;
+  let analyser = null;
   let sfxBus = null;
   let ambBus = null;
   let noiseBuf = null;
@@ -44,7 +45,11 @@
       ctx = new AC();
       master = ctx.createGain();
       master.gain.value = 0.0001;
-      master.connect(ctx.destination);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.82;
+      master.connect(analyser);
+      analyser.connect(ctx.destination);
 
       sfxBus = ctx.createGain();
       sfxBus.gain.value = 0.72;
@@ -701,12 +706,27 @@
     });
   }
 
+  function getAnalyser() {
+    return analyser;
+  }
+
+  function getBus(createIfMissing) {
+    if (!ctx && createIfMissing) ensureContext();
+    if (!ctx || !master) return null;
+    if (ctx.state === 'suspended' && enabled && !isPaused()) {
+      ctx.resume().catch(() => {});
+    }
+    return { ctx, master, sfxBus, analyser };
+  }
+
   window.GardenAudio = {
     toggle,
     play,
     enableAmbience,
     setRain,
     bindButton,
+    getAnalyser,
+    getBus,
     sync: syncPowerState,
     state: () => ({
       enabled,

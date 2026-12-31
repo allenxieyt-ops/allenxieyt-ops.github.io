@@ -33,7 +33,7 @@
     </div>
     <div class="cr-telemetry-strip">
       <span class="cr-dot" aria-hidden="true"></span>
-      <span class="cr-mono">ROOM 07 · 31.23°N 121.47°E</span>
+      <span class="cr-mono">ROOM 07 · 35.01°N 135.77°E</span>
       <span class="cr-mono" id="cr-train-readout">RAIL · APPROACHING</span>
     </div>
   </header>
@@ -42,25 +42,28 @@
   <aside class="cr-hud cr-top-right" aria-label="房间平面雷达小图">
     <div class="cr-minimap-box" id="cr-minimap-box">
       <div class="cr-minimap-head">
-        <span class="cr-mono">PLAN · 4.6×4.2M · N↑</span>
+        <span class="cr-mono">PLAN · ROOM 07 · N↑</span>
         <button type="button" class="cr-mini-toggle" id="cr-map-toggle" aria-expanded="true" aria-label="折叠或展开平面雷达图">—</button>
       </div>
       <div class="cr-minimap-body" id="cr-minimap-body">
-        <svg id="cr-minimap-svg" class="cr-minimap-svg" viewBox="0 0 160 146" role="img" aria-label="赛博房间实时平面雷达与相机朝向">
+        <svg id="cr-minimap-svg" class="cr-minimap-svg" viewBox="0 0 160 176" role="img" aria-label="赛博房间与北侧新京都露台实时平面雷达">
+          <!-- North Sky Balcony (06 露台) -->
+          <rect x="22.6" y="28.2" width="114.8" height="46.3" fill="rgba(60,242,230,0.04)" stroke="rgba(60,242,230,0.46)" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="80" y="40.5" text-anchor="middle" fill="rgba(60,242,230,0.58)" font-size="6.2" font-family="monospace">BALCONY · NEO-KYOTO</text>
           <!-- Room outline -->
-          <rect x="12" y="12" width="136" height="122" fill="rgba(60,242,230,0.03)" stroke="rgba(60,242,230,0.42)" stroke-width="1.2"/>
+          <rect x="31.1" y="76.2" width="97.8" height="89.8" fill="rgba(60,242,230,0.03)" stroke="rgba(60,242,230,0.48)" stroke-width="1.2"/>
           <!-- Rear Rain Louver Window -->
-          <line x1="36" y1="12" x2="124" y2="12" stroke="#3cf2e6" stroke-width="2.6"/>
+          <line x1="53.5" y1="76.2" x2="106.5" y2="76.2" stroke="#3cf2e6" stroke-width="2.8"/>
           <!-- Code Workbench -->
-          <rect x="44" y="22" width="68" height="24" fill="rgba(60,242,230,0.12)" stroke="rgba(60,242,230,0.55)" stroke-width="1"/>
+          <rect x="55.8" y="83.7" width="46.3" height="17.1" fill="rgba(60,242,230,0.14)" stroke="rgba(60,242,230,0.58)" stroke-width="1"/>
           <!-- Retro Console Shelf -->
-          <rect x="14" y="50" width="16" height="44" fill="rgba(255,170,44,0.14)" stroke="rgba(255,170,44,0.62)" stroke-width="1"/>
+          <rect x="31.5" y="100.8" width="9.4" height="29.9" fill="rgba(255,170,44,0.15)" stroke="rgba(255,170,44,0.65)" stroke-width="1"/>
           <!-- Guitar & Amp Corner -->
-          <circle cx="128" cy="96" r="10" fill="rgba(255,59,107,0.14)" stroke="rgba(255,59,107,0.65)" stroke-width="1"/>
+          <circle cx="114.4" cy="133.1" r="8" fill="rgba(255,59,107,0.15)" stroke="rgba(255,59,107,0.68)" stroke-width="1"/>
           <!-- Landmark dots -->
           <g id="cr-map-landmarks"></g>
-          <!-- Live camera marker (calibrated via 3 non-collinear landmarks) -->
-          <g id="cr-map-cam" transform="translate(110 116) rotate(0)">
+          <!-- Live camera marker (calibrated via shared worldToMap) -->
+          <g id="cr-map-cam" transform="translate(110 148) rotate(0)">
             <path d="M0 -14 L10 6 L0 2 L-10 6 Z" fill="rgba(60,242,230,0.34)" stroke="#3cf2e6" stroke-width="1.1"/>
             <circle cx="0" cy="0" r="2.8" fill="#e8ffff"/>
           </g>
@@ -77,11 +80,13 @@
       <button type="button" class="cr-btn" data-station="2" aria-pressed="false">03 复古主机</button>
       <button type="button" class="cr-btn" data-station="3" aria-pressed="false">04 吉他角</button>
       <button type="button" class="cr-btn" data-station="4" aria-pressed="false">05 夜雨窗</button>
+      <button type="button" class="cr-btn" data-station="5" aria-pressed="false">06 露台</button>
     </div>
     <div class="cr-glass-cluster cr-tools" role="group" aria-label="场景交互开关">
       <button type="button" class="cr-btn" id="cr-btn-sit" aria-pressed="false">坐下看屏</button>
       <button type="button" class="cr-btn" id="cr-btn-essay">切屏手稿</button>
       <button type="button" class="cr-btn" id="cr-btn-rain" aria-pressed="true">夜雨</button>
+      <button type="button" class="cr-btn" id="cr-btn-hdr" aria-pressed="true" title="开关 HalfFloat HDR 与镜头雨滴折射">HDR</button>
       <button type="button" class="cr-btn" id="cr-btn-audio" aria-pressed="false" aria-label="开启或关闭房间赛博环境音效">声</button>
       <button type="button" class="cr-btn" id="cr-btn-motion" aria-label="暂停或恢复 3D 动效">静</button>
     </div>
@@ -110,6 +115,11 @@
   <script defer src="./scripts/theme.js"></script>
   <script defer src="./scripts/garden-audio.js"></script>
   <script defer src="./scripts/cyber-room-craft.js"></script>
+  <script defer src="./scripts/cyber-room-post.js"></script>
+  <script defer src="./scripts/cyber-room-kyoto.js"></script>
+  <script defer src="./scripts/cyber-room-models-desk.js"></script>
+  <script defer src="./scripts/cyber-room-models-rack.js"></script>
+  <script defer src="./scripts/cyber-room-models-guitar.js"></script>
   <script defer src="./scripts/cyber-room-hud.js"></script>
   <script defer src="./scripts/cyber-room-3d.js"></script>
 </body>

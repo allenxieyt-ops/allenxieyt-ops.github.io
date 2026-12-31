@@ -110,6 +110,8 @@
         loadScriptOnce('./scripts/cyber-globe.js', false),
         loadScriptOnce('./scripts/cyber-cartridges.js', false),
         loadScriptOnce('./scripts/cyber-terminal.js', false),
+        loadScriptOnce('./scripts/cyber-cursor-fx.js', false),
+        loadScriptOnce('./scripts/cyber-widgets.js', false),
       ]);
       await loadScriptOnce('./scripts/cyber-shell.js', false);
       return true;

@@ -92,8 +92,8 @@ html.garden-dormant body {
   --cs-ink: #eef7f6;
   --cs-ink-strong: #e8ffff;
   --cs-ink-soft: #e2f1f1;
-  --cs-ink-2: #9ab7bd;
-  --cs-muted: #6d8a94;
+  --cs-ink-2: #a8c4ca;
+  --cs-muted: #8eb0ba;
   --cs-cyan: #3cf2e6;
   --cs-white: #e8ffff;
   --cs-amber: #ffaa2c;
@@ -162,6 +162,16 @@ html.garden-dormant body {
   height: 100vh;
   z-index: 0;
   pointer-events: none;
+}
+
+#cyber-shell canvas.cyber-cursor-canvas,
+#cyber-shell .cyber-cursor-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 4;
 }
 
 #cyber-shell #cyber-scan-veil.cyber-scan-veil {
@@ -784,7 +794,7 @@ html.garden-dormant body {
   max-width: 1600px;
   min-width: 0;
   margin: 0 auto;
-  padding: 68px 18px 62px 86px;
+  padding: 68px 18px 92px 86px;
 }
 
 #cyber-shell .cyber-view {
@@ -3258,6 +3268,735 @@ html.garden-dormant body {
 }
 
 /* --------------------------------------------------------------------------
+   13.5 Batch M3 · search highlight, ARCHIVES reader upgrades & 05 LAB
+   -------------------------------------------------------------------------- */
+
+/* In-reader search highlight (CSS Custom Highlight API + mark fallback) */
+::highlight(cyber-search) {
+  background-color: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+  text-decoration: underline 1px solid #3cf2e6;
+}
+
+::highlight(cyber-search-active) {
+  background-color: #ffaa2c;
+  color: #05080f;
+}
+
+#cyber-shell ::highlight(cyber-search) {
+  background-color: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+  text-decoration: underline 1px solid #3cf2e6;
+}
+
+#cyber-shell ::highlight(cyber-search-active) {
+  background-color: #ffaa2c;
+  color: #05080f;
+}
+
+#cyber-shell mark.cyber-search-mark,
+#cyber-shell .cyber-search-mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+  text-decoration: underline 1px solid #3cf2e6;
+}
+
+#cyber-shell mark.cyber-search-mark.is-current,
+#cyber-shell .cyber-search-mark.is-current {
+  background: #ffaa2c;
+  color: #05080f;
+  text-decoration: none;
+  box-shadow: 0 0 0 1px rgba(5, 8, 15, 0.85), 0 0 0 2px #ffaa2c;
+}
+
+/* 02 ARCHIVES · themed visual banner */
+#cyber-shell .cyber-archive-banner {
+  position: relative;
+  height: 112px;
+  min-height: 112px;
+  margin: 0 0 14px;
+  border: 1px solid rgba(60, 242, 230, 0.18);
+  border-radius: 2px;
+  background: #06090f;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+#cyber-shell .cyber-archive-banner img,
+#cyber-shell .cyber-archive-banner .cyber-archive-banner-img {
+  display: block;
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  object-position: center 42%;
+  filter: saturate(0.9) contrast(1.05) brightness(0.82);
+}
+
+#cyber-shell .cyber-archive-banner-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgba(6, 9, 15, 0) 34%, rgba(6, 9, 15, 0.72) 100%),
+    linear-gradient(180deg, rgba(6, 9, 15, 0.06), rgba(6, 9, 15, 0.62) 100%),
+    repeating-linear-gradient(0deg, rgba(232, 255, 255, 0.03) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1px rgba(232, 255, 255, 0.03);
+}
+
+#cyber-shell .cyber-archive-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(60, 242, 230, 0.2), transparent 14%, transparent 86%, rgba(255, 170, 44, 0.16)),
+    radial-gradient(120% 90% at 50% 50%, transparent 52%, rgba(3, 5, 9, 0.55) 100%);
+}
+
+#cyber-shell .cyber-archive-banner-code {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid rgba(60, 242, 230, 0.24);
+  border-radius: 999px;
+  background: rgba(6, 9, 15, 0.74);
+  color: #9ab7bd;
+  font-family: var(--cs-mono);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#cyber-shell .cyber-archive-banner-code::before {
+  content: "";
+  display: block;
+  flex: 0 0 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #3cf2e6;
+}
+
+/* 02 ARCHIVES · reader search tools & telemetry */
+#cyber-shell .cyber-reader-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 9px 10px;
+  border: 1px solid rgba(60, 242, 230, 0.14);
+  border-radius: 2px;
+  background: rgba(6, 9, 15, 0.54);
+}
+
+#cyber-shell .cyber-reader-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+#cyber-shell #cyber-reader-search {
+  display: block;
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid rgba(60, 242, 230, 0.2);
+  border-radius: 2px;
+  background: rgba(6, 9, 15, 0.72);
+  color: #eef7f6;
+  font-family: var(--cs-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  caret-color: #3cf2e6;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+#cyber-shell #cyber-reader-search::placeholder {
+  color: #6d8a94;
+  opacity: 1;
+}
+
+#cyber-shell #cyber-reader-search:focus {
+  border-color: rgba(60, 242, 230, 0.62);
+  box-shadow: inset 0 1px 0 rgba(60, 242, 230, 0.08);
+}
+
+#cyber-shell #cyber-reader-search:focus-visible {
+  outline: 2px solid #3cf2e6;
+  outline-offset: 2px;
+}
+
+#cyber-shell #cyber-reader-match-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 62px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: rgba(11, 16, 24, 0.64);
+  color: #3cf2e6;
+  font-family: var(--cs-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+#cyber-shell .cyber-reader-match-btn {
+  flex: 0 0 auto;
+  min-width: 36px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+#cyber-shell .cyber-reader-telemetry,
+#cyber-shell #cyber-reader-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 2px;
+}
+
+/* 02 ARCHIVES · desktop TOC sidebar + mobile collapsible drawer */
+#cyber-shell .cyber-reader-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 184px;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+#cyber-shell .cyber-reader-toc {
+  position: relative;
+  min-width: 0;
+  max-height: 62vh;
+  padding: 2px 0 0 12px;
+  border-left: 1px solid rgba(60, 242, 230, 0.14);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 242, 230, 0.28) rgba(11, 16, 24, 0.4);
+}
+
+#cyber-shell .cyber-reader-toc::before {
+  content: "TOC // 章节大纲";
+  display: block;
+  margin: 0 0 6px;
+  color: #6d8a94;
+  font-family: var(--cs-mono);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+}
+
+#cyber-shell .cyber-reader-toc-mobile {
+  display: none;
+  min-width: 0;
+  margin: 0 0 12px;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: rgba(11, 16, 24, 0.5);
+}
+
+#cyber-shell .cyber-reader-toc-mobile > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: #3cf2e6;
+  font-family: var(--cs-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  list-style: none;
+  cursor: pointer;
+}
+
+#cyber-shell .cyber-reader-toc-mobile > summary::-webkit-details-marker {
+  display: none;
+}
+
+#cyber-shell .cyber-reader-toc-mobile > summary::before {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(60, 242, 230, 0.36);
+  border-radius: 2px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+#cyber-shell .cyber-reader-toc-mobile[open] > summary::before {
+  content: "−";
+}
+
+#cyber-shell .cyber-reader-toc-mobile-nav {
+  display: block;
+  min-width: 0;
+  padding: 0 8px 8px;
+}
+
+#cyber-shell .cyber-reader-toc-mobile details.cw-mobile-toc,
+#cyber-shell .cyber-reader-toc-mobile .cyber-toc-nested {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+#cyber-shell .cyber-reader-toc-mobile details.cw-mobile-toc > summary {
+  display: none;
+}
+
+#cyber-shell .cyber-toc-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 36px;
+  min-height: 38px;
+  padding: 6px 8px 6px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #9ab7bd;
+  font-family: var(--cs-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+#cyber-shell .cyber-toc-link[aria-current="true"] {
+  border-left: 2px solid #3cf2e6;
+  background: linear-gradient(90deg, rgba(60, 242, 230, 0.12), rgba(60, 242, 230, 0));
+  color: #e8ffff;
+  font-weight: 700;
+}
+
+#cyber-shell .cyber-toc-link[aria-current="true"]::before {
+  content: "";
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3cf2e6;
+  box-shadow: 0 0 6px rgba(60, 242, 230, 0.42);
+}
+
+#cyber-shell .cyber-reader-toc .cw-toc-link,
+#cyber-shell .cyber-reader-toc-mobile .cw-toc-link {
+  min-height: 38px;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  color: #9ab7bd;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#cyber-shell .cyber-reader-toc .cw-toc-link[aria-current="true"],
+#cyber-shell .cyber-reader-toc-mobile .cw-toc-link[aria-current="true"] {
+  border-left: 2px solid #3cf2e6;
+  background: linear-gradient(90deg, rgba(60, 242, 230, 0.12), rgba(60, 242, 230, 0));
+  color: #e8ffff;
+  font-weight: 700;
+}
+
+#cyber-shell .cyber-reader-toc .cw-toc-link[aria-current="true"] .cw-toc-bar,
+#cyber-shell .cyber-reader-toc-mobile .cw-toc-link[aria-current="true"] .cw-toc-bar {
+  opacity: 1;
+  background: #3cf2e6;
+  transform: scaleY(1);
+}
+
+#cyber-shell .cyber-reader-toc .cw-toc-link[aria-current="true"] .cw-toc-dot,
+#cyber-shell .cyber-reader-toc-mobile .cw-toc-link[aria-current="true"] .cw-toc-dot {
+  border-color: #3cf2e6;
+  background: #3cf2e6;
+  transform: scale(1.28);
+}
+
+/* 05 LAB · tablist */
+#cyber-shell .cyber-lab-frame,
+#cyber-shell .cyber-lab-host {
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border-bottom: 1px solid rgba(60, 242, 230, 0.16);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+#cyber-shell .cyber-lab-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+#cyber-shell .cyber-lab-tablist [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 -1px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9ab7bd;
+  font-family: var(--cs-mono);
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+#cyber-shell .cyber-lab-tablist [role="tab"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-bottom: 2px solid transparent;
+  pointer-events: none;
+}
+
+#cyber-shell .cyber-lab-tablist [role="tab"][aria-selected="true"]::after {
+  border-bottom: 2px solid #3cf2e6;
+}
+
+#cyber-shell .cyber-lab-tablist [role="tab"][aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(60, 242, 230, 0.02), rgba(60, 242, 230, 0.1));
+  color: #e8ffff;
+  font-weight: 700;
+}
+
+/* 05 LAB · radio panel */
+#cyber-shell .cyber-lab-radio {
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 14px;
+}
+
+#cyber-shell .cyber-lab-channels .cw-ch-btn {
+  min-width: 0;
+  min-height: 66px;
+  border-radius: 2px;
+}
+
+#cyber-shell .cyber-lab-stage {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.66fr) minmax(0, 1.34fr);
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: linear-gradient(160deg, rgba(11, 16, 24, 0.82), rgba(6, 9, 15, 0.92));
+}
+
+#cyber-shell .cyber-lab-vinyl,
+#cyber-shell .cyber-lab-radio .cw-vinyl {
+  display: block;
+  width: 100%;
+  max-width: 264px;
+  height: auto;
+  margin: 0 auto;
+}
+
+@keyframes cyber-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#cyber-shell .cyber-lab-radio .cw-vinyl .cw-platter {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation-name: cyber-vinyl-spin;
+  animation-duration: 4.2s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+
+#cyber-shell .cyber-lab-radio .cw-vinyl.is-playing .cw-platter {
+  animation-play-state: running;
+}
+
+#cyber-shell .cyber-lab-radio .cw-vinyl .cw-tonearm {
+  transform-box: view-box;
+  transform-origin: 202px 18px;
+  transform: rotate(-26deg);
+  transition: transform 550ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+#cyber-shell .cyber-lab-radio .cw-vinyl.is-playing .cw-tonearm {
+  transform: rotate(0deg);
+}
+
+#cyber-shell .cyber-lab-spectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-spectrum .cw-spectrum {
+  display: block;
+  width: 100%;
+  height: 174px;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: #06090f;
+}
+
+/* 05 LAB · tactics board */
+#cyber-shell .cyber-lab-tactics {
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-scenarios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+#cyber-shell .cyber-lab-tactic-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: #06090f;
+  overflow: hidden;
+}
+
+#cyber-shell .cyber-lab-tactic-stage .cw-tactic-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  background: #06090f;
+}
+
+#cyber-shell .cyber-lab-script-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+
+#cyber-shell .cyber-lab-script-bar .cw-play-btn,
+#cyber-shell .cyber-lab-script-bar .cw-act-btn {
+  min-width: 44px;
+  min-height: 40px;
+}
+
+#cyber-shell .cyber-lab-players {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+
+#cyber-shell .cyber-lab-players .cw-player-card {
+  min-width: 0;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-left: 2px solid rgba(255, 170, 44, 0.6);
+  border-radius: 2px;
+  background: rgba(11, 16, 24, 0.58);
+}
+
+/* 05 LAB · four-layer dissect workbench */
+#cyber-shell .cyber-lab-dissect {
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-precheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 170, 44, 0.46);
+  border-left: 2px solid #ffaa2c;
+  border-radius: 2px;
+  background: linear-gradient(100deg, rgba(255, 170, 44, 0.12), rgba(60, 242, 230, 0.04) 70%, rgba(6, 9, 15, 0.5));
+  color: #f0e3ce;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 200, 0.08);
+  cursor: pointer;
+}
+
+#cyber-shell .cyber-lab-precheck input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #ffaa2c;
+}
+
+#cyber-shell .cyber-lab-cases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+
+#cyber-shell .cyber-lab-cases .cw-case-btn {
+  min-width: 44px;
+  min-height: 40px;
+  border-radius: 2px;
+}
+
+#cyber-shell .cyber-lab-layers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+
+#cyber-shell .cyber-lab-layers .cw-layer {
+  min-width: 0;
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  border-radius: 2px;
+  background: linear-gradient(165deg, rgba(11, 16, 24, 0.82), rgba(6, 9, 15, 0.88));
+}
+
+#cyber-shell .cyber-lab-layers .cw-diag {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid rgba(60, 242, 230, 0.14);
+  border-radius: 14px;
+  background: rgba(6, 9, 15, 0.46);
+  color: #c3d9dc;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#cyber-shell .cyber-lab-layers .cw-diag input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: #3cf2e6;
+}
+
+#cyber-shell .cyber-lab-layers .cw-diag:has(input:checked) {
+  border-color: rgba(60, 242, 230, 0.46);
+  background: rgba(60, 242, 230, 0.09);
+  color: #e8ffff;
+}
+
+#cyber-shell .cyber-lab-layers textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 112px;
+  padding: 9px 10px;
+  border: 1px solid rgba(60, 242, 230, 0.2);
+  border-radius: 2px;
+  background: #05080f;
+  color: #eef7f6;
+  font-family: var(--cs-sans);
+  font-size: 12.5px;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+}
+
+#cyber-shell .cyber-lab-layers textarea::placeholder {
+  color: #6d8a94;
+}
+
+#cyber-shell .cyber-lab-layers textarea:focus {
+  border-color: rgba(60, 242, 230, 0.62);
+  box-shadow: 0 0 0 1px rgba(60, 242, 230, 0.24);
+}
+
+/* --------------------------------------------------------------------------
    14. Responsive · tablet (≤ 900px)
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
@@ -3311,6 +4050,31 @@ html.garden-dormant body {
 
   #cyber-shell .cyber-ascii-plate {
     max-width: 560px;
+  }
+
+  #cyber-shell .cyber-reader-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cyber-shell .cyber-reader-toc {
+    display: none;
+  }
+
+  #cyber-shell .cyber-reader-toc-mobile {
+    display: block;
+  }
+
+  #cyber-shell .cyber-lab-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cyber-shell .cyber-lab-vinyl,
+  #cyber-shell .cyber-lab-radio .cw-vinyl {
+    max-width: 218px;
+  }
+
+  #cyber-shell .cyber-lab-layers {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3408,15 +4172,25 @@ html.garden-dormant body {
   }
 
   #cyber-shell .cyber-rail .cyber-rail-btn {
-    flex: 1 1 20%;
+    flex: 1 1 16.666%;
     width: auto;
     min-width: 44px;
     min-height: 44px;
     height: 56px;
     margin: 0;
-    padding: 4px 2px;
-    gap: 3px;
+    padding: 4px 1px;
+    gap: 2px;
     border-radius: 0;
+  }
+
+  #cyber-shell .cyber-rail .cyber-rail-index {
+    font-size: 8.5px;
+    letter-spacing: 0.04em;
+  }
+
+  #cyber-shell .cyber-rail .cyber-rail-label {
+    font-size: 9.5px;
+    letter-spacing: 0;
   }
 
   #cyber-shell .cyber-rail .cyber-rail-btn::before {
@@ -3841,6 +4615,103 @@ html.garden-dormant body {
     min-height: 48px;
     font-size: 13px;
   }
+
+  #cyber-shell .cyber-archive-banner {
+    height: 112px;
+    min-height: 112px;
+    margin-bottom: 10px;
+  }
+
+  #cyber-shell .cyber-archive-banner img,
+  #cyber-shell .cyber-archive-banner .cyber-archive-banner-img {
+    height: 112px;
+  }
+
+  #cyber-shell .cyber-archive-banner-code {
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    font-size: 8.5px;
+  }
+
+  #cyber-shell .cyber-reader-tools {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  #cyber-shell .cyber-reader-search-row {
+    flex: 1 1 100%;
+    gap: 5px;
+  }
+
+  #cyber-shell #cyber-reader-search {
+    flex: 1 1 130px;
+    font-size: 11px;
+  }
+
+  #cyber-shell #cyber-reader-match-count {
+    min-width: 56px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+
+  #cyber-shell .cyber-reader-match-btn {
+    min-width: 36px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 8px;
+  }
+
+  #cyber-shell .cyber-reader-telemetry,
+  #cyber-shell #cyber-reader-telemetry {
+    flex: 1 1 100%;
+  }
+
+  #cyber-shell .cyber-reader-toc-mobile > summary {
+    min-height: 44px;
+  }
+
+  #cyber-shell .cyber-reader-toc .cw-toc-link,
+  #cyber-shell .cyber-reader-toc-mobile .cw-toc-link {
+    min-height: 42px;
+  }
+
+  #cyber-shell .cyber-lab-tablist [role="tab"] {
+    min-height: 46px;
+    padding: 0 11px;
+    gap: 5px;
+  }
+
+  #cyber-shell .cyber-lab-channels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cyber-shell .cyber-lab-stage {
+    gap: 12px;
+    padding: 11px;
+  }
+
+  #cyber-shell .cyber-lab-spectrum .cw-spectrum {
+    height: 150px;
+  }
+
+  #cyber-shell .cyber-lab-scenarios {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cyber-shell .cyber-lab-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cyber-shell .cyber-lab-script-bar .cw-play-btn,
+  #cyber-shell .cyber-lab-script-bar .cw-act-btn,
+  #cyber-shell .cyber-lab-cases .cw-case-btn {
+    min-height: 40px;
+  }
+
+  #cyber-shell .cyber-lab-precheck {
+    padding: 10px 11px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -3922,6 +4793,12 @@ html.garden-dormant body {
     -webkit-mask-composite: source-over;
     mask-composite: add;
   }
+
+  #cyber-shell .cyber-lab-radio .cw-vinyl .cw-platter,
+  #cyber-shell .cyber-lab-radio .cw-vinyl .cw-tonearm {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 #cyber-shell *:where(html.motion-paused *),
@@ -3947,6 +4824,12 @@ html.garden-dormant body {
   mask-repeat: repeat;
   -webkit-mask-composite: source-over;
   mask-composite: add;
+}
+
+#cyber-shell .cyber-lab-radio .cw-vinyl .cw-platter:where(html.motion-paused *),
+#cyber-shell .cyber-lab-radio .cw-vinyl .cw-tonearm:where(html.motion-paused *) {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* --------------------------------------------------------------------------

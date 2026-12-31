@@ -288,6 +288,7 @@ async function runGroup1(port) {
     ...listJs('data'),
     'qa/metrics.js',
     'qa/scorecard.mjs',
+    'qa/room-scorecard.mjs',
     'qa/smoke.mjs',
   ];
 
@@ -864,12 +865,14 @@ async function runGroup4(port, baseUrl) {
       return `default garden lazy (no CyberShell/css); cyber shell mounted, garden hidden, storage=${after.stored}`;
     });
 
-    await runTest('4', '4.2', '五大工作区联动与零常驻 will-change', async () => {
+    await runTest('4', '4.2', '六大工作区联动（含 05 LAB / TOC 高亮 / 专属标本）与零 will-change', async () => {
       await page.eval(`window.CyberShell.openView('profile')`);
       await waitFor(page, `window.CyberShell.state().view === 'profile'`, {
         timeout: 3000,
         label: 'view=profile',
       });
+      const specimenSrc = await page.eval(`document.querySelector('#cyber-ascii-plate img')?.getAttribute('src') || ''`);
+      assert(specimenSrc.includes('cyber-specimen.webp'), `expected bespoke cyber-specimen.webp, got ${specimenSrc}`);
       await page.eval(`document.getElementById('cyber-ascii-toggle').click()`);
       const ascii = await page.eval(`window.CyberShell.state().asciiRevealed`);
       assert(ascii === true, `expected asciiRevealed=true after #cyber-ascii-toggle click, got ${JSON.stringify(ascii)}`);
@@ -879,14 +882,25 @@ async function runGroup4(port, baseUrl) {
         timeout: 3000,
         label: 'view=archives',
       });
+      await page.eval(`(() => {
+        const inp = document.getElementById('cyber-reader-search');
+        if (inp) { inp.value = '边界'; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      })()`);
+      await sleep(120);
       const archives = await page.eval(`(() => ({
         count: document.querySelectorAll('#cyber-note-list li').length,
         notes: document.querySelectorAll('.cyber-note-item').length,
         readerLength: document.getElementById('cyber-reader-body')?.textContent.trim().length || 0,
+        tocLinks: document.querySelectorAll('#cyber-reader-toc a, #cyber-reader-toc button').length,
+        matchText: document.getElementById('cyber-reader-match-count')?.textContent?.trim() || '',
+        bannerSrc: document.querySelector('.cyber-archive-banner img')?.getAttribute('src') || '',
       }))()`);
       assert(archives.count === 9, `expected 9 archive list items, got ${archives.count}`);
       assert(archives.notes === 9, `expected 9 .cyber-note-item, got ${archives.notes}`);
       assert(archives.readerLength > 0, 'archive reader body is empty');
+      assert(archives.tocLinks >= 3, `expected >=3 TOC links, got ${archives.tocLinks}`);
+      assert(/\d+\s*\/\s*\d+/.test(archives.matchText) && !archives.matchText.startsWith('0 / 0'), `expected highlight hits for 边界, got "${archives.matchText}"`);
+      assert(archives.bannerSrc.includes('vignette-archives-'), `expected archive banner webp, got "${archives.bannerSrc}"`);
 
       await page.eval(`window.CyberShell.inspectCartridge(1)`);
       await waitFor(page, `window.CyberShell.state().activeCartridge === 1`, {
@@ -906,6 +920,20 @@ async function runGroup4(port, baseUrl) {
       const arNodes = await page.eval(`document.querySelectorAll('#cyber-ar-layer .cyber-ar-node').length`);
       assert(arNodes > 0, 'no #cyber-ar-layer .cyber-ar-node rendered');
 
+      // 05 LAB: Radio -> Tactics -> 4-Layer Dissection Workbench
+      await page.eval(`window.CyberShell.openLabTab('radio')`);
+      await waitFor(page, `window.CyberShell.state().view === 'lab'`, { timeout: 3000, label: 'view=lab' });
+      const labTabs = await page.eval(`document.querySelectorAll('[data-view="lab"] [role="tab"]').length`);
+      assert(labTabs === 3, `expected 3 LAB tabs, got ${labTabs}`);
+      await page.eval(`window.CyberShell.openLabTab('tactics')`);
+      await sleep(120);
+      const tacticsCanvas = await page.eval(`Boolean(document.querySelector('[data-view="lab"] canvas'))`);
+      assert(tacticsCanvas, 'tactics Canvas2D missing');
+      await page.eval(`window.CyberShell.openLabTab('dissect')`);
+      await sleep(120);
+      const dissectReady = await page.eval(`document.querySelectorAll('[data-view="lab"] textarea').length >= 4`);
+      assert(dissectReady, '4-layer dissection inputs missing');
+
       const wc = await page.eval(`(() => {
         let count = 0;
         const samples = [];
@@ -922,7 +950,7 @@ async function runGroup4(port, baseUrl) {
         wc.count === 0,
         `expected 0 persistent will-change elements, got ${wc.count}: ${wc.samples.join(', ')}`
       );
-      return `profile ascii=true, archives=${archives.count} notes reader=${archives.readerLength} chars, hardware cartridge=1, orbital arNodes=${arNodes}, will-change=0`;
+      return `profile specimen+ascii OK, archives TOC=${archives.tocLinks} hits=${archives.matchText}, lab=${labTabs} tabs, orbital arNodes=${arNodes}, will-change=0`;
     });
 
     await runTest('4', '4.3', '赛博命令行执行、刷新持久化与无损切回静谧花园', async () => {
@@ -942,6 +970,13 @@ async function runGroup4(port, baseUrl) {
       await waitFor(page, `window.CyberShell.state().view === 'archives'`, {
         timeout: 3000,
         label: 'CyberTerminal open notes -> view=archives',
+      });
+
+      const labCmd = await page.eval(`window.CyberTerminal.execute('tactics')`);
+      assert(labCmd?.ok === true, `execute('tactics') failed: ${JSON.stringify(labCmd)}`);
+      await waitFor(page, `window.CyberShell.state().view === 'lab'`, {
+        timeout: 3000,
+        label: 'CyberTerminal tactics -> view=lab',
       });
 
       const paletteOpened = await page.eval(`(() => {
@@ -968,12 +1003,15 @@ async function runGroup4(port, baseUrl) {
           dormant: root.classList.contains('garden-dormant'),
           cyberHidden: cyber ? cyber.hidden : null,
           cyberActive: window.CyberShell?.state?.().active,
+          cursorActive: window.CyberCursorFX?.state?.().active ?? false,
+          cursorLoop: window.CyberCursorFX?.state?.().loopActive ?? false,
           gardenDisplay: garden ? getComputedStyle(garden).display : null,
         };
       })()`);
       assert(back.dormant === false, 'garden-dormant still present after switching back to garden');
       assert(back.cyberHidden === true, '#cyber-shell not hidden after switching back to garden');
       assert(back.cyberActive === false, `expected CyberShell.state().active=false, got ${JSON.stringify(back.cyberActive)}`);
+      assert(back.cursorActive === false && back.cursorLoop === false, `CyberCursorFX did not hibernate: ${JSON.stringify(back)}`);
       assert(
         back.gardenDisplay !== 'none',
         `expected #garden-shell display !== none, got ${JSON.stringify(back.gardenDisplay)}`
@@ -1094,19 +1132,29 @@ async function runGroup5(port, baseUrl) {
       return `file:// ready, drawCalls=${perf.drawCalls}, triangles=${perf.triangles}, pageErrors=0`;
     });
 
-    await runTest('5', '5.2', 'HTTP 1440×900 机位切换、坐下看屏、切屏手稿、夜雨开关与零 will-change', async () => {
+    await runTest('5', '5.2', 'HTTP 1440×900 六机位（含 06 露台）、坐下看屏、HDR/夜雨开关与 DrawCalls < 260', async () => {
       harvestErrors();
       await page.goto(`${baseUrl}/cyber-room.html`);
       await waitRoomReady('HTTP cyber-room __cyberRoomDebug ready');
       await sleep(400);
 
-      for (const station of [1, 2, 3, 0]) {
+      let peakCalls = 0;
+      for (const station of [1, 2, 3, 5, 0]) {
         await page.eval(`document.querySelector('button[data-station="${station}"]').click()`);
         await waitFor(page, `window.__cyberRoomDebug.state().station === ${station}`, {
           timeout: 3000,
           label: `station=${station}`,
         });
+        await sleep(160);
+        const dc = await page.eval(`window.__cyberRoomDebug.perf().drawCalls`);
+        if (dc > peakCalls) peakCalls = dc;
       }
+      assert(peakCalls > 20 && peakCalls < 260, `expected 20 < peakCalls < 260, got ${peakCalls}`);
+
+      await page.eval(`document.getElementById('cr-btn-hdr').click()`);
+      await waitFor(page, `window.__cyberRoomDebug.state().hdrEnabled === false`, { timeout: 3000, label: 'hdr off' });
+      await page.eval(`document.getElementById('cr-btn-hdr').click()`);
+      await waitFor(page, `window.__cyberRoomDebug.state().hdrEnabled === true`, { timeout: 3000, label: 'hdr on' });
 
       await page.eval(`document.getElementById('cr-btn-sit').click()`);
       await waitFor(page, `window.__cyberRoomDebug.state().sitMode === true`, {
@@ -1146,10 +1194,10 @@ async function runGroup5(port, baseUrl) {
         wc.count === 0,
         `expected 0 persistent will-change elements, got ${wc.count}: ${wc.samples.join(', ')}`
       );
-      return `stations 1→2→3→0, sitMode=true, essay ${essayBefore}→${essayAfter}, rain ${rainBefore}→${rainAfter}, will-change=0`;
+      return `stations 1→2→3→5→0 (peakCalls=${peakCalls}<260), hdr toggle OK, sitMode=true, essay ${essayBefore}→${essayAfter}, rain ${rainBefore}→${rainAfter}, will-change=0`;
     });
 
-    await runTest('5', '5.3', '3D 空间检视卡、5 站点雷达小图与古今双境互链', async () => {
+    await runTest('5', '5.3', '3D 空间检视卡、6 站点北延露台雷达图与古今双境互链', async () => {
       await page.eval(`window.__cyberRoomDebug.selectObject('terminal')`);
       await waitFor(
         page,
@@ -1175,8 +1223,8 @@ async function runGroup5(port, baseUrl) {
         pavilion: Boolean(document.querySelector('a[href="./pavilion.html"]')),
         home: Boolean(document.querySelector('a[href="./index.html"]')),
       }))()`);
-      assert(info.landmarks === 5, `expected 5 radar landmarks, got ${info.landmarks}`);
-      assert(info.ringCircles === 5, `expected 5 #cr-map-landmarks station circles, got ${info.ringCircles} (total circles=${info.circles})`);
+      assert(info.landmarks === 6, `expected 6 radar landmarks (incl. 06 balcony), got ${info.landmarks}`);
+      assert(info.ringCircles === 6, `expected 6 #cr-map-landmarks station circles, got ${info.ringCircles} (total circles=${info.circles})`);
       assert(info.pavilion, 'missing link to ./pavilion.html');
       assert(info.home, 'missing link to ./index.html');
       return `inspector title="${title}" closed; radar landmarks=${info.landmarks} circles=${info.circles}; links ./pavilion.html + ./index.html`;

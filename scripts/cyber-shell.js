@@ -5,13 +5,14 @@
 (function () {
   'use strict';
 
-  const VIEWS = ['override', 'profile', 'archives', 'hardware', 'orbital'];
+  const VIEWS = ['override', 'profile', 'archives', 'hardware', 'orbital', 'lab'];
   const VIEW_META = {
     override: { index: '00', label: '总控', en: 'OVERRIDE', beam: 0.24 },
     profile: { index: '01', label: '档案', en: 'PROFILE', beam: -0.26 },
     archives: { index: '02', label: '手稿', en: 'ARCHIVES', beam: 0.06 },
     hardware: { index: '03', label: '器物', en: 'HARDWARE', beam: 0.34 },
     orbital: { index: '04', label: '星图', en: 'ORBITAL', beam: -0.12 },
+    lab: { index: '05', label: '实验', en: 'LAB', beam: 0.18 },
   };
   const VIEW_ALIASES = {
     override: 'override',
@@ -20,6 +21,10 @@
     notes: 'archives',
     hardware: 'hardware',
     orbital: 'orbital',
+    lab: 'lab',
+    radio: 'lab',
+    tactics: 'lab',
+    dissect: 'lab',
   };
   const SCAN_MS = 360;
   const reducedMotion = window.matchMedia
@@ -57,6 +62,9 @@
   let core = null;
   let globe = null;
   let cartridges = null;
+
+  let labDeck = null;
+  let archiveTools = null;
 
   let refs = {};
 
@@ -269,6 +277,12 @@
         index: '04 // ORBITAL',
         title: '3D 星图球',
         desc: '粒子知识星座 · 空间 AR 坐标与年份站',
+      },
+      {
+        view: 'lab',
+        index: '05 // LAB',
+        title: '实验工作台',
+        desc: '深夜电台 · 曼城战术板 · 四层解剖工作台',
       },
     ];
     cards.forEach((card) => {
@@ -487,13 +501,12 @@
       copyStatus,
     ]);
 
-    /* Right side: ASCII dither ink hover plate + meta spec list */
-    const specimen = (theme.hero && theme.hero.specimen) || {};
-    const specimenSrc = specimen.src || './assets/garden-specimen.webp';
+    /* Right side: ASCII dither ink hover plate + meta spec list (Nano Banana NB-06 specimen) */
+    const specimenSrc = './assets/cyber/cyber-specimen.webp';
     const baseImg = el('img', {
       class: 'cyber-ascii-base',
       src: specimenSrc,
-      alt: specimen.alt || '暗调光学玻璃棱镜与黑松苔藓盆景静物标本',
+      alt: '新京都暗调光学玻璃棱镜与微缩黑松坐标标本',
       width: '960',
       height: '960',
       loading: 'lazy',
@@ -733,6 +746,30 @@
       class: 'cyber-frame cyber-brackets cyber-archive-reader span-8',
     });
 
+    const readerBannerImg = el('img', {
+      class: 'cyber-archive-banner-img',
+      id: 'cyber-reader-banner-img',
+      src: './assets/cyber/vignette-archives-thought.webp',
+      alt: '',
+      width: '960',
+      height: '420',
+      loading: 'lazy',
+      decoding: 'async',
+    });
+    const readerBannerCode = el('span', {
+      class: 'cyber-archive-banner-code',
+      id: 'cyber-reader-banner-code',
+      text: 'ARCHIVE // VISUAL BANNER',
+    });
+    const readerBanner = el('div', {
+      class: 'cyber-archive-banner',
+      id: 'cyber-reader-banner',
+    }, [
+      readerBannerImg,
+      el('span', { class: 'cyber-archive-banner-shade', 'aria-hidden': 'true' }),
+      readerBannerCode,
+    ]);
+
     const readerMeta = el('div', { class: 'cyber-reader-meta' });
     const readerCode = el('span', {
       class: 'cyber-note-code cyber-reader-id',
@@ -789,6 +826,67 @@
     const readProgress = el('span', { id: 'cyber-read-progress' });
     readTrack.appendChild(readProgress);
 
+    const readerSearch = el('input', {
+      id: 'cyber-reader-search',
+      class: 'cyber-reader-search-input',
+      type: 'search',
+      placeholder: 'SEARCH // 正文内搜索高亮',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': '在正文内搜索并高亮关键词',
+    });
+    const readerMatchCount = el('span', {
+      id: 'cyber-reader-match-count',
+      class: 'cyber-reader-match-count',
+      role: 'status',
+      'aria-live': 'polite',
+      text: '00 / 00',
+    });
+    const readerMatchPrev = el('button', {
+      type: 'button',
+      id: 'cyber-reader-match-prev',
+      class: 'cyber-btn cyber-reader-match-btn',
+      'aria-label': '上一处命中',
+      disabled: true,
+    }, '↑');
+    const readerMatchNext = el('button', {
+      type: 'button',
+      id: 'cyber-reader-match-next',
+      class: 'cyber-btn cyber-reader-match-btn',
+      'aria-label': '下一处命中',
+      disabled: true,
+    }, '↓');
+    const readerSearchRow = el('div', {
+      class: 'cyber-reader-search-row',
+      role: 'search',
+    }, [
+      readerSearch,
+      readerMatchCount,
+      readerMatchPrev,
+      readerMatchNext,
+    ]);
+    const readerTelemetry = el('div', {
+      id: 'cyber-reader-telemetry',
+      class: 'cyber-reader-telemetry',
+      'aria-label': '阅读遥测',
+    });
+    const readerTools = el('div', { class: 'cyber-reader-tools' }, [
+      readerSearchRow,
+      readerTelemetry,
+    ]);
+
+    const readerTocMobileNav = el('nav', {
+      id: 'cyber-reader-toc-mobile',
+      class: 'cyber-reader-toc-mobile-nav',
+      'aria-label': '移动端章节大纲',
+    });
+    const readerTocMobile = el('details', {
+      class: 'cyber-reader-toc-mobile',
+    }, [
+      el('summary', { text: '章节大纲 TOC' }),
+      readerTocMobileNav,
+    ]);
+
     const readerBody = el('div', {
       class: 'cyber-reader-body',
       id: 'cyber-reader-body',
@@ -797,15 +895,28 @@
     });
     readerBody.addEventListener('scroll', updateReadProgress, { passive: true });
 
+    const readerToc = el('aside', {
+      class: 'cyber-reader-toc',
+      id: 'cyber-reader-toc',
+      'aria-label': '章节大纲',
+    });
+    const readerLayout = el('div', { class: 'cyber-reader-layout' }, [
+      readerBody,
+      readerToc,
+    ]);
+
     const linksBar = el('div', {
       class: 'cyber-links-bar',
       id: 'cyber-reader-links',
     });
 
     readerFrame.appendChild(frameHead('DECODE', 'TERMINAL READER', 'UTF-8 // 结构化解码'));
+    readerFrame.appendChild(readerBanner);
     readerFrame.appendChild(readerMeta);
     readerFrame.appendChild(readTrack);
-    readerFrame.appendChild(readerBody);
+    readerFrame.appendChild(readerTools);
+    readerFrame.appendChild(readerTocMobile);
+    readerFrame.appendChild(readerLayout);
     readerFrame.appendChild(linksBar);
 
     grid.appendChild(indexFrame);
@@ -830,6 +941,18 @@
     refs.readTrack = readTrack;
     refs.readProgress = readProgress;
     refs.linksBar = linksBar;
+    refs.readerBanner = readerBanner;
+    refs.readerBannerImg = readerBannerImg;
+    refs.readerBannerCode = readerBannerCode;
+    refs.readerSearch = readerSearch;
+    refs.readerMatchCount = readerMatchCount;
+    refs.readerMatchPrev = readerMatchPrev;
+    refs.readerMatchNext = readerMatchNext;
+    refs.readerTelemetry = readerTelemetry;
+    refs.readerToc = readerToc;
+    refs.readerTocMobile = readerTocMobile;
+    refs.readerTocMobileNav = readerTocMobileNav;
+    refs.readerLayout = readerLayout;
 
     if (!activeNoteId || !noteIndexById.has(activeNoteId)) {
       activeNoteId = notes.length ? notes[0].id : null;
@@ -885,11 +1008,39 @@
     const pct = Math.round(ratio * 1000) / 10;
     if (refs.readProgress) refs.readProgress.style.setProperty('--read-progress', pct.toFixed(1) + '%');
     if (refs.readTrack) refs.readTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+    if (archiveTools && typeof archiveTools.updateScroll === 'function') {
+      archiveTools.updateScroll(ratio);
+    }
+  }
+
+  function archiveBannerSrc(note) {
+    const haystack = [
+      note && note.id,
+      note && note.shortTitle,
+      note && note.title,
+      arr(note && note.tags).join(' '),
+    ].join(' ').toLowerCase();
+    /* 思辨 / 人际 / AI -> thought; 琴声 / Persona / 足球 -> night */
+    if (/\bpersona\b|guitar|吉他|琴|p\s*系列|\bost\b|曼城|mancity|足球|绿茵|夜赛|\bpitch\b/.test(haystack)) {
+      return './assets/cyber/vignette-archives-night.webp';
+    }
+    return './assets/cyber/vignette-archives-thought.webp';
   }
 
   function renderReader(note, index) {
     if (!note || !refs.readerBody) return;
     if (refs.readerCode) refs.readerCode.textContent = noteCode(index);
+    if (refs.readerBannerImg) {
+      const bannerSrc = archiveBannerSrc(note);
+      if (refs.readerBannerImg.getAttribute('src') !== bannerSrc) {
+        refs.readerBannerImg.setAttribute('src', bannerSrc);
+      }
+      refs.readerBannerImg.alt = (note.shortTitle || note.title || '手稿') + ' 视觉横幅';
+    }
+    if (refs.readerBannerCode) {
+      refs.readerBannerCode.textContent =
+        noteCode(index) + ' // ' + (note.stageLabel || note.stage || 'ARCHIVE') + ' // UTF-8';
+    }
     if (refs.readerStage) refs.readerStage.textContent = note.stageLabel || note.stage || '';
     if (refs.readerDate) refs.readerDate.textContent = note.date || '';
     if (refs.readerTime) refs.readerTime.textContent = note.readTime || '';
@@ -966,6 +1117,25 @@
     }
 
     body.scrollTop = 0;
+    if (archiveTools && typeof archiveTools.mountReader === 'function') {
+      archiveTools.mountReader({
+        bodyEl: body,
+        tocEl: refs.readerToc,
+        mobileTocEl: refs.readerTocMobileNav,
+        searchInput: refs.readerSearch,
+        matchCountEl: refs.readerMatchCount,
+        prevMatchBtn: refs.readerMatchPrev,
+        nextMatchBtn: refs.readerMatchNext,
+        telemetryEl: refs.readerTelemetry,
+      });
+      if (refs.readerTocMobileNav) {
+        const nested = refs.readerTocMobileNav.querySelector('details');
+        if (nested) {
+          nested.open = true;
+          nested.classList.add('cyber-toc-nested');
+        }
+      }
+    }
     updateReadProgress();
   }
 
@@ -1457,6 +1627,53 @@
   }
 
   /* ------------------------------------------------------------------------
+     05 · LAB (radio / tactics / dissect workbench)
+     ------------------------------------------------------------------------ */
+  function buildLab(theme, main) {
+    const section = el('section', {
+      class: 'cyber-view',
+      dataset: { view: 'lab' },
+      hidden: true,
+      'aria-label': '05 实验 LAB',
+    });
+    const frame = el('div', {
+      class: 'cyber-frame cyber-brackets cyber-lab-frame',
+    });
+    const labHost = el('div', {
+      class: 'cyber-lab-host',
+      id: 'cyber-lab-host',
+    });
+    frame.appendChild(frameHead('05', 'LAB // 实验工作台', 'RADIO · TACTICS · DISSECT'));
+    frame.appendChild(labHost);
+    section.appendChild(frame);
+    main.appendChild(section);
+    refs.labHost = labHost;
+  }
+
+  function decorateLabDeck(hostEl) {
+    if (!hostEl) return;
+    const add = (selector, className) => {
+      const node = hostEl.querySelector(selector);
+      if (node) node.classList.add(className);
+    };
+    add('.cw-tabs', 'cyber-lab-tablist');
+    add('.cw-panel[data-panel="radio"]', 'cyber-lab-radio');
+    add('.cw-panel[data-panel="tactics"]', 'cyber-lab-tactics');
+    add('.cw-panel[data-panel="dissect"]', 'cyber-lab-dissect');
+    add('.cw-radio-stage', 'cyber-lab-stage');
+    add('.cw-vinyl', 'cyber-lab-vinyl');
+    add('.cw-spectrum-wrap', 'cyber-lab-spectrum');
+    add('.cw-channel-list', 'cyber-lab-channels');
+    add('.cw-tactic-scenarios', 'cyber-lab-scenarios');
+    add('.cw-tactic-stage', 'cyber-lab-tactic-stage');
+    add('.cw-tactic-controls', 'cyber-lab-script-bar');
+    add('.cw-player-cards', 'cyber-lab-players');
+    add('.cw-precheck', 'cyber-lab-precheck');
+    add('.cw-case-row', 'cyber-lab-cases');
+    add('.cw-dissect-grid', 'cyber-lab-layers');
+  }
+
+  /* ------------------------------------------------------------------------
      Topbar & rail
      ------------------------------------------------------------------------ */
   function buildTopbar(theme, hostEl) {
@@ -1777,6 +1994,7 @@
     if (core && typeof core.pause === 'function') core.pause();
     if (globe && typeof globe.pause === 'function') globe.pause();
     if (cartridges && typeof cartridges.pause === 'function') cartridges.pause();
+    if (labDeck && typeof labDeck.pause === 'function') labDeck.pause();
   }
 
   function syncEngines(name) {
@@ -1805,6 +2023,12 @@
     } else if (globe && typeof globe.pause === 'function') {
       globe.pause();
     }
+
+    if (name === 'lab') {
+      if (labDeck && typeof labDeck.activate === 'function') labDeck.activate();
+    } else if (labDeck && typeof labDeck.pause === 'function') {
+      labDeck.pause();
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1829,6 +2053,9 @@
     if (bg && typeof bg.setBeamOffset === 'function') {
       bg.setBeamOffset((VIEW_META[next] && VIEW_META[next].beam) || 0.24);
     }
+    if (!options.initial && window.CyberTerminal && typeof window.CyberTerminal.closeDrawer === 'function') {
+      window.CyberTerminal.closeDrawer();
+    }
     if (!options.initial && options.scan !== false) triggerScanVeil();
     syncEngines(next);
     if (!options.initial && options.scroll !== false) {
@@ -1843,6 +2070,9 @@
     if (!mounted) mount();
     if (active) return state();
     active = true;
+    if (window.CyberCursorFX && typeof window.CyberCursorFX.setActive === 'function') {
+      window.CyberCursorFX.setActive(true);
+    }
     startClock();
     syncMotionButton();
     syncAudioEq();
@@ -1851,6 +2081,11 @@
   }
 
   function hibernate() {
+    if (window.CyberCursorFX && typeof window.CyberCursorFX.setActive === 'function') {
+      window.CyberCursorFX.setActive(false);
+    }
+    if (labDeck && typeof labDeck.hibernate === 'function') labDeck.hibernate();
+    if (archiveTools && typeof archiveTools.clear === 'function') archiveTools.clear();
     if (!mounted) {
       active = false;
       stopClock();
@@ -1919,6 +2154,21 @@
     if (view !== 'orbital') openView('orbital');
     applyStation(target, true);
     return true;
+  }
+
+  function openLabTab(tabId) {
+    const id = String(tabId == null ? '' : tabId).toLowerCase();
+    if (id !== 'radio' && id !== 'tactics' && id !== 'dissect') return false;
+    if (!mounted) mount();
+    if (!active) activate();
+    if (view !== 'lab') openView('lab');
+    else {
+      applyView('lab', { scan: false, scroll: false });
+    }
+    const switched = labDeck && typeof labDeck.setTab === 'function'
+      ? labDeck.setTab(id)
+      : false;
+    return switched !== false;
   }
 
   function replayScan() {
@@ -2000,6 +2250,7 @@
     buildArchives(cfg, main);
     buildHardware(cfg, main);
     buildOrbital(cfg, main);
+    buildLab(cfg, main);
 
     host.appendChild(bgCanvas);
     host.appendChild(scanVeil);
@@ -2034,6 +2285,20 @@
       })
       : null;
 
+    archiveTools = window.CyberWidgets && typeof window.CyberWidgets.createArchiveTools === 'function'
+      ? window.CyberWidgets.createArchiveTools()
+      : null;
+    labDeck = window.CyberWidgets && typeof window.CyberWidgets.createLabDeck === 'function'
+      ? window.CyberWidgets.createLabDeck(refs.labHost, {
+        cfg: cfg,
+        notes: notes,
+        openNote: openNote,
+        openView: openView,
+        isMotionPaused: isMotionPaused,
+      })
+      : null;
+    if (labDeck) decorateLabDeck(refs.labHost);
+
     applyView('override', { initial: true, skipScroll: true });
 
     if (notes.length) {
@@ -2056,6 +2321,10 @@
     syncMotionButton();
     syncAudioEq();
 
+    if (window.CyberCursorFX && typeof window.CyberCursorFX.mount === 'function') {
+      window.CyberCursorFX.mount(host);
+    }
+
     if (window.CyberTerminal && typeof window.CyberTerminal.init === 'function') {
       window.CyberTerminal.init(api);
     }
@@ -2068,6 +2337,7 @@
     openNote: openNote,
     inspectCartridge: inspectCartridge,
     focusStation: focusStation,
+    openLabTab: openLabTab,
     replayScan: replayScan,
     state: state,
   };

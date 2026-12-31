@@ -79,4 +79,16 @@
 - **独立 3D 赛博房间 `cyber-room.html`（古今双境）**：基于本地 Three.js r188 构建 `4.6m × 2.9m × 4.2m` 米制赛博工作室（冷电青百叶夜雨窗 + 14 秒循环高架列车同步桌面掠射高光 + 实时渲染 9 篇个人随笔的多屏代码桌 + 复古主机 P3/P5 卡带架 + 云杉木吉他角 + 遮挡感知 Raycaster），配套 4 簇透明交互玻璃 HUD、3 地标校准平面雷达小图与世界锚定自动避障检视卡，并与京都茶阁 `pavilion.html` 双向直连。
 - **25 项全量自动化回归与部署闭环（`qa/smoke.mjs` Group 1–5 / `.github/workflows/deploy-pages.yml`）**：升级 Group 4 覆盖双壳懒加载/命令行切回/390px 移动端，新增 Group 5 覆盖 `cyber-room.html` `file://` 与 HTTP 全交互，同步纳入 GitHub Pages 打包与缓存戳列表。
 
+### 12. v2.2 Nano Banana 先生图再建模、写实新京都雨夜 3D 与 `#cyber-shell` 内容深扩 (`2026-12-31`)
+- **Nano Banana 双步审图与轻量化资产管线（`assets/cyber/*.webp` / `data/cyber-local-images.js`）**：严格按「先出图审定 → 拆解毫米级建模规格 → 程序化建模」闭环生成 8 张暗调电青/琥珀概念图与全景图，将 4 张运行时图像压制为 WebP（总计仅 **272 KB**），并生成仅限 `file://` 离线按需加载的 WebGL 防跨域图包（线上 GitHub Pages 0 额外开销）。
+- **赛博房间写实渲染升级与 `06 露台俯瞰新京都`（`cyber-room-post.js` / `cyber-room-kyoto.js` / `cyber-room-models-*.js`）**：
+  - 将单体房间拆分为 `window.CyberRoomParts` 单一渲染器+单 rAF 模块化架构，新增 `HalfFloat` 4× MSAA HDR 后处理、双通道镜头雨滴折射（`drop-field` + `refract`，按机位与垂直区间精准防遮屏）与窗棂体积光束；
+  - 依据 NB-01..NB-05 毫米级重建室外经典雨夜新京都（悬挑湿木露台 `06 露台` 360° 环视、12 栋实例化黑瓦町家、鸭川雨面着色器反光、八坂五重塔剪影、5 块汉字霓虹灯牌、远景高架磁浮列车与曲面全景幕）、65% 实例化机械键盘/外露弹簧折臂台灯/新京都案头三器（黑松全息盆景、靛蓝暖帘、曼城全息沙盘）、翻盖百叶复古主机与 48 金脚卡带、单缺角 20 品电木吉他与双暖琥珀真空管音箱；
+  - 经三轮实机视觉对照精修，视觉终评达 **9.0 / 10**，全场景峰值仅 **146 DrawCalls**（远低于 `< 260` 预算），并固化 `qa/room-scorecard.mjs`（8/8 PASS）。
+- **主站 `#cyber-shell` 全 5 项新内容扩展（`cyber-widgets.js` / `cyber-cursor-fx.js` / `cyber-shell.js` / `cyber-terminal.js`）**：
+  - 新增第 6 工作区 **`05 LAB / 实验`**（390px 移动底栏 6 格等分零溢出），内置三大 Canvas 2D / SVG 交互工作台：**深夜电台**（P3/P5/木吉他/新京都夜雨 4 轨 Web Audio 合成 + SVG 虚拟黑胶 + `GardenAudio.getAnalyser()` 32 柱实时频谱）、**曼城赛博战术板**（3 套瓜式传控与德布劳内/哈兰德/多库传跑轨迹模拟）、**个人思维四层解剖交互工作台**（前置检查 + 事实/逻辑/情绪/边界四层诊断 + 3 真实手稿案例 + 本机 `sessionStorage` 草稿）；
+  - 升级 `02 ARCHIVES` 阅读器（Nano Banana 主题分类横幅 + 桌面右栏/移动抽屉章节大纲 TOC Scrollspy + `CSS.highlights` 零 DOM 抖动检索高亮与 `<mark>` 回退 + 实时字数/时长/分片遥测）并替换 `01 PROFILE` 专属光学玻璃黑松标本图；
+  - 新增细指针受控光标流体涟漪与半调激光拖尾层（`cyber-cursor-fx.js`，静止自动休眠、切回花园瞬间停帧），扩展终端命令 `open lab / radio / tactics / dissect`，默认东方花园维持 **`9.27 / 10`** 零回归，全量 `qa/smoke.mjs` **25 / 25 PASS**。
+
+
 
