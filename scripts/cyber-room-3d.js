@@ -36,7 +36,7 @@
 
   const scene = new T.Scene();
   scene.background = new T.Color(0x030814);
-  scene.fog = new T.FogExp2(0x254576, 0.0125);
+  scene.fog = new T.FogExp2(0x305581, 0.0135);
 
   const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.04, 210);
   const envRT = craft.createRoomEnv(T, renderer);
@@ -163,8 +163,8 @@
 
   // Dynamic Camera Stations (01..05 indoor + 06 North Sky Balcony registered by kyoto module)
   const STATIONS = [
-    { id: 'threshold', label: '01', pos: new T.Vector3(0, 1.21, 1.72), target: new T.Vector3(0, 1.12, -2.1), mapXY: worldToMap(0, 1.72), rainBias: 0, rayStrength: 0 },
-    { id: 'desk', label: '02', pos: new T.Vector3(-0.18, 1.39, 0.61), target: new T.Vector3(-1.44, 1.02, -0.71), mapXY: worldToMap(-1.66, -0.49), rainBias: 0, rayStrength: 0 },
+    { id: 'threshold', label: '01', pos: new T.Vector3(0, 1.245, 1.72), target: new T.Vector3(0, 1.10, -2.1), mapXY: worldToMap(0, 1.72), rainBias: 0, rayStrength: 0 },
+    { id: 'desk', label: '02', pos: new T.Vector3(-0.13, 1.55, -.05), target: new T.Vector3(-1.44, 1.00, -1.05), mapXY: worldToMap(-1.66, -0.49), rainBias: 0, rayStrength: 0 },
     { id: 'console', label: '03', pos: new T.Vector3(0.27, 1.36, 0.04), target: new T.Vector3(2.06, 1.24, 0.34), mapXY: worldToMap(2.06, 0.34), rainBias: 0, rayStrength: 0 },
     { id: 'guitar', label: '04', pos: new T.Vector3(0.23, 0.92, 0.48), target: new T.Vector3(1.53, 0.63, -1.03), mapXY: worldToMap(1.43, -1.12), rainBias: 0, rayStrength: 0 },
     { id: 'window', label: '05', pos: new T.Vector3(-0.12, 1.44, -1.38), target: new T.Vector3(0.18, 1.20, -7), mapXY: worldToMap(0, -1.86), rainBias: 0.18, rayStrength: 0 },
@@ -229,7 +229,7 @@
   serviceTubeLight.position.set(-1.96, 1.82, 0.15);
   scene.add(serviceTubeLight);
 
-  const deskLampLight = new T.PointLight(0xffad54, 2.5, 2.1, 1.65);
+  const deskLampLight = new T.PointLight(0xffad54, 3.5, 1.62, 1.88);
   deskLampLight.position.set(-1.05, 1.23, -1.43);
   scene.add(deskLampLight);
 
@@ -241,8 +241,8 @@
   consoleWarmWash.position.set(1.55, 1.12, 0.29);
   scene.add(consoleWarmWash);
 
-  const guitarAccentLight = new T.PointLight(0xffbd79, 1.35, 2.4, 1.6);
-  guitarAccentLight.position.set(1.35, 1.22, -0.53);
+  const guitarAccentLight = new T.PointLight(0xffa04b, 1.68, 2.4, 1.6);
+  guitarAccentLight.position.set(1.96, 1.01, -1.24);
   scene.add(guitarAccentLight);
 
   const trainLight = new T.PointLight(0x3cf2e6, 2.2, 11.0, 1.45);
@@ -289,14 +289,14 @@
 
   const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
 
-  ['tokyo', 'ring', 'spire', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
+  ['tokyo', 'ring', 'spire', 'crown', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
     if (typeof parts[name] !== 'function') {
       console.error('[CyberRoom] Missing part', name);
     } else {
       try {
         const first = scene.children.length;
         const res = parts[name](ctx);
-        if (name === 'spire' || name === 'ring') {
+        if (name === 'spire' || name === 'ring' || name === 'crown') {
           scene.children.slice(first).forEach(group => group.traverse(obj => obj.layers.enable(1)));
         }
         if (res) moduleHooks.push(res);
@@ -361,8 +361,8 @@
   function frameTerminal() {
     // Pull back along the panel normal until the full manuscript fits a portrait viewport.
     const distance = Math.max(1.06, .545 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
-    goalTarget.set(-1.57, 1.09, -.87);
-    goalPos.set(goalTarget.x + .887 * distance, 1.15, goalTarget.z + .462 * distance);
+    goalTarget.set(-1.44, 1.09, -1.146);
+    goalPos.set(goalTarget.x + .8305 * distance, 1.15, goalTarget.z + .557 * distance);
   }
 
   function toggleSit() {
@@ -546,7 +546,7 @@
     const nearWindow = Math.exp(-Math.pow((trainX + 1.2) / 2.9, 2));
     sharedState.trainNearWindow = nearWindow;
     trainLight.intensity = 0.05 + nearWindow * 0.54;
-    windowLight.intensity = 1.10 + nearWindow * 0.33;
+    windowLight.intensity = .84 + nearWindow * .22;
 
     // Subtle single unstable circuit dip on rear amber service tube (MengTo rendering.md)
     const dip = Math.sin(clock * 1.9) * Math.sin(clock * 7.3) > 0.965 ? 0.86 : 1.0;

@@ -50,7 +50,7 @@
 
     // ── Materials ───────────────────────────────────────────────────────────
     const shelfMat = P('rack-brushed-shelf', () => new T.MeshStandardMaterial({
-      map: TX('spruce-wood', (t, c) => c.makeSpruceWoodTexture(t)), color: 0xb66b42, roughness: 0.42,
+      map: ctx.walnut, color: 0xe7c6a5, roughness: 0.42,
     }));
     const steelMat = P('dark-steel', () => new T.MeshStandardMaterial({
       color: 0x1d293a, roughness: 0.38, metalness: 0.62,

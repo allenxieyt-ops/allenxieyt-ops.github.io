@@ -24,11 +24,10 @@
     const TX = (key, factory) => ctx.textures.get(key, factory);
 
     // ── Textures (cached, shared with orchestrator pre-seeded maps) ──
-    const fabricTex = TX('fabric', (t, c) => c.makeFabricTexture(t));
     const woodTex = TX('spruce-wood', (t, c) => c.makeSpruceWoodTexture(t));
     const metalRough = TX('brushed-metal-rough', (t, c) => c.makeBrushedMetalRoughness(t));
     const braidTex = TX('desk-braid-cloth', () => {
-      const t = fabricTex.clone();
+      const t = TX('fabric', (t,c)=>c.makeFabricTexture(t)).clone();
       t.wrapS = T.RepeatWrapping;
       t.wrapT = T.RepeatWrapping;
       t.repeat.set(4, 1);
@@ -45,9 +44,7 @@
     const darkSteel = P('dark-steel', () => new T.MeshStandardMaterial({
       color: 0x1d293a, roughness: 0.38, metalness: 0.62,
     }));
-    const fabric = P('fabric', () => new T.MeshStandardMaterial({
-      map: fabricTex, color: 0x263345, roughness: 0.88, metalness: 0.04,
-    }));
+
     const cyanEmissive = P('cyan-emissive', () => new T.MeshBasicMaterial({ color: 0x3cf2e6 }));
     const amberEmissive = P('amber-emissive', () => new T.MeshBasicMaterial({ color: 0xffaa2c }));
 
@@ -82,12 +79,6 @@
     }));
     const matteCharcoalMat = P('desk-matte-charcoal', () => new T.MeshStandardMaterial({
       color: 0x12151c, roughness: 0.72, metalness: 0.20,
-    }));
-    const chairFabricMat = P('desk-chair-fabric', () => new T.MeshStandardMaterial({
-      map: fabricTex, color: 0x263345, roughness: 0.88, metalness: 0.04, side: T.DoubleSide,
-    }));
-    const casterMat = P('desk-caster-rubber', () => new T.MeshStandardMaterial({
-      color: 0x080a0e, roughness: 0.86, metalness: 0.06,
     }));
     const smokedGlassMat = P('desk-smoked-glass', () => new T.MeshPhysicalMaterial({
       color: 0x0a1219, roughness: 0.10, metalness: 0.18,
@@ -255,16 +246,22 @@
     // ════════════════════════════════════════════════════════════════════
     const deskGrp = new T.Group();
     deskGrp.name = 'desk-workstation';
-    deskGrp.position.set(-0.18, 0, -0.21);
-    deskGrp.rotation.y = 1.09;
+    deskGrp.position.set(-0.13, 0, -0.34);
+    deskGrp.rotation.y = .98;
     ctx.scene.add(deskGrp);
 
     // 1.1 Walnut worktop (2.18 × 0.048 × 0.80, top y = 0.764)
     const desktopGeo = roundedBoxGeo(2.18, 0.048, 0.80, 0.022, 0.007);
-    ctx.addSolid(deskGrp, desktopGeo, new T.MeshStandardMaterial({ map: woodTex, color: 0xa87553, roughness: 0.53 }), -0.05, 0.74, -1.35, {
+    // Planar grain across the slab, with the bevel wrapping into the edge.
+    const pos = desktopGeo.attributes.position;
+    const uv = desktopGeo.attributes.uv;
+    for (let i=0;i<pos.count;i++) uv.setXY(i, .5+pos.getX(i)/2.2, .5-pos.getZ(i)*.92+pos.getY(i));
+    ctx.addSolid(deskGrp, desktopGeo, new T.MeshStandardMaterial({ map: ctx.walnut, color: 0xffe1bd, roughness: .57, bumpMap: ctx.walnut, bumpScale: .0012 }), -0.05, 0.74, -1.35, {
       pick: true, interact: 'terminal', cast: true, receive: true,
     });
 
+    const contacts = [[ -.53,-1.18,.19,.16],[-.75,-1.098,.34,.26],[.62,-1.52,.38,.38],[-.06,-1.69,.62,.31],[-.98,-1.04,.38,.31],[.88,-1.48,.27,.26],[.8,-1.08,.42,.31],[.40,-1.36,.22,.1],[-.75,-1.45,.36,.26],[-.08,-1.16,.51,.19],[.25,-1.16,.12,.18]];
+    ctx.addInstanced(deskGrp,ctx.contact.patch,ctx.contact.contact,contacts.map(([x,z,w,d])=>makeMatrix(x,.767,z,0,0,0,w,1,d)),{cast:false,pick:false});
     // 1.2 Steel trestle legs + rear U-shaped cable trough + monitor arms (instanced unit boxes, 1 DrawCall)
     const steelMats = [];
     const pushSteel = (x, y, z, sx, sy, sz, rx, ry, rz) => {
@@ -341,77 +338,17 @@
     const scopePlane = addDetail(scopeGrp, new T.PlaneGeometry(0.31, 0.34), scopeMat, false);
     scopePlane.position.set(0, 0.025, 0.0205);
 
-    // 1.6 Woven ergonomic swivel chair at (-0.24, 0, -0.57), ry = -0.34
+    // 1.6 Pull the chair off axis, leaving the keyboard in reach.
     const chairGrp = new T.Group();
-    chairGrp.position.set(0.14, 0, -0.40);
-    chairGrp.rotation.y = 0.32;
+    chairGrp.position.set(-.19, 0, -.56);
+    chairGrp.rotation.y = .19;
     deskGrp.add(chairGrp);
 
-    // 5-star base spokes + twin arm supports + tilt mechanism (instanced unit boxes, 1 DrawCall)
-    const chairMetalMats = [];
-    for (let si = 0; si < 5; si++) {
-      const sa = si * (Math.PI * 2 / 5) + 0.32;
-      chairMetalMats.push(makeMatrix(
-        Math.sin(sa) * 0.145, 0.072, Math.cos(sa) * 0.145,
-        0, sa, 0, 0.044, 0.028, 0.30
-      ));
-    }
-    chairMetalMats.push(makeMatrix(0.285, 0.59, -0.02, 0, 0, 0, 0.034, 0.21, 0.045));
-    chairMetalMats.push(makeMatrix(-0.285, 0.59, -0.02, 0, 0, 0, 0.034, 0.21, 0.045));
-    chairMetalMats.push(makeMatrix(0, 0.402, 0, 0, 0, 0, 0.20, 0.036, 0.17));
-    ctx.addInstanced(chairGrp, unitBox, darkSteel, chairMetalMats, { pick: false, cast: false });
-
-    // 5 casters (instanced spheres, 1 DrawCall)
-    const casterMats = [];
-    for (let si = 0; si < 5; si++) {
-      const sa = si * (Math.PI * 2 / 5) + 0.32;
-      casterMats.push(makeMatrix(Math.sin(sa) * 0.268, 0.033, Math.cos(sa) * 0.268, 0, 0, 0, 1, 1, 1));
-    }
-    ctx.addInstanced(chairGrp, new T.SphereGeometry(0.031, 8, 6), casterMat, casterMats, { pick: false, cast: false });
-
-    // Gas lift column
-    addDetail(chairGrp, new T.CylinderGeometry(0.026, 0.032, 0.33, 12), darkSteel, false)
-      .position.set(0, 0.235, 0);
-
-    // Upholstered seat cushion
-    const seatMesh = addDetail(chairGrp, roundedBoxGeo(0.48, 0.085, 0.47, 0.07, 0.028), fabric, true);
-    seatMesh.position.set(0, 0.455, 0);
-
-    // Slightly reclined curved backrest (arc shell)
-    const backGrp = new T.Group();
-    backGrp.position.set(0, 0.48, 0.02);
-    backGrp.rotation.x = 0.14;
-    chairGrp.add(backGrp);
-    const backShell = addDetail(
-      backGrp,
-      new T.CylinderGeometry(0.42, 0.42, 0.56, 16, 1, true, -0.46, 0.92),
-      chairFabricMat,
-      true
-    );
-    backShell.position.set(0, 0.31, -0.20);
-    const rim = [];
-    for (const side of [-1, 1]) {
-      rim.push(makeMatrix(side * .185, .32, .178, 0, side * .46, 0, .019, .59, .034));
-      rim.push(makeMatrix(side * .064, .632, .22, .16, 0, 0, .014, .16, .014));
-    }
-    for (let i = 0; i < 13; i++) {
-      const a = (i-6)*.073;
-      rim.push(makeMatrix(Math.sin(a)*.42, .59, Math.cos(a)*.42-.20, 0, a, 0, .034, .024, .03));
-    }
-    ctx.addInstanced(backGrp, unitBox, darkSteel, rim, { pick: false, cast: false });
-    addDetail(backGrp, roundedBoxGeo(.32, .116, .075, .043, .018), fabric, true).position.set(0, .73, .217);
-
-    // Twin arm pads (instanced, 1 DrawCall)
-    const armPadGeo = roundedBoxGeo(0.075, 0.028, 0.27, 0.024, 0.011);
-    const armPadMats = [
-      makeMatrix(0.285, 0.705, -0.02, 0, 0, 0, 1, 1, 1),
-      makeMatrix(-0.285, 0.705, -0.02, 0, 0, 0, 1, 1, 1),
-    ];
-    ctx.addInstanced(chairGrp, armPadGeo, fabric, armPadMats, { pick: false, cast: false });
-
-    // ════════════════════════════════════════════════════════════════════
-    // 2. NB-02 DESKTOP PERIPHERALS (all settled on y = 0.764)
-    // ════════════════════════════════════════════════════════════════════
+    window.CyberRoomParts.chair(T, chairGrp);
+    ctx.animateCallbacks.push((time, dt, state) => {
+      // The seated camera occupies the chair. Keep the backrest out of the optical path.
+      chairGrp.visible = !(state.sitMode || (ctx.isCompact && state.curStation === 1));
+    });
 
     // 2.1 65% Mechanical Keyboard at (-0.08, 0.764, -1.16)
     const keyboardGrp = new T.Group();
@@ -449,6 +386,13 @@
     const darkKeyMats = [];
     const wasdKeyMats = [];
     const ledMats = [];
+    const keySheet = document.createElement('canvas');
+    keySheet.width=1024; keySheet.height=512;
+    const ink = keySheet.getContext('2d');
+    ink.fillStyle='#ffdfba';
+    ink.textAlign='center';ink.textBaseline='middle';
+    const rows=['ESC 1 2 3 4 5 6 7 8 9 0 - = DEL ~','TAB Q W E R T Y U I O P [ ] \\ PG','CAP A S D F G H J K L : “ ENTER ↑','SHIFT Z X C V B N M , . / SHIFT ↑ END','CTL ALT — FN ← ↓ →'];
+    const legends=[], indices=[], coords=[];
     let escTransform = null;
     let darkCount = 0;
 
@@ -463,6 +407,16 @@
         const xScale = (wUnits * U - 0.003) / KEY_W;
         const yScale = ROW_H[r];
         const rx = ROW_TILT[r];
+        const label = rows[r].split(' ')[i];
+        ink.font = '600 '+(label.length>1 ? 15 : 28)+'px monospace';
+        ink.fillText(label,32+i*64,48+r*96);
+        const start=legends.length/3;
+        for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
+          const dz=(b-.5)*.015;
+          legends.push(x+(a-.5)*.015,KEY_BASE_Y+.0113*yScale-dz*Math.sin(rx),z+dz);
+          coords.push((i+a)/16,1-(r+b)*96/512);
+        }
+        indices.push(start,start+2,start+1,start,start+3,start+2);
         if (type === 'esc') {
           escTransform = { x: x, z: z, rx: rx, xScale: xScale, yScale: yScale };
         } else if (type === 'wasd') {
@@ -481,6 +435,13 @@
     }
     if (darkCount !== 60) console.warn('[CyberRoom desk] keycap count:', darkCount);
 
+    const labelGeo = new T.BufferGeometry();
+    labelGeo.setAttribute('position',new T.Float32BufferAttribute(legends,3));
+    labelGeo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+    labelGeo.setIndex(indices);
+    const labelMap=new T.CanvasTexture(keySheet);
+    labelMap.colorSpace=T.SRGBColorSpace;labelMap.anisotropy=4;
+    addDetail(keyboardGrp,labelGeo,new T.MeshBasicMaterial({map:labelMap,transparent:true,depthWrite:false}),false);
     // 60 dark-gray keycaps in ONE InstancedMesh DrawCall
     ctx.addInstanced(keyboardGrp, keycapGeo, keycapMat, darkKeyMats, { pick: false, cast: false });
 
@@ -517,9 +478,9 @@
     // 2.2 Double-link exposed-spring industrial desk lamp at (0.88, 0.764, -1.48) — clear of main monitor bezel
     // Reuses shared ctx.lights.deskLampLight — no new PointLight.
     const P0 = new T.Vector3(0.88, 0.805, -1.48);
-    const P1 = new T.Vector3(0.84, 1.14, -1.455);
-    const headM = makeMatrix(0.57, 1.48, -1.345, 0, 0.38, -0.08);
-    const P2 = new T.Vector3(0.105, 0, 0).applyMatrix4(headM);
+    const P1 = new T.Vector3(.74, 1.33, -1.58);
+    const headM = makeMatrix(0.22, 1.545, -1.29, .02, .38, -.10);
+    const P2 = new T.Vector3(.025,.056,0).applyMatrix4(headM);
 
     const lampParts = [];
     // Heavy disk base + short collar
@@ -552,7 +513,12 @@
     lampParts.push({ geo: new T.SphereGeometry(0.016, 10, 8), matrix: makeMatrix(P2.x, P2.y, P2.z, 0, 0, 0, 1, 1, 1) });
 
     // Slanted elongated lamp head housing
-    lampParts.push({ geo: new T.CylinderGeometry(.039,.13,.114,36), matrix: headM });
+    const shade = new T.LatheGeometry([[.014,.111],[.034,.108],[.035,.059],[.052,.052],[.079,.037],[.106,.012],[.127,-.021],[.133,-.054],[.137,-.058],[.136,-.064],[.128,-.064]].map(p=>new T.Vector2(...p)),48);
+    shade.applyMatrix4(headM);
+    addDetail(deskGrp,shade,new T.MeshStandardMaterial({color:0x966244,roughness:.25, metalness:.72,side:T.DoubleSide}),false);
+    const shadeRim = new T.TorusGeometry(.134,.0038,8,48);
+    shadeRim.rotateX(Math.PI/2); shadeRim.translate(0,-.061,0); shadeRim.applyMatrix4(headM);
+    addDetail(deskGrp,shadeRim,new T.MeshStandardMaterial({color:0xecac5d,metalness:.86,roughness:.24}),false);
     addDetail(deskGrp, mergeGeos(lampParts), darkSteel, false);
 
     // Exposed metal spiral tension spring (TubeGeometry along helical curve)
@@ -582,8 +548,8 @@
     // Warm amber diffuser strip under the lamp head
     const stripGeo = new T.CylinderGeometry(.121,.121,.008,36);
     stripGeo.applyMatrix4(headM.clone().multiply(new T.Matrix4().makeTranslation(0, -0.056, 0)));
-    addDetail(deskGrp, stripGeo, new T.MeshBasicMaterial({color:new T.Color(4,1.9,.62)}), false);
-    ctx.lights.deskLampLight.position.copy(deskGrp.localToWorld(new T.Vector3(.57,1.38,-1.345)));
+    addDetail(deskGrp, stripGeo, new T.MeshBasicMaterial({color:new T.Color(3.5,1.45,.52)}), false);
+    ctx.lights.deskLampLight.position.copy(deskGrp.localToWorld(new T.Vector3(.21,1.43,-1.29)));
     const mat = new T.MeshStandardMaterial({ color: 0x181617, roughness:.8 });
     addDetail(deskGrp, roundedBoxGeo(.77,.005,.36,.034,.001),mat,false).position.set(-.014,.764,-1.165);
     const mouse = addDetail(deskGrp,new T.SphereGeometry(1,22,12),obsidian,false);
@@ -658,9 +624,27 @@
     const clockFace = addDetail(clockGrp, new T.PlaneGeometry(0.145, 0.092), clockMat, false);
     clockFace.position.set(0, 0.066, 0.0248);
 
-    // 2.5 Matte white-glaze ceramic coffee cup at (0.46, 0.764, -1.12)
+    // Pocket notebook: layered page block, rounded covers, spine and a brass pen.
+    const book=new T.Group();
+    book.position.set(-.756,.764,-1.101);
+    book.rotation.y=-.15;
+    deskGrp.add(book);
+    const binding=new T.MeshStandardMaterial({color:0x45342c,roughness:.65});
+    const covers=[.002,.026].map(y=>({geo:roundedBoxGeo(.213,.004,.143,.006,.001),matrix:makeMatrix(0,y,0,0,0,0,1,1,1)}));
+    covers.push({geo:new T.CylinderGeometry(.014,.014,.142,12),matrix:makeMatrix(-.101,.014,0,Math.PI/2,0,0,1,1,1)});
+    addDetail(book,mergeGeos(covers),binding,false);
+    addDetail(book,roundedBoxGeo(.199,.020,.135,.003,.001),new T.MeshStandardMaterial({color:0xe9cfaa}),false).position.y=.014;
+    const pen=new T.Group();
+    book.add(pen);
+    pen.position.set(.005,.033,.014);pen.rotation.y=.23;
+    const barrel=addDetail(pen,new T.CylinderGeometry(.005,.005,.128,14),obsidian,false);
+    barrel.rotation.z=Math.PI/2;
+    const fittings=[-.065,-.052,.038,.06].map(x=>({geo:new T.CylinderGeometry(.0056,.0056,.003,14),matrix:makeMatrix(x,0,0,0,0,Math.PI/2,1,1,1)}));
+    fittings.push({geo:unitBox,matrix:makeMatrix(-.039,.006,0,0,0,0,.044,.0018,.003)});
+    addDetail(pen,mergeGeos(fittings),ctx.materials.get('gold-pin'),false);
+    // 2.5 Matte white-glaze ceramic coffee cup at (-0.53, 0.764, -1.18)
     const cupGrp = new T.Group();
-    cupGrp.position.set(0.46, 0.764, -1.12);
+    cupGrp.position.set(-0.53, 0.764, -1.18);
     deskGrp.add(cupGrp);
 
     const cupProfile = [

@@ -356,11 +356,14 @@
       const dx = Math.max(1e-5, bb.max.x - bb.min.x);
       const dy = Math.max(1e-5, bb.max.y - bb.min.y);
       for (let i = 0; i < uv.count; i++) {
-        uv.setXY(i, (pos.getX(i) - bb.min.x) / dx, (pos.getY(i) - bb.min.y) / dy);
+        uv.setXY(i, (pos.getY(i) - bb.min.y) / dy, (pos.getX(i) - bb.min.x) / dx);
       }
       uv.needsUpdate = true;
     }
-    const topMesh = addDetail(guitarUnit, topGeo, spruceMat, false);
+    const soundboard = new T.MeshPhysicalMaterial({
+      map:ctx.walnut, color:new T.Color(1.9,1.58,1.07),roughness:.38,clearcoat:.62,clearcoatRoughness:.25
+    });
+    const topMesh = addDetail(guitarUnit, topGeo, soundboard, false);
     topMesh.position.set(0, BODY_Y, 0.0530);
 
     // 2.3 Soundhole + double rosette rings, merged with vertex colours (1 DrawCall)

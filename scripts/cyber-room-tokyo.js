@@ -26,8 +26,8 @@
     block(materials.get('ceiling'), 0, 3.2, 0, 4.8, 0.1, 4.3);
     block(wall, 0, 1.56, 2.16, 4.7, 3.2, 0.12);
     for (const side of [-1, 1]) block(wall, 2.36 * side, 1.56, 0, 0.12, 3.2, 4.3);
-    const frames = [-2.28, -1.51, -0.38, 0.5, 1.58, 2.28].map((x) =>
-      matrix(x, 1.57, -2.08, 0.021, 3.14, 0.052),
+    const frames = [-2.28, -1.59, -0.26, 0.7, 1.65, 2.28].map((x) =>
+      matrix(x, 1.57, -2.08, 0.014, 3.14, 0.036),
     );
     for (const y of [0.036, 3.11]) frames.push(matrix(0, y, -2.08, 4.6, 0.072, 0.09));
     for (const side of [-1, 1]) {
@@ -40,8 +40,8 @@
     const glass = new T.MeshPhysicalMaterial({
       color: 0x789ad3,
       transparent: true,
-      opacity: 0.013,
-      roughness: 0.48,
+      opacity: 0.018,
+      roughness: 0.27,
       metalness: 0.04,
       depthWrite: false,
       side: T.DoubleSide,
@@ -64,12 +64,56 @@
     const battens = [];
     for (let i = 0; i < 22; i++) battens.push(matrix(0.74 + i * 0.071, 1.57, 2.066, 0.046, 3.15, 0.055));
     addInstanced(shell, unit, walnut, battens, still);
+    // A ribbed washi lamp casts a warm pool above the amplifier.
+    const lampX = 2.065,
+      lampZ = -1.29;
+    const ledgeWood = walnut;
+    block(ledgeWood, 2.095, 0.765, -1.17, 0.41, 0.038, 1.18);
+    const struts = [];
+    for (const z of [-1.57, -0.77]) {
+      struts.push(matrix(2.26, 0.623, z, 0.038, 0.245, 0.032));
+      struts.push(matrix(2.097, 0.73, z, 0.33, 0.03, 0.032));
+      const m = matrix(2.104, 0.606, z, 1, 1, 1);
+      m.multiply(new T.Matrix4().makeRotationZ(-0.61)).scale(new T.Vector3(0.38, 0.018, 0.02));
+      struts.push(m);
+    }
+    addInstanced(shell, unit, steel, struts, still);
+    addSolid(shell, new T.CylinderGeometry(0.072, 0.104, 0.06, 36), steel, lampX, 0.814, lampZ, still);
+    const paper = new T.MeshBasicMaterial({ color: new T.Color(2.3, 0.89, 0.26) });
+    paper.onBeforeCompile = (shader) => {
+      shader.fragmentShader =
+        'varying vec3 shadePos;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        float fibres=fract(sin(dot(floor(shadePos.xy*2048.),vec2(12.98,4.14)))*1381.);
+        diffuseColor.rgb *= (.84+.16*fibres)*(1.-.53*smoothstep(.05,.144,abs(shadePos.y)));
+        diffuseColor.rgb *= 1.-.45*smoothstep(.82,1.,cos(shadePos.y*355.));
+      `,
+        );
+      shader.vertexShader =
+        'varying vec3 shadePos;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nshadePos=position;');
+    };
+    addSolid(
+      shell,
+      new T.SphereGeometry(0.156, 48, 32, 0, Math.PI * 2, 0.36, Math.PI - 0.72),
+      paper,
+      lampX,
+      0.99,
+      lampZ,
+      still,
+    );
+    const wire = [];
+    for (let i = 0; i < 6; i++) wire.push(matrix(lampX, 0.99, lampZ, 1, 1, 1, (i * Math.PI) / 6));
+    addInstanced(shell, new T.TorusGeometry(0.156, 0.00135, 5, 48), steel, wire, still);
     // Recessed cantilever deck with low-iron glass parapet and satin rail.
+    const landingStart = shell.children.length;
     block(steel, 0, -0.095, -3.19, 5.4, 0.17, 2.18);
     const floor = materials.get('floor');
     block(floor, 0, -0.007, -3.19, 5.38, 0.02, 2.18);
     block(glass, 0, 0.48, -4.27, 5.4, 0.96, 0.012, 'balcony');
-    block(steel, 0, 0.965, -4.27, 5.4, 0.028, 0.036, 'balcony');
+    block(steel, 0, 0.965, -4.27, 5.4, 0.013, 0.036, 'balcony');
     const posts = [];
     for (const x of [-2.68, -1.34, 1.34, 2.68]) posts.push(matrix(x, 0.48, -4.27, 0.023, 0.96, 0.032));
     for (const x of [-2.68, 2.68]) {
@@ -77,11 +121,21 @@
       block(glass, x, 0.48, -3.19, 0.012, 0.96, 2.18, 'balcony');
     }
     addInstanced(shell, unit, steel, posts, still);
+    // Four steps down to the observation deck keep the avenue in sight.
+    shell.children.slice(landingStart).forEach((mesh) => (mesh.position.y -= 0.68));
+    const steps = [],
+      nosings = [];
+    for (let i = 0; i < 4; i++) {
+      steps.push(matrix(-1.81, -0.085 - i * 0.17, -2.26 - i * 0.31, 0.92, 0.17, 0.31));
+      nosings.push(matrix(-1.81, -0.022 - i * 0.17, -2.417 - i * 0.31, 0.83, 0.009, 0.006));
+    }
+    addInstanced(shell, unit, walnut, steps, still);
+    addInstanced(shell, unit, shelfLight, nosings, still);
     ctx.addStation({
       id: 'balcony',
       label: '06',
-      pos: [0, 1.67, -3.41],
-      target: [0.85, 1.48, -15],
+      pos: [0, 1.11, -3.41],
+      target: [0.85, 1.14, -15],
       yawLimit: 2 * Math.PI,
       pitchLimit: 0.63,
       rainBias: 0.22,
@@ -93,7 +147,7 @@
       title: '露台 · 东京夜航',
       desc: '沿着高架向远处看，列车从两座广告塔之间穿过。拖动视角可环视整座城市。',
       station: 5,
-      anchor: new T.Vector3(0, 1.0, -4.27),
+      anchor: new T.Vector3(0, 0.3, -4.27),
       actions: [
         { label: '回到窗边', id: 'window' },
         { label: '开关夜雨', id: 'rain' },
@@ -157,11 +211,44 @@
       0,
       { ...still, rx: -Math.PI / 2 },
     );
+    ctx.walnut = texture('walnut');
+    walnut.map = ctx.walnut;
+    walnut.color.set(0xb0896a);
     const facade = texture('glass');
-    ctx.skyGlass = facade;
+    ctx.skyGlass = texture('offices');
+    ctx.skyGlass.wrapS = ctx.skyGlass.wrapT = T.RepeatWrapping;
     facade.wrapS = facade.wrapT = T.RepeatWrapping;
     const atlas = texture('ads');
     const cladding = new T.MeshBasicMaterial({ map: facade });
+    const curtain = new T.MeshBasicMaterial({ map: ctx.skyGlass, color: 0xafbad2 });
+    const glowMap = document.createElement('canvas');
+    glowMap.width = glowMap.height = 128;
+    const glowCtx = glowMap.getContext('2d');
+    const halo = glowCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [r, k] of [
+      [0, 1],
+      [0.08, 0.59],
+      [0.26, 0.21],
+      [0.6, 0.056],
+      [1, 0],
+    ])
+      halo.addColorStop(r, 'rgba(255,255,255,' + k + ')');
+    glowCtx.fillStyle = halo;
+    glowCtx.fillRect(0, 0, 128, 128);
+    const flareTexture = new T.CanvasTexture(glowMap);
+    const spills = [],
+      spillColors = [];
+    function spill(x, y, z, w, h, color, opacity) {
+      spills.push(matrix(x, y, z, w, h, 1));
+      spillColors.push(new T.Color(color).multiplyScalar(opacity));
+    }
+    spill(13.2, 3, -41, 20, 13, 0x45caff, 0.23);
+    spill(12.6, 13, -41, 10, 15, 0x43bfff, 0.22);
+    spill(-6, 3.6, -20, 10, 12, 0xff308a, 0.117);
+    spill(-5, -2, -19, 8, 10, 0xff3186, 0.11);
+    spill(12.5, 1, -20, 8, 14, 0xff489d, 0.11);
+    spill(2, -0.3, -21, 25, 5, 0x74ccff, 0.087);
+    spill(2, -4.1, -19, 5, 2.7, 0xff3934, 0.19);
     const slabs = [],
       equipment = [],
       signs = [],
@@ -169,7 +256,13 @@
     const graphite = new T.MeshBasicMaterial({ color: 0x101932 });
     function office(x, z, w, d, top, rot, ad) {
       const h = 30 + top;
-      const geo = new T.BoxGeometry(w, h, d);
+      const geo = new T.BoxGeometry(w, h, d, ad ? 36 : 1);
+      // Bow the front of the curtain wall and carry the same radius into each screen rail.
+      const bow = (u) => (ad ? 0.86 * (1 - ((2 * u) / w) ** 2) : 0);
+      if (ad) {
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) p.setZ(i, p.getZ(i) + bow(p.getX(i)));
+      }
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) {
         uv.setXY(
@@ -178,36 +271,97 @@
           (uv.getY(i) * h) / 5.9 + Math.abs(z) * 0.39,
         );
       }
-      const tower = addSolid(city, geo, cladding, x, top - h / 2, z, { ...still, ry: rot });
+      const tower = addSolid(city, geo, ad || x < -10 ? curtain : cladding, x, top - h / 2, z, {
+        ...still,
+        ry: rot,
+      });
       const cos = Math.cos(rot),
         sin = Math.sin(rot);
       const local = (u, y, v, a, b, c) => matrix(x + u * cos + v * sin, y, z - u * sin + v * cos, a, b, c, rot);
-      for (let y = top; y > -16; y -= 3.96) slabs.push(local(0, y, 0, w + 0.08, 0.095, d + 0.08));
+      function ledge(y, width, offset, thickness, group) {
+        const count = 20,
+          step = width / count;
+        for (let j = 0; j < count; j++) {
+          const u = (j + 0.5) * step - width / 2;
+          const slope = (bow(u + step / 2) - bow(u - step / 2)) / step;
+          const m = local(u, y, d / 2 + bow(u) + offset, 1, 1, 1);
+          m.multiply(new T.Matrix4().makeRotationY(-Math.atan(slope)));
+          m.scale(new T.Vector3(step * Math.hypot(1, slope) + 0.008, thickness, 0.054));
+          group.push(m);
+        }
+      }
+      for (let y = top; y > -16; y -= 3.96) {
+        slabs.push(local(0, y, 0, w + 0.08, 0.08, d + 0.08));
+        if (ad) ledge(y, w, 0.02, 0.069, slabs);
+      }
+      if (ad) {
+        for (let j = -10; j <= 10; j++) {
+          const u = (j * w) / 21;
+          slabs.push(local(u, top - h / 2, d / 2 + bow(u), 0.023, h, 0.075));
+        }
+        ledge(top - 0.17, w, 0.08, 0.041, edge);
+        ledge(top - 12.04, w, 0.08, 0.043, edge);
+      }
       for (let i = -3; i <= 3; i++) slabs.push(local((i * w) / 6, top - h / 2, d / 2, 0.035, h, 0.085));
-      equipment.push(local(0, top + 0.28, 0, w * 0.72, 0.56, d * 0.72));
+      equipment.push(local(0, top + 0.22, 0, w * 0.76, 0.44, d * 0.76));
+      for (let i = 0; i < 6; i++) {
+        slabs.push(local(0, top + 0.065 + i * 0.064, d * 0.38, w * 0.76, 0.03, 0.052));
+        slabs.push(local(-w * 0.38, top + 0.065 + i * 0.064, 0, 0.052, 0.03, d * 0.76));
+      }
+      for (const side of [-1, 1]) {
+        slabs.push(local(0, top + 0.24, side * d * 0.47, w * 0.94, 0.023, 0.023));
+        for (let i = -5; i <= 5; i++)
+          slabs.push(local(i * w * 0.094, top + 0.12, side * d * 0.47, 0.023, 0.24, 0.023));
+        equipment.push(local(side * w * 0.41, top + 0.14, 0, 0.09, 0.14, d * 0.48));
+      }
+      for (let i = 0; i < 18; i++) slabs.push(local(-w * 0.48, top - i * 0.106, d * 0.48, 0.23, 0.018, 0.022));
+      for (const dx of [-0.11, 0.11])
+        slabs.push(local(-w * 0.48 + dx, top - 0.81, d * 0.48, 0.022, 2.06, 0.022));
       for (let i = -2; i <= 2; i++) {
-        equipment.push(local((i * w) / 7, top + 0.67, 0.12, w / 10, 0.35, d * 0.35));
-        slabs.push(local((i * w) / 7, top + 0.87, 0.12, w / 11, 0.055, d * 0.28));
+        equipment.push(local((i * w) / 7, top + 0.67, 0.12, w / 10, 0.49, d * 0.35));
+        slabs.push(local((i * w) / 7, top + 0.94, 0.12, w / 11, 0.055, d * 0.28));
       }
       if (!ad) return;
+      for (let j = -6; j <= 6; j++) {
+        const u = (j * w) / 14;
+        slabs.push(local(u, top - 10, d / 2 + bow(u) + 0.015, 0.015, 20, 0.032));
+      }
       const [panel, y, width, height] = ad;
-      const screenGeo = new T.PlaneGeometry(width, height);
+      const screenGeo = new T.PlaneGeometry(width, height, 36, 1);
+      const pixels = screenGeo.attributes.position;
+      for (let i = 0; i < pixels.count; i++) pixels.setZ(i, bow(pixels.getX(i)));
+      const panelMat = new T.MeshBasicMaterial({ map: atlas });
+      panelMat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+          #include <map_fragment>
+          vec2 grid = vMapUv * vec2(144.,108.);
+          vec2 line = abs(fract(grid)-.5);
+          float coverage = 1.-smoothstep(.35,1.2,fwidth(grid.y));
+          diffuseColor.rgb *= 1.-coverage*.39*smoothstep(.30,.50,max(line.x,line.y));
+          diffuseColor.rgb += vec3(.008,.016,.038);
+        `,
+        );
+      };
       const coords = screenGeo.attributes.uv;
-      for (let i = 0; i < 4; i++) coords.setX(i, panel / 2 + 0.004 + 0.492 * coords.getX(i));
-      const screen = new T.Mesh(screenGeo, new T.MeshBasicMaterial({ map: atlas, color: 0xf4eaff }));
+      for (let i = 0; i < coords.count; i++) coords.setX(i, panel / 2 + 0.004 + 0.492 * coords.getX(i));
+      const screen = new T.Mesh(screenGeo, panelMat);
       screen.position.set(0, y - tower.position.y, d / 2 + 0.18);
       tower.add(screen);
       signs.push(screen);
       slabs.push(local(0, y, d / 2 + 0.1, width + 0.21, height + 0.24, 0.14));
       for (const side of [-1, 1]) {
-        edge.push(local(0, y + side * (height / 2 + 0.08), d / 2 + 0.18, width + 0.2, 0.026, 0.025));
-        slabs.push(local(side * width * 0.52, y, d / 2 + 0.15, 0.05, height + 0.3, 0.08));
+        ledge(y + side * (height / 2 + 0.04), width + 0.18, 0.19, 0.04, edge);
+        ledge(y + side * (height / 2 + 0.14), width + 0.22, 0.14, 0.13, slabs);
+        slabs.push(local(side * width * 0.52, y, d / 2 + 0.15 + bow(width * 0.52), 0.05, height + 0.3, 0.08));
       }
       // Vertical maintenance tracks along the digital facade.
-      for (let i = -2; i <= 2; i++) slabs.push(local((i * width) / 5, y, d / 2 + 0.19, 0.012, height, 0.01));
+      for (let i = -2; i <= 2; i++)
+        slabs.push(local((i * width) / 5, y, d / 2 + 0.19 + bow((i * width) / 5), 0.014, height, 0.01));
     }
-    office(-8.65, -24.7, 6.45, 5.5, 13.8, 0.46, [0, 4.7, 4.25, 7.45]);
-    office(15.1, -25.3, 5.7, 5.5, 7.1, -0.69, [1, 2.44, 4.1, 7.05]);
+    office(-7.95, -24.7, 6.45, 5.5, 13.8, 0.16, [0, 4.45, 4.18, 7.16]);
+    office(14.1, -25.3, 5.7, 5.5, 7.1, -0.69, [1, 2.44, 4.1, 7.05]);
     office(-15.9, -21.8, 5.3, 5.5, 6.7, 0.19);
     office(18.3, -14, 5.8, 5.9, 11.6, -0.26);
     office(-18.6, -10.4, 6.6, 6.7, 1.7, 0.22);
@@ -215,6 +369,7 @@
     office(-1.8, -24.55, 3.6, 3.4, 2.0, 0.35);
     office(-10, -10, 4.8, 5, -3.55, 0.35);
     office(12, -9, 5, 6, -2.25, -0.41);
+    // Mechanical penthouses, exhaust boxes, cable trays, safety rails and access ladders.
     addInstanced(city, unit, graphite, slabs, still);
     addInstanced(city, unit, new T.MeshBasicMaterial({ color: 0x27344c }), equipment, still);
     addInstanced(city, unit, new T.MeshBasicMaterial({ color: new T.Color(2.1, 0.04, 0.62) }), edge, still);
@@ -233,19 +388,45 @@
       [-2, -24.55, 2],
       [10.4, -29.8, 0.36],
       [-15.9, -21.8, 6.7],
-      [15.1, -25.3, 7.1],
+      [14.1, -25.3, 7.1],
     ]) {
       for (let i = 0; i < 3; i++) {
         const h = 1.1 + (i === 1 ? 0.75 : 0.12);
-        beacons.push(matrix(x + i * 0.46, y + h, z, 0.065, 0.085, 0.065));
+        beacons.push(matrix(x + i * 0.46, y + h, z, 0.086, 0.11, 0.086));
         poles.push(matrix(x + i * 0.46, y + h / 2, z, 0.033, h, 0.033));
       }
     }
     addInstanced(city, unit, graphite, poles, still);
     addInstanced(city, unit, new T.MeshBasicMaterial({ color: new T.Color(5, 0.01, 0.06) }), beacons, still);
+    for (const [x, y, z] of [
+      [-1.54, 3.85, -24.55],
+      [10.86, 2.21, -29.8],
+      [14.56, 8.95, -25.3],
+    ])
+      spill(x, y, z + 0.05, 1.12, 1.12, 0xff143d, 0.85);
+    // Camera-facing halos share one draw, including in the reflected view.
+    const haze = new T.MeshBasicMaterial({
+      map: flareTexture,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    haze.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+        vec4 mvPosition=modelViewMatrix * instanceMatrix[3];
+        mvPosition.xy += position.xy * vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+        gl_Position = projectionMatrix * mvPosition;
+      `,
+      );
+    };
+    const pools = addInstanced(city, new T.PlaneGeometry(), haze, spills, still);
+    spillColors.forEach((c, i) => pools.setColorAt(i, c));
     city.traverse((obj) => obj.layers.enable(1));
     ctx.animateCallbacks.push((t) =>
-      signs.forEach((s, i) => s.material.color.setScalar(0.84 + 0.09 * Math.sin(t + i))),
+      signs.forEach((s, i) => s.material.color.setScalar(0.73 + 0.05 * Math.sin(t + i))),
     );
 
     // Mirror only the exterior layer, at a fraction of the screen resolution.
@@ -254,8 +435,8 @@
     const view = new T.Matrix4(),
       direction = new T.Vector3();
     const target = new T.WebGLRenderTarget(ctx.isCompact ? 192 : 448, ctx.isCompact ? 128 : 256);
-    floor.map = craft.makeWetTimberTexture(T);
-    floor.color.setRGB(2.5, 1.3, 0.74);
+    floor.map = ctx.walnut;
+    floor.color.setRGB(0.44, 0.37, 0.32);
     floor.metalness = 0.14;
     floor.roughness = 0.46;
     floor.onBeforeCompile = (shader) => {
@@ -274,16 +455,27 @@
           `
           vec4 p = uMirrorView * vec4(floorPos,1.);
           vec2 st = p.xy / max(.001, p.w) * .5 + .5;
-          float grain = sin(floorPos.z * 330.) * sin(floorPos.x * 5. + floorPos.z * 57.);
-          st.y += .006 * grain;
+          float board = fract(floorPos.z * 5.4);
+          float grain = sin(floorPos.z * 330.) * sin(floorPos.x * 5. + floorPos.z * 57.) + .45*sin(floorPos.z*121.);
+          st.y += .013 * grain + .006 * sin(floor(floorPos.z * 5.4));
           vec3 cityLight = texture2D(uMirror, st).rgb;
           for(int i=1;i<=3;i++){
-            vec2 off = vec2(.001, .009) * float(i);
+            vec2 off = vec2(.001, .015) * float(i);
             cityLight += texture2D(uMirror, st+off).rgb + texture2D(uMirror, st-off).rgb;
           }
           vec3 toward = normalize(floorPos - cameraPosition);
           float aperture = 1. - smoothstep(2.12,2.36,abs(floorPos.x + toward.x * (floorPos.z+2.1) / max(.001,-toward.z)));
-          outgoingLight = diffuseColor.rgb * .57 + min(outgoingLight, vec3(.07)) * .12 + cityLight * aperture * (.080 + grain*.013) * smoothstep(.2,.8,-toward.z);
+          outgoingLight = diffuseColor.rgb * .33 + min(outgoingLight, vec3(.14)) * .18 + cityLight * aperture * (.106 + grain*.022) * smoothstep(.2,.8,-toward.z);
+          // Broad reflections of the table lamp and paper globe on satin floorboards.
+          vec2 reflected = vec2(toward.x,-toward.y)/max(.001,-toward.z);
+          vec2 deskRay = (vec2(-1.08,1.49)-floorPos.xy)/max(.001, floorPos.z+1.24);
+          vec2 globeRay = (vec2(2.065,.99)-floorPos.xy)/max(.001, floorPos.z+1.29);
+          vec2 dLamp=(reflected-deskRay)*vec2(9.,2.2);
+          vec2 dGlobe=(reflected-globeRay)*vec2(8.,1.8);
+          float glint=exp(-dot(dLamp,dLamp))+exp(-dot(dGlobe,dGlobe));
+          outgoingLight += vec3(.18,.075,.022)*glint*(1.+.18*grain);
+          outgoingLight *= .52 + .48*smoothstep(0.,.024,board);
+          outgoingLight += vec3(.009,.005,.002) * smoothstep(.97,1.,board);
           #include <opaque_fragment>`,
         );
     };
@@ -310,6 +502,39 @@
       renderer.setRenderTarget(null);
       renderer.shadowMap.enabled = shadow;
     };
+
+    // Contact occlusion for objects too small for the key shadow map.
+    const ao = document.createElement('canvas');
+    ao.width = ao.height = 128;
+    const ink = ao.getContext('2d'),
+      radial = ink.createRadialGradient(64, 64, 0, 64, 64, 64);
+    radial.addColorStop(0, 'rgba(0,0,0,.9)');
+    radial.addColorStop(0.45, 'rgba(0,0,0,.54)');
+    radial.addColorStop(1, 'rgba(0,0,0,0)');
+    ink.fillStyle = radial;
+    ink.fillRect(0, 0, 128, 128);
+    const contact = new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(ao),
+      transparent: true,
+      depthWrite: false,
+    });
+    const patch = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const shadows = [
+      [1.47, -1.73, 0.73, 0.69],
+      [1.43, -1.12, 0.75, 0.53],
+      [1.88, -0.94, 0.72, 0.58],
+      [-1.28, -0.83, 1.92, 2.55],
+      [-0.71, -0.44, 1.15, 1.1],
+      [2.08, 0.34, 0.9, 2.18],
+    ];
+    addInstanced(
+      shell,
+      patch,
+      contact,
+      shadows.map(([x, z, w, d]) => matrix(x, 0.004, z, w, 1, d)),
+      still,
+    );
+    ctx.contact = { patch, contact };
 
     // Woven inset under the instruments, clear of the floor reflection.
     const rug = document.createElement('canvas');
@@ -357,7 +582,7 @@
       positions = [];
     let seed = 77;
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-    for (let i = 0; i < (ctx.isCompact ? 1800 : 5200); i++) {
+    for (let i = 0; i < (ctx.isCompact ? 2800 : 7600); i++) {
       const x = (rand() - 0.5) * 28,
         y = rand() * 16,
         z = -2.18 - rand() * 16;
@@ -370,10 +595,10 @@
     beads.height = beads.width * 0.6875;
     const g = beads.getContext('2d');
     g.scale(beads.width / 2048, beads.width / 2048);
-    for (let i = 0; i < 6100; i++) {
+    for (let i = 0; i < 10400; i++) {
       const x = rand() * 2048,
         y = rand() * 1408,
-        r = 0.48 + Math.pow(rand(), 6) * 2.6;
+        r = 0.52 + Math.pow(rand(), 6) * 2.95;
       g.fillStyle = 'rgba(5,12,28,.38)';
       g.beginPath();
       g.ellipse(x, y, r, r * 1.38, 0, 0, 2 * Math.PI);
@@ -386,7 +611,12 @@
         grad.addColorStop(0, 'rgba(115,181,255,0)');
         grad.addColorStop(1, 'rgba(134,193,255,.31)');
         g.fillStyle = grad;
-        g.fillRect(x - 0.5, y - length, 1.25, length);
+        g.strokeStyle = grad;
+        g.lineWidth = 0.7 + r * 0.27;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.bezierCurveTo(x - 3, y - length * 0.27, x + 3, y - length * 0.45, x + rand() * 4 - 2, y - length);
+        g.stroke();
       }
     }
     const beadTex = new T.CanvasTexture(beads);
@@ -394,7 +624,7 @@
     const paneRain = addSolid(
       shell,
       new T.PlaneGeometry(4.6, 3.16),
-      new T.MeshBasicMaterial({ map: beadTex, transparent: true, opacity: 0.67, depthWrite: false }),
+      new T.MeshBasicMaterial({ map: beadTex, transparent: true, opacity: 0.8, depthWrite: false }),
       0,
       1.57,
       -2.091,
@@ -415,7 +645,7 @@
           vec3 p = position;
           p.y = mod(p.y - time * (6. + r * 3.), 16.) - 7. - tip * (.065 + .13*r);
           p.x += tip * .008;
-          vLight = (.021 + .057*r)*(1.-tip);
+          vLight = (.017 + .044*r)*(1.-tip);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
         }`,
         fragmentShader: 'varying float vLight; void main(){gl_FragColor=vec4(.54,.76,1.,vLight);}',

@@ -1090,7 +1090,7 @@
     scene.add(trainRoot);
 
     const shellMat = new T.MeshBasicMaterial({
-      map: atlas.tex,
+      map: atlas.tex, color: 0x8597b0,
       side: T.DoubleSide,
       fog: true,
     });
@@ -1108,6 +1108,7 @@
     trainRoot.add(hardwareMesh);
 
     const glowMat = new T.MeshBasicMaterial({
+      color:0xa9b8cd,
       vertexColors: true,
       side: T.DoubleSide,
       fog: true,
@@ -1138,7 +1139,7 @@
     // 2. CURVED INTERCHANGE — geometry, arc-length table, structure
     // ═════════════════════════════════════════════════════════════════════
     const ROAD = {
-      y: -5.0,
+      y: -4.25,
       halfW: 1.65,
       deckDrop: 0.30,
       rx: 13.0,
@@ -1357,14 +1358,14 @@
 
     // Span piers under the curved deck (round columns + transverse cap beams).
     const PIER_FRACS = Array.from({ length: 14 }, (_,i) => (i+.5)/14);
-    const CAP_Y = -5.42;
+    const CAP_Y = ROAD.y - .42;
     PIER_FRACS.forEach(function (sFr) {
       const f = roadFrameS(sFr);
       const axL = [f.lx, 0, f.lz];
       const axT = [f.tx, 0, f.tz];
       addOrientedBox(struct, [f.x, CAP_Y, f.z], axL, AX_Y, axT, 1.30, 0.14, 0.38,
         C.pierTop, C.pierTop, C.pierLow, C.deckBot, TILE);
-      addCylinderY(struct, f.x, f.z, -5.44, -30.4, 0.37, 14, C.barrierLow, C.pierTop, C.pierLow, C.pierTop, 2.4);
+      addCylinderY(struct, f.x, f.z, CAP_Y - .02, -30.4, 0.37, 14, C.barrierLow, C.pierTop, C.pierLow, C.pierTop, 2.4);
     });
 
     // Lamp posts + overhead sign gantry (structure part). Points are added below.
@@ -1669,7 +1670,7 @@
     trafficGeo.setAttribute('color', trafficColAttr);
     const trafficMat = new T.PointsMaterial({
       map: glowTex,
-      size: 0.32,
+      size: 0.39,
       sizeAttenuation: true,
       vertexColors: true,
       transparent: true,
@@ -1753,7 +1754,7 @@
 
         // Lamp sprites. fwdOff runs from body centre toward the front (+travel direction).
         const base = i * TRAFFIC_PTS_PER_CAR * 3;
-        const glowY = ROAD.y + 0.104;
+        const glowY = ROAD.y + 0.108;
         const latHalf = 0.050;
         const fwdOff = 0.219 * v.scaleX * v.dir;
         const fx = f.tx * fwdOff, fz = f.tz * fwdOff;

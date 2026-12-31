@@ -174,7 +174,7 @@
           a = Math.abs(Math.atan2(x, -zc));
         var top;
         if (a < 0.9) {
-          top = -5 + 13 * Math.pow(rnd(), 1.18);
+          top = -5 + 15 * Math.pow(rnd(), 1.18);
           if (rnd() < 0.075) top += rr(3, 9);
           if (a > 0.58 && rnd() < 0.38) {
             top = rr(1, 17) + Math.pow(rnd(), 1.6) * 8;
@@ -189,11 +189,11 @@
           if (top > 20) top = 20;
         }
         var H = top - base,
-          bay = rr(4.2, 6.4),
+          bay = rr(4.8, 7.9),
           u0 = rr(0, 8),
           v0 = rr(0, 1),
           dir = rnd() < 0.5 ? 1 : -1;
-        var tint = mul(pick(pal), rr(1.14, 2.4)),
+        var tint = mul(pick(pal), rr(.78, 1.77)),
           trim = mul(pick(trims), rr(0.041, 0.16)),
           roof = mul(pick(roofs), rr(0.86, 1.16));
         var sh = top - Math.min(H * 0.3, rr(2.4, 7.4));
@@ -242,7 +242,7 @@
             lz = rr(-1, 1) * Math.max(0, (fd - ed) * 0.32);
           var ex = fx + lx * cs + lz * sn,
             ez = fz - lx * sn + lz * cs,
-            ec = mul(pick(eqs), rr(0.23, 0.51));
+            ec = mul(pick(eqs), rr(0.10, 0.24));
           dbox(ex, eb + eh / 2, ez, ew, eh, ed, yaw, ec, ec);
         }
         var pa = top > 22 ? 0.45 : top > 6 ? 0.17 : 0.04;
@@ -256,7 +256,7 @@
             mc = mul(steel, rr(0.78, 1.14));
           dbox(ax, eb + ah / 2, az, aw, ah, aw, yaw, mc, mc);
           if (ah > 4.4 && rnd() < 0.55) dbox(ax, eb + ah * 0.6, az, aw * 5, 0.07, 0.07, yaw, mc, mc);
-          reds.push([ax, eb + ah + 0.05, az, rr(0.046, 0.076)]);
+          reds.push([ax, eb + ah + 0.05, az, rr(0.062, 0.103)]);
         }
         if (rnd() < 0.13 && top > -2) {
           var nc = mul(pick(neons), rr(0.9, 1.12)),
