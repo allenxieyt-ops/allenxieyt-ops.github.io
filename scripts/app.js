@@ -13,8 +13,11 @@
   if (!cfg) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function isGardenDormant() {
+    return document.documentElement.classList.contains('garden-dormant');
+  }
   function isMotionBlocked() {
-    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
+    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused') || isGardenDormant();
   }
 
   /* Shared Morphing Indicator Helpers (MengTo/Skills: animation-systems Primitive D) */
@@ -1106,9 +1109,59 @@
       cyberTitle: '切回东方静谧花园主题',
     });
     window.GardenTheme.onChange(() => {
-      requestAnimationFrame(() => scheduleDockNav(true));
+      if (!isGardenDormant()) requestAnimationFrame(() => scheduleDockNav(true));
     });
   }
+
+  let savedGardenScrollY = 0;
+  function suspendGardenShell() {
+    savedGardenScrollY = window.scrollY || 0;
+    if (dockNavRaf) {
+      cancelAnimationFrame(dockNavRaf);
+      dockNavRaf = 0;
+    }
+    document.querySelectorAll('#garden-shell dialog[open], dialog.craft-view[open]').forEach((dlg) => {
+      try { dlg.close(); } catch {}
+    });
+    if (window.GardenParticlesControl) window.GardenParticlesControl.stop();
+    if (window.GardenFallingLeavesSync) window.GardenFallingLeavesSync();
+    if (window.GardenInkCursorSync) window.GardenInkCursorSync();
+    if (window.GardenKyotoRain) window.GardenKyotoRain.setActive(false);
+    if (window.GardenWaxSealSync) window.GardenWaxSealSync();
+    if (window.GardenLab3DSync) window.GardenLab3DSync();
+    if (window.GardenLabOpticalSync) window.GardenLabOpticalSync();
+    if (window.GardenBook3DSync) window.GardenBook3DSync();
+    if (window.GardenLiquidGlass) window.GardenLiquidGlass.onMotionChange();
+    if (window.GardenPaintInkSync) window.GardenPaintInkSync();
+    if (window.GardenPhotoRipplesSync) window.GardenPhotoRipplesSync();
+    if (window.GardenTopographySync) window.GardenTopographySync();
+    if (window.GardenScrollSync) window.GardenScrollSync();
+    if (window.GardenFlashlight) window.GardenFlashlight.clear();
+    try { window.dispatchEvent(new CustomEvent('garden:shellchange', { detail: { dormant: true } })); } catch {}
+  }
+
+  function resumeGardenShell() {
+    const blocked = isMotionBlocked();
+    if (window.GardenParticlesControl && !blocked) window.GardenParticlesControl.start();
+    if (window.GardenFallingLeavesSync) window.GardenFallingLeavesSync();
+    if (window.GardenInkCursorSync) window.GardenInkCursorSync();
+    if (window.GardenWaxSealSync) window.GardenWaxSealSync();
+    if (window.GardenLab3DSync) window.GardenLab3DSync();
+    if (window.GardenLabOpticalSync) window.GardenLabOpticalSync();
+    if (window.GardenBook3DSync) window.GardenBook3DSync();
+    if (window.GardenLiquidGlass) window.GardenLiquidGlass.onMotionChange();
+    if (window.GardenPaintInkSync) window.GardenPaintInkSync();
+    if (window.GardenPhotoRipplesSync) window.GardenPhotoRipplesSync();
+    if (window.GardenTopographySync) window.GardenTopographySync();
+    if (window.GardenScrollSync) window.GardenScrollSync();
+    if (window.GardenKyotoRain) window.GardenKyotoRain.sync();
+    if (savedGardenScrollY > 0) {
+      window.scrollTo({ top: savedGardenScrollY, behavior: 'instant' });
+    }
+    requestAnimationFrame(() => scheduleDockNav(true));
+    try { window.dispatchEvent(new CustomEvent('garden:shellchange', { detail: { dormant: false } })); } catch {}
+  }
+  window.GardenShellLifecycle = { suspend: suspendGardenShell, resume: resumeGardenShell };
 
   const motionToggle = document.getElementById('motion-toggle');
   if (motionToggle) {
@@ -1292,6 +1345,7 @@
     updateNavVisibility();
   }
   function scheduleDockNav(forceGlider = false) {
+    if (isGardenDormant()) return;
     if (forceGlider) dockGliderDirty = true;
     if (!dockNavRaf) {
       dockNavRaf = requestAnimationFrame(() => syncDockNav(false));

@@ -1,0 +1,1247 @@
+/* ==========================================================================
+   Neo-Kyoto Cyber Room 07 — Wayfinder HUD & Glass Game Interface
+   Pairs with cyber-room.html + scripts/cyber-room-3d.js + scripts/cyber-room-hud.js
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   01. Canvas Stage & Body Foundation
+   -------------------------------------------------------------------------- */
+
+#cr-canvas,
+.cr-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+  z-index: 0;
+  background: #05080f;
+  outline: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#cr-canvas:active {
+  cursor: grabbing;
+}
+
+.cr-body {
+  --cr-bg: #05080f;
+  --cr-ink: #eef7f6;
+  --cr-cyan: #3cf2e6;
+  --cr-cyan-bright: #7cf8ef;
+  --cr-amber: #ffaa2c;
+  --cr-amber-bright: #ffd28a;
+  --cr-rose: #ff3b6b;
+  --cr-glass: rgba(7, 11, 18, 0.84);
+  --cr-ink-dim: #8fb6bd;
+  --cr-ink-soft: #c7dfe2;
+  --cr-line: rgba(60, 242, 230, 0.28);
+  --cr-pad-x: clamp(12px, 2vw, 24px);
+  --cr-pad-y: clamp(12px, 2vh, 22px);
+  --cr-font-sans: var(--font-sans, 'Inter', 'LXGW WenKai Local', 'LXGW WenKai', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif);
+  --cr-font-mono: var(--font-mono, 'JetBrains Mono', 'LXGW WenKai Local', 'LXGW WenKai', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace);
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--cr-bg);
+  color: var(--cr-ink);
+  font-family: var(--cr-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.cr-body *,
+.cr-body *::before,
+.cr-body *::after {
+  box-sizing: border-box;
+}
+
+.cr-mono {
+  font-family: var(--cr-font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0.015em;
+}
+
+/* --------------------------------------------------------------------------
+   02. HUD Layer — transparent to native 3D drag/pick outside real controls
+   -------------------------------------------------------------------------- */
+
+.cr-hud {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+
+.cr-hud a,
+.cr-hud button,
+.cr-glass-cluster,
+.cr-minimap-box,
+.cr-status-pill,
+.cr-btn,
+.cr-mini-toggle,
+.cr-map-lm {
+  pointer-events: auto;
+}
+
+/* Deep charcoal frosted capsule shared by portal + practical control clusters */
+.cr-glass-cluster {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(7, 11, 18, 0.84);
+  border: 1px solid rgba(60, 242, 230, 0.28);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 14px 34px -18px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 1px rgba(0, 0, 0, 0.28);
+}
+
+.cr-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(159, 196, 204, 0.24);
+  background: rgba(11, 18, 28, 0.68);
+  color: #d9f3f2;
+  font-family: var(--cr-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.cr-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.cr-btn[aria-pressed="true"] {
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+  color: #050b10;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px rgba(60, 242, 230, 0.22),
+    0 8px 20px -10px rgba(60, 242, 230, 0.7);
+}
+
+.cr-btn-back {
+  color: #c9fffb;
+  border-color: rgba(60, 242, 230, 0.58);
+  background: linear-gradient(180deg, rgba(60, 242, 230, 0.16), rgba(60, 242, 230, 0.06));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cr-btn-portal {
+  color: #ffe3ae;
+  border-color: rgba(255, 170, 44, 0.64);
+  background: linear-gradient(180deg, rgba(255, 170, 44, 0.18), rgba(255, 170, 44, 0.06));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cr-btn:focus-visible,
+.cr-mini-toggle:focus-visible,
+.cr-insp-close:focus-visible,
+.cr-insp-action:focus-visible {
+  outline: 2px solid var(--cr-cyan-bright);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(60, 242, 230, 0.2);
+}
+
+.cr-btn[aria-pressed="true"]:focus-visible {
+  outline-color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   03. Cluster 1 — Top-Left Portal & Telemetry
+   -------------------------------------------------------------------------- */
+
+.cr-top-left {
+  top: calc(var(--cr-pad-y) + env(safe-area-inset-top, 0px));
+  left: calc(var(--cr-pad-x) + env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100vw - 2 * var(--cr-pad-x) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  transition: top 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr-telemetry-strip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(7, 11, 18, 0.68);
+  border: 1px solid rgba(60, 242, 230, 0.16);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--cr-ink-dim);
+  font-size: 10px;
+  line-height: 1.25;
+  box-shadow: 0 10px 26px -18px rgba(0, 0, 0, 0.9);
+}
+
+.cr-telemetry-strip .cr-mono {
+  white-space: nowrap;
+}
+
+.cr-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3cf2e6;
+  box-shadow:
+    0 0 0 3px rgba(60, 242, 230, 0.12),
+    0 0 10px rgba(60, 242, 230, 0.85);
+  animation: cr-pulse 2.2s ease-in-out infinite;
+}
+
+#cr-train-readout {
+  color: #ffd08a;
+  letter-spacing: 0.04em;
+}
+
+@keyframes cr-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow:
+      0 0 0 3px rgba(60, 242, 230, 0.12),
+      0 0 10px rgba(60, 242, 230, 0.85);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+    box-shadow:
+      0 0 0 1px rgba(60, 242, 230, 0.08),
+      0 0 4px rgba(60, 242, 230, 0.45);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   04. Cluster 2 — Top-Right Calibrated Wayfinder Minimap
+   -------------------------------------------------------------------------- */
+
+.cr-top-right {
+  top: calc(var(--cr-pad-y) + env(safe-area-inset-top, 0px));
+  right: calc(var(--cr-pad-x) + env(safe-area-inset-right, 0px));
+  transition: top 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr-minimap-box {
+  position: relative;
+  width: 184px;
+  max-width: 100%;
+  padding: 8px 11px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(155deg, rgba(9, 15, 25, 0.93), rgba(5, 9, 16, 0.87)) padding-box,
+    linear-gradient(135deg, rgba(60, 242, 230, 0.64), rgba(60, 242, 230, 0.14) 46%, rgba(255, 170, 44, 0.44)) border-box;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 18px 42px -22px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Blueprint L-shaped corner brackets */
+.cr-minimap-box::before,
+.cr-minimap-box::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+}
+
+.cr-minimap-box::before {
+  top: -2px;
+  left: -2px;
+  border-top: 2px solid rgba(60, 242, 230, 0.9);
+  border-left: 2px solid rgba(60, 242, 230, 0.9);
+  border-top-left-radius: 3px;
+}
+
+.cr-minimap-box::after {
+  right: -2px;
+  bottom: -2px;
+  border-right: 2px solid rgba(255, 170, 44, 0.82);
+  border-bottom: 2px solid rgba(255, 170, 44, 0.82);
+  border-bottom-right-radius: 3px;
+}
+
+.cr-minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 6px;
+}
+
+.cr-minimap-head .cr-mono {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cr-ink-dim);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.055em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cr-mini-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(60, 242, 230, 0.26);
+  background: rgba(60, 242, 230, 0.08);
+  color: #c9fffb;
+  font-family: var(--cr-font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.cr-mini-toggle:active {
+  transform: scale(0.94);
+}
+
+.cr-minimap-body[hidden] {
+  display: none !important;
+}
+
+.cr-minimap-box.is-collapsed {
+  padding-bottom: 7px;
+}
+
+.cr-minimap-box.is-collapsed .cr-minimap-head {
+  margin-bottom: 0;
+}
+
+.cr-minimap-svg {
+  display: block;
+  width: 160px;
+  height: 146px;
+  max-width: none;
+  overflow: visible;
+  shape-rendering: geometricPrecision;
+}
+
+#cr-map-cam {
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(60, 242, 230, 0.5));
+}
+
+.cr-map-lm {
+  cursor: pointer;
+  pointer-events: all;
+  outline: none;
+}
+
+.cr-map-lm-hit {
+  fill: rgba(0, 0, 0, 0);
+  stroke: none;
+}
+
+.cr-map-lm-ring {
+  fill: rgba(7, 12, 20, 0.92);
+  stroke: rgba(60, 242, 230, 0.72);
+  stroke-width: 1.1;
+  transition:
+    fill 180ms ease,
+    stroke 180ms ease,
+    stroke-width 180ms ease;
+}
+
+.cr-map-lm-text {
+  fill: #d9fbfa;
+  font-family: var(--cr-font-mono);
+  font-size: 6.2px;
+  font-weight: 600;
+  letter-spacing: 0;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cr-map-lm.is-active .cr-map-lm-ring,
+.cr-map-lm[aria-pressed="true"] .cr-map-lm-ring {
+  fill: #3cf2e6;
+  stroke: #eaffff;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px rgba(60, 242, 230, 0.8));
+}
+
+.cr-map-lm.is-active .cr-map-lm-text,
+.cr-map-lm[aria-pressed="true"] .cr-map-lm-text {
+  fill: #050b10;
+}
+
+.cr-map-lm:focus-visible .cr-map-lm-ring {
+  stroke: #ffffff;
+  stroke-width: 2.2;
+}
+
+/* --------------------------------------------------------------------------
+   05. Cluster 3 — Bottom-Left Waypoints & Practical Controls
+   -------------------------------------------------------------------------- */
+
+.cr-bottom-left {
+  left: calc(var(--cr-pad-x) + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--cr-pad-y) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100vw - 2 * var(--cr-pad-x) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+
+.cr-bottom-left .cr-glass-cluster {
+  padding: 6px;
+  gap: 6px;
+}
+
+.cr-bottom-left .cr-btn {
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+
+/* --------------------------------------------------------------------------
+   06. Cluster 4 — Bottom-Right Compact Status Pill
+   -------------------------------------------------------------------------- */
+
+.cr-bottom-right {
+  right: calc(var(--cr-pad-x) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--cr-pad-y) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: flex-end;
+  max-width: calc(100vw - 2 * var(--cr-pad-x) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+
+.cr-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(7, 11, 18, 0.82);
+  border: 1px solid rgba(60, 242, 230, 0.22);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 14px 34px -18px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.cr-status-pill::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cr-amber);
+  box-shadow: 0 0 8px rgba(255, 170, 44, 0.75);
+}
+
+#cr-hover-label {
+  display: block;
+  min-width: 0;
+  max-width: min(46vw, 420px);
+  overflow: hidden;
+  color: var(--cr-ink-soft);
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   07. Loading Receiver Indicator — top-center, pointer-transparent
+   -------------------------------------------------------------------------- */
+
+.cr-loader {
+  position: fixed;
+  top: calc(var(--cr-pad-y) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(7, 11, 18, 0.86);
+  border: 1px solid rgba(60, 242, 230, 0.24);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #c9fffb;
+  pointer-events: none;
+  box-shadow: 0 14px 32px -20px rgba(0, 0, 0, 0.95);
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%);
+  transition:
+    opacity 480ms ease,
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.cr-loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(-8px);
+  transition:
+    opacity 480ms ease,
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 480ms;
+}
+
+.cr-loader-code {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--cr-font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cr-loader-track {
+  flex: none;
+  width: 92px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(60, 242, 230, 0.16);
+}
+
+.cr-loader-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3cf2e6, #9ffaf3 55%, #ffaa2c);
+  transform-origin: left center;
+  transform: scaleX(0.35);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------------------------------------------------
+   08. World-Anchored Clamped Inspector Card
+   -------------------------------------------------------------------------- */
+
+.cr-inspector {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  padding: 12px 14px 13px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 242, 230, 0.45) transparent;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(160deg, rgba(8, 14, 24, 0.95), rgba(5, 9, 16, 0.92)) padding-box,
+    linear-gradient(140deg, rgba(60, 242, 230, 0.64), rgba(60, 242, 230, 0.16) 50%, rgba(255, 170, 44, 0.42)) border-box;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #eaf8f8;
+  font-family: var(--cr-font-sans);
+  pointer-events: auto;
+  box-shadow:
+    0 22px 50px -18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(4, 8, 14, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cr-inspector[hidden] {
+  display: none !important;
+}
+
+.cr-inspector:not([hidden]) {
+  animation: cr-insp-enter 180ms ease-out both;
+}
+
+.cr-inspector.is-below {
+  box-shadow:
+    0 22px 50px -18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(4, 8, 14, 0.6),
+    inset 0 -1px 0 rgba(60, 242, 230, 0.2);
+}
+
+@keyframes cr-insp-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cr-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.cr-insp-code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cr-cyan);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cr-insp-close {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 242, 230, 0.28);
+  background: rgba(60, 242, 230, 0.08);
+  color: #d6fbfb;
+  font-family: var(--cr-font-sans);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.cr-insp-close:active {
+  transform: scale(0.94);
+}
+
+.cr-insp-title {
+  margin: 0 0 6px;
+  color: #f4ffff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.cr-insp-desc {
+  margin: 0;
+  color: #a9c3c8;
+  font-size: 12.5px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cr-insp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cr-insp-actions:empty {
+  display: none;
+}
+
+.cr-insp-action {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(60, 242, 230, 0.38);
+  background: rgba(60, 242, 230, 0.1);
+  color: #d9fffd;
+  font-family: var(--cr-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.cr-insp-action:first-child {
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+  color: #050b10;
+  font-weight: 600;
+}
+
+.cr-insp-action[href] {
+  border-color: rgba(255, 170, 44, 0.5);
+  background: rgba(255, 170, 44, 0.1);
+  color: #ffe3b0;
+}
+
+.cr-insp-action[href]:first-child {
+  background: #ffaa2c;
+  border-color: #ffaa2c;
+  color: #1a1000;
+}
+
+.cr-insp-action:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   09. Hover States (fine pointers only)
+   -------------------------------------------------------------------------- */
+
+@media (hover: hover) and (pointer: fine) {
+  .cr-btn:hover {
+    border-color: rgba(60, 242, 230, 0.68);
+    background-color: rgba(60, 242, 230, 0.12);
+    color: #f2ffff;
+    transform: translateY(-1px);
+  }
+
+  .cr-btn-back:hover {
+    border-color: rgba(60, 242, 230, 0.9);
+    background: linear-gradient(180deg, rgba(60, 242, 230, 0.26), rgba(60, 242, 230, 0.1));
+    color: #efffff;
+  }
+
+  .cr-btn-portal:hover {
+    border-color: rgba(255, 170, 44, 0.92);
+    background: linear-gradient(180deg, rgba(255, 170, 44, 0.3), rgba(255, 170, 44, 0.1));
+    color: #fff3da;
+  }
+
+  .cr-btn[aria-pressed="true"]:hover {
+    background: #76f8ef;
+    border-color: #76f8ef;
+    color: #050b10;
+  }
+
+  .cr-mini-toggle:hover,
+  .cr-insp-close:hover {
+    border-color: rgba(60, 242, 230, 0.68);
+    background: rgba(60, 242, 230, 0.18);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .cr-map-lm:hover .cr-map-lm-ring {
+    fill: rgba(60, 242, 230, 0.26);
+    stroke: #eaffff;
+    stroke-width: 1.8;
+  }
+
+  .cr-insp-action:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+  }
+
+  .cr-insp-action[href]:hover {
+    border-color: rgba(255, 170, 44, 0.88);
+    background: rgba(255, 170, 44, 0.2);
+    color: #fff2d8;
+  }
+
+  .cr-insp-action:first-child:hover {
+    background: #7cf8ef;
+    border-color: #7cf8ef;
+    color: #050b10;
+  }
+
+  .cr-insp-action[href]:first-child:hover {
+    background: #ffbf57;
+    border-color: #ffbf57;
+    color: #1a1000;
+  }
+}
+
+@media (hover: none) {
+  .cr-btn:active {
+    filter: brightness(1.12);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Tablet Squeeze — keep status pill clear of bottom control clusters
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .cr-status-pill {
+    max-width: 220px;
+  }
+
+  .cr-status-pill::before {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Mobile (<= 720px) — compact map, wrapped 36px+ controls, zero overflow
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .cr-body {
+    --cr-pad-x: 10px;
+    --cr-pad-y: 10px;
+  }
+
+  .cr-loader {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    gap: 7px;
+    max-width: calc(100vw - 20px);
+    padding: 5px 9px;
+  }
+
+  .cr-loader-code {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .cr-loader-track {
+    width: 56px;
+  }
+
+  /* While the loader pill is active, nudge the top clusters below it */
+  .cr-loader:not(.is-done) ~ .cr-top-left,
+  .cr-loader:not(.is-done) ~ .cr-top-right {
+    top: calc(54px + env(safe-area-inset-top, 0px));
+  }
+
+  .cr-top-left {
+    gap: 6px;
+    max-width: calc(100vw - 160px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+
+  .cr-top-left .cr-glass-cluster {
+    gap: 5px;
+    padding: 5px;
+    border-radius: 16px;
+  }
+
+  .cr-top-left .cr-btn {
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .cr-top-left .cr-telemetry-strip {
+    gap: 4px 5px;
+    padding: 5px 8px;
+    border-radius: 12px;
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .cr-top-right .cr-minimap-box {
+    width: 132px;
+    padding: 7px 9px 9px;
+    border-radius: 12px;
+  }
+
+  .cr-top-right .cr-minimap-head {
+    gap: 4px;
+    min-height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .cr-top-right .cr-minimap-head .cr-mono {
+    overflow: visible;
+    font-size: 8px;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cr-mini-toggle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 9px;
+  }
+
+  .cr-minimap-svg {
+    width: 112px;
+    height: 102px;
+  }
+
+  .cr-bottom-left {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+    max-width: none;
+  }
+
+  .cr-bottom-left .cr-glass-cluster {
+    gap: 5px;
+    padding: 5px;
+    border-radius: 16px;
+  }
+
+  .cr-bottom-left .cr-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .cr-bottom-right {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    justify-content: stretch;
+    max-width: none;
+  }
+
+  .cr-status-pill {
+    width: 100%;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+
+  #cr-hover-label {
+    flex: 1 1 auto;
+    max-width: none;
+    font-size: 9.5px;
+    text-align: center;
+  }
+
+  .cr-inspector {
+    padding: 11px 12px 12px;
+    border-radius: 12px;
+  }
+
+  .cr-insp-close {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+
+  .cr-insp-title {
+    font-size: 15px;
+  }
+
+  .cr-insp-desc {
+    font-size: 12px;
+  }
+
+  .cr-insp-action {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 11px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Reduced Motion & Paused Scene
+   -------------------------------------------------------------------------- */
+
+html.motion-paused .cr-dot {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-loader,
+  .cr-loader.is-done,
+  .cr-loader-bar,
+  .cr-btn,
+  .cr-mini-toggle,
+  .cr-insp-close,
+  .cr-insp-action,
+  .cr-top-left,
+  .cr-top-right,
+  .cr-map-lm-ring {
+    transition: none !important;
+  }
+
+  .cr-dot,
+  .cr-inspector:not([hidden]) {
+    animation: none !important;
+  }
+
+  .cr-btn:hover,
+  .cr-btn:active,
+  .cr-mini-toggle:hover,
+  .cr-mini-toggle:active,
+  .cr-insp-close:hover,
+  .cr-insp-close:active,
+  .cr-insp-action:hover,
+  .cr-insp-action:active {
+    transform: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. Forced Colors Accessibility Fallback
+   -------------------------------------------------------------------------- */
+
+@media (forced-colors: active) {
+  .cr-glass-cluster,
+  .cr-minimap-box,
+  .cr-telemetry-strip,
+  .cr-status-pill,
+  .cr-inspector,
+  .cr-loader {
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    color: CanvasText !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .cr-minimap-box::before,
+  .cr-minimap-box::after {
+    border-color: CanvasText !important;
+  }
+
+  .cr-btn,
+  .cr-mini-toggle,
+  .cr-insp-close,
+  .cr-insp-action {
+    border: 1px solid ButtonText !important;
+    background: ButtonFace !important;
+    color: ButtonText !important;
+    box-shadow: none !important;
+    forced-color-adjust: none;
+    transition: none !important;
+  }
+
+  .cr-dot,
+  .cr-loader,
+  .cr-loader-bar,
+  .cr-map-lm-ring,
+  .cr-inspector:not([hidden]) {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .cr-btn[aria-pressed="true"],
+  .cr-insp-action:first-child,
+  .cr-insp-action[href]:first-child {
+    border-color: Highlight !important;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  .cr-btn-back,
+  .cr-btn-portal {
+    border-color: ButtonText !important;
+    color: ButtonText !important;
+  }
+
+  .cr-btn:focus-visible,
+  .cr-mini-toggle:focus-visible,
+  .cr-insp-close:focus-visible,
+  .cr-insp-action:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+  }
+
+  .cr-dot,
+  .cr-status-pill::before,
+  .cr-loader-bar {
+    background: Highlight !important;
+    box-shadow: none !important;
+  }
+
+  .cr-loader-track {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+  }
+
+  .cr-telemetry-strip .cr-mono,
+  #cr-train-readout,
+  #cr-hover-label,
+  .cr-insp-code,
+  .cr-insp-title,
+  .cr-insp-desc,
+  .cr-minimap-head .cr-mono,
+  .cr-loader-code {
+    color: CanvasText !important;
+  }
+
+  .cr-insp-code {
+    color: Highlight !important;
+  }
+
+  .cr-map-lm-hit {
+    fill: transparent !important;
+  }
+
+  .cr-map-lm .cr-map-lm-ring {
+    fill: Canvas !important;
+    stroke: CanvasText !important;
+  }
+
+  .cr-map-lm .cr-map-lm-text {
+    fill: CanvasText !important;
+  }
+
+  .cr-map-lm.is-active .cr-map-lm-ring,
+  .cr-map-lm[aria-pressed="true"] .cr-map-lm-ring {
+    fill: Highlight !important;
+    stroke: HighlightText !important;
+    filter: none !important;
+  }
+
+  .cr-map-lm.is-active .cr-map-lm-text,
+  .cr-map-lm[aria-pressed="true"] .cr-map-lm-text {
+    fill: HighlightText !important;
+  }
+
+  #cr-minimap-svg > rect {
+    fill: Canvas !important;
+    stroke: CanvasText !important;
+  }
+
+  #cr-minimap-svg > line {
+    stroke: CanvasText !important;
+  }
+
+  #cr-map-cam path {
+    fill: Highlight !important;
+    stroke: HighlightText !important;
+  }
+
+  #cr-map-cam circle {
+    fill: HighlightText !important;
+    stroke: CanvasText !important;
+  }
+
+  #cr-map-cam {
+    filter: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   14. Forced Colors + OS Reduced Transparency Friendly Cleanup
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  .cr-glass-cluster,
+  .cr-minimap-box,
+  .cr-telemetry-strip,
+  .cr-status-pill,
+  .cr-inspector,
+  .cr-loader {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .cr-glass-cluster {
+    background: rgba(7, 11, 18, 0.96);
+  }
+
+  .cr-minimap-box {
+    background:
+      linear-gradient(155deg, rgba(9, 15, 25, 0.98), rgba(5, 9, 16, 0.97)) padding-box,
+      linear-gradient(135deg, rgba(60, 242, 230, 0.64), rgba(60, 242, 230, 0.14) 46%, rgba(255, 170, 44, 0.44)) border-box;
+  }
+
+  .cr-inspector {
+    background:
+      linear-gradient(160deg, rgba(8, 14, 24, 0.98), rgba(5, 9, 16, 0.97)) padding-box,
+      linear-gradient(140deg, rgba(60, 242, 230, 0.64), rgba(60, 242, 230, 0.16) 50%, rgba(255, 170, 44, 0.42)) border-box;
+  }
+}

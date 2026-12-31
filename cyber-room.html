@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="cyberpunk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="asset-version" content="">
+  <meta name="description" content="新京都赛博房间 07 · xingsu 的独立 3D 交互空间 — 多屏代码终端、复古主机卡带、电木吉他与夜雨高架轨道天际线。">
+  <title>ROOM 07 · 新京都赛博房间 — xingsu</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2306080d'/%3E%3Cpath d='M6 16h20M16 6v20' stroke='%233cf2e6' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ffaa2c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'" rel="stylesheet">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/cyber-room.css">
+  <style>html,body{margin:0;background:#05080f;color:#eef7f6;overflow:hidden;height:100%}</style>
+</head>
+<body class="cr-body">
+  <canvas id="cr-canvas" class="cr-canvas" aria-label="新京都 3D 赛博房间实时交互场景"></canvas>
+
+  <!-- Loading Receiver Needle (MengTo build-a-cyberpunk-room: native pointer stays live) -->
+  <div id="cr-loader" class="cr-loader" role="status" aria-live="polite">
+    <span class="cr-loader-code">ROOM 07 // NEO-KYOTO STUDIO</span>
+    <span class="cr-loader-track"><span id="cr-loader-bar" class="cr-loader-bar"></span></span>
+  </div>
+
+  <!-- Cluster 1: Top-Left Portal & Room Telemetry -->
+  <header class="cr-hud cr-top-left" aria-label="房间导航与跨境传送">
+    <div class="cr-glass-cluster">
+      <a class="cr-btn cr-btn-back" id="cr-back-home" href="./index.html">← 返回赛博终端</a>
+      <a class="cr-btn cr-btn-portal" id="cr-to-pavilion" href="./pavilion.html" title="跨入古境：京都茶阁 3D 展馆">京都茶阁 3D ↗</a>
+    </div>
+    <div class="cr-telemetry-strip">
+      <span class="cr-dot" aria-hidden="true"></span>
+      <span class="cr-mono">ROOM 07 · 31.23°N 121.47°E</span>
+      <span class="cr-mono" id="cr-train-readout">RAIL · APPROACHING</span>
+    </div>
+  </header>
+
+  <!-- Cluster 2: Top-Right 3-Landmark Calibrated Wayfinder Minimap -->
+  <aside class="cr-hud cr-top-right" aria-label="房间平面雷达小图">
+    <div class="cr-minimap-box" id="cr-minimap-box">
+      <div class="cr-minimap-head">
+        <span class="cr-mono">PLAN · 4.6×4.2M · N↑</span>
+        <button type="button" class="cr-mini-toggle" id="cr-map-toggle" aria-expanded="true" aria-label="折叠或展开平面雷达图">—</button>
+      </div>
+      <div class="cr-minimap-body" id="cr-minimap-body">
+        <svg id="cr-minimap-svg" class="cr-minimap-svg" viewBox="0 0 160 146" role="img" aria-label="赛博房间实时平面雷达与相机朝向">
+          <!-- Room outline -->
+          <rect x="12" y="12" width="136" height="122" fill="rgba(60,242,230,0.03)" stroke="rgba(60,242,230,0.42)" stroke-width="1.2"/>
+          <!-- Rear Rain Louver Window -->
+          <line x1="36" y1="12" x2="124" y2="12" stroke="#3cf2e6" stroke-width="2.6"/>
+          <!-- Code Workbench -->
+          <rect x="44" y="22" width="68" height="24" fill="rgba(60,242,230,0.12)" stroke="rgba(60,242,230,0.55)" stroke-width="1"/>
+          <!-- Retro Console Shelf -->
+          <rect x="14" y="50" width="16" height="44" fill="rgba(255,170,44,0.14)" stroke="rgba(255,170,44,0.62)" stroke-width="1"/>
+          <!-- Guitar & Amp Corner -->
+          <circle cx="128" cy="96" r="10" fill="rgba(255,59,107,0.14)" stroke="rgba(255,59,107,0.65)" stroke-width="1"/>
+          <!-- Landmark dots -->
+          <g id="cr-map-landmarks"></g>
+          <!-- Live camera marker (calibrated via 3 non-collinear landmarks) -->
+          <g id="cr-map-cam" transform="translate(110 116) rotate(0)">
+            <path d="M0 -14 L10 6 L0 2 L-10 6 Z" fill="rgba(60,242,230,0.34)" stroke="#3cf2e6" stroke-width="1.1"/>
+            <circle cx="0" cy="0" r="2.8" fill="#e8ffff"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Cluster 3: Bottom-Left Waypoints & Practical Room Controls -->
+  <nav class="cr-hud cr-bottom-left" aria-label="房间机位与环境控制">
+    <div class="cr-glass-cluster cr-waypoints" id="cr-waypoints" role="group" aria-label="预设视角机位">
+      <button type="button" class="cr-btn" data-station="0" aria-pressed="true">01 门口</button>
+      <button type="button" class="cr-btn" data-station="1" aria-pressed="false">02 代码桌</button>
+      <button type="button" class="cr-btn" data-station="2" aria-pressed="false">03 复古主机</button>
+      <button type="button" class="cr-btn" data-station="3" aria-pressed="false">04 吉他角</button>
+      <button type="button" class="cr-btn" data-station="4" aria-pressed="false">05 夜雨窗</button>
+    </div>
+    <div class="cr-glass-cluster cr-tools" role="group" aria-label="场景交互开关">
+      <button type="button" class="cr-btn" id="cr-btn-sit" aria-pressed="false">坐下看屏</button>
+      <button type="button" class="cr-btn" id="cr-btn-essay">切屏手稿</button>
+      <button type="button" class="cr-btn" id="cr-btn-rain" aria-pressed="true">夜雨</button>
+      <button type="button" class="cr-btn" id="cr-btn-audio" aria-pressed="false" aria-label="开启或关闭房间赛博环境音效">声</button>
+      <button type="button" class="cr-btn" id="cr-btn-motion" aria-label="暂停或恢复 3D 动效">静</button>
+    </div>
+  </nav>
+
+  <!-- Cluster 4: Bottom-Right Compact Status & Interaction Hint -->
+  <div class="cr-hud cr-bottom-right" aria-live="polite">
+    <div class="cr-status-pill" id="cr-status-pill">
+      <span class="cr-mono" id="cr-hover-label">拖拽环视 · 点击桌面终端 / 复古主机 / 吉他 / 夜雨窗交互</span>
+    </div>
+  </div>
+
+  <!-- World-Anchored Clamped Inspector Card (design-glass-game-hud) -->
+  <aside id="cr-inspector" class="cr-inspector" hidden aria-label="物件空间检视面板">
+    <div class="cr-insp-head">
+      <span class="cr-mono cr-insp-code" id="cr-insp-code">OBJ // 01</span>
+      <button type="button" class="cr-insp-close" id="cr-insp-close" aria-label="关闭检视面板">×</button>
+    </div>
+    <h2 class="cr-insp-title" id="cr-insp-title">多屏代码终端</h2>
+    <p class="cr-insp-desc" id="cr-insp-desc"></p>
+    <div class="cr-insp-actions" id="cr-insp-actions"></div>
+  </aside>
+
+  <script defer src="./scripts/vendor/three.min.js"></script>
+  <script defer src="./data/site-config.js"></script>
+  <script defer src="./scripts/theme.js"></script>
+  <script defer src="./scripts/garden-audio.js"></script>
+  <script defer src="./scripts/cyber-room-craft.js"></script>
+  <script defer src="./scripts/cyber-room-hud.js"></script>
+  <script defer src="./scripts/cyber-room-3d.js"></script>
+</body>
+</html>

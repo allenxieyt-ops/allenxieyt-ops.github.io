@@ -38,6 +38,113 @@
       ? 'cyberpunk'
       : (readStored() || 'garden');
 
+  let cyberLoadPromise = null;
+  const loadedAssets = new Set();
+
+  function getAssetVersion() {
+    return (document.querySelector('meta[name="asset-version"]')?.getAttribute('content') || '').trim();
+  }
+
+  function withVersion(url, skipVersion) {
+    if (skipVersion) return url;
+    const v = getAssetVersion();
+    return v ? `${url}?v=${encodeURIComponent(v)}` : url;
+  }
+
+  function loadStyleOnce(href) {
+    if (loadedAssets.has(href)) return Promise.resolve();
+    const existing = document.querySelector(`link[rel="stylesheet"][href^="${href}"]`);
+    if (existing) {
+      loadedAssets.add(href);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = withVersion(href, false);
+      const done = () => { loadedAssets.add(href); resolve(); };
+      link.onload = done;
+      link.onerror = done;
+      document.head.appendChild(link);
+    });
+  }
+
+  function loadScriptOnce(src, skipVersion) {
+    if (loadedAssets.has(src)) return Promise.resolve();
+    const existing = document.querySelector(`script[src^="${src}"]`);
+    if (existing) {
+      loadedAssets.add(src);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = withVersion(src, skipVersion);
+      s.async = false;
+      const done = () => { loadedAssets.add(src); resolve(); };
+      s.onload = done;
+      s.onerror = done;
+      document.head.appendChild(s);
+    });
+  }
+
+  function hasDualShell() {
+    return !!document.getElementById('cyber-shell');
+  }
+
+  function ensureCyberShellLoaded() {
+    const host = document.getElementById('cyber-shell');
+    if (!host) return Promise.resolve(false);
+    if (cyberLoadPromise) return cyberLoadPromise;
+
+    if (!host.childElementCount) {
+      host.innerHTML = '<div class="cyber-boot-splash" style="min-height:100vh;display:grid;place-items:center;background:#06080d;color:#3cf2e6;font:500 12px/1.6 \'JetBrains Mono\',monospace;letter-spacing:0.16em;">NEO-KYOTO.OS // MOUNTING INTERFACE...</div>';
+    }
+
+    cyberLoadPromise = (async () => {
+      await loadStyleOnce('./styles/cyber-shell.css');
+      if (!window.THREE) {
+        await loadScriptOnce('./scripts/vendor/three.min.js', true);
+      }
+      await Promise.all([
+        loadScriptOnce('./scripts/cyber-bg-webgl.js', false),
+        loadScriptOnce('./scripts/cyber-globe.js', false),
+        loadScriptOnce('./scripts/cyber-cartridges.js', false),
+        loadScriptOnce('./scripts/cyber-terminal.js', false),
+      ]);
+      await loadScriptOnce('./scripts/cyber-shell.js', false);
+      return true;
+    })();
+    return cyberLoadPromise;
+  }
+
+  function syncDualShell(isCyber) {
+    const cyberHost = document.getElementById('cyber-shell');
+    if (!cyberHost) return;
+    const gardenHost = document.getElementById('garden-shell');
+    const root = document.documentElement;
+    root.dataset.shell = isCyber ? 'cyber' : 'garden';
+    root.classList.toggle('garden-dormant', isCyber);
+    if (gardenHost) gardenHost.inert = isCyber;
+
+    if (isCyber) {
+      window.GardenShellLifecycle?.suspend?.();
+      cyberHost.hidden = false;
+      cyberHost.inert = false;
+      ensureCyberShellLoaded().then(() => {
+        if (current !== 'cyberpunk') {
+          window.CyberShell?.hibernate?.();
+          return;
+        }
+        window.CyberShell?.activate?.();
+      });
+    } else {
+      window.CyberShell?.hibernate?.();
+      cyberHost.hidden = true;
+      cyberHost.inert = true;
+      window.GardenShellLifecycle?.resume?.();
+    }
+  }
+
   function syncMetaAndDom(name) {
     const isCyber = name === 'cyberpunk';
     if (isCyber) document.documentElement.dataset.theme = 'cyberpunk';
@@ -49,6 +156,7 @@
     for (let i = 0; i < boundButtons.length; i++) {
       syncButton(boundButtons[i], isCyber);
     }
+    syncDualShell(isCyber);
   }
 
   function syncButton(entry, isCyber) {
@@ -175,8 +283,13 @@
 
   // Keep DOM/meta synchronized on script boot
   syncMetaAndDom(current);
+  if (document.readyState === 'loading' && current === 'cyberpunk') {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (current === 'cyberpunk') syncDualShell(true);
+    }, { once: true });
+  }
 
-  // Live cross-tab sync between index.html <-> pavilion.html
+  // Live cross-tab sync between index.html <-> pavilion.html <-> cyber-room.html
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEY && e.key !== null) return;
     const synced = e.newValue === 'cyberpunk' ? 'cyberpunk' : 'garden';
@@ -188,6 +301,11 @@
   window.GardenTheme = {
     get: () => current,
     isCyber: () => current === 'cyberpunk',
+    isDualShell: hasDualShell,
+    ensureCyberReady: () => ensureCyberShellLoaded().then(() => {
+      if (current === 'cyberpunk') window.CyberShell?.activate?.();
+      return !!window.CyberShell;
+    }),
     set,
     toggle,
     bindButton,

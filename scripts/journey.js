@@ -1320,6 +1320,7 @@
   }
 
   function open() {
+    if (document.documentElement.classList.contains('garden-dormant')) return;
     if (document.querySelector('dialog[open]')) return;
     query.value = '';
     search();
@@ -1342,6 +1343,7 @@
   $('find-close').onclick = () => finder.close();
   query.oninput = search;
   document.addEventListener('keydown', (e) => {
+    if (document.documentElement.classList.contains('garden-dormant')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       open();

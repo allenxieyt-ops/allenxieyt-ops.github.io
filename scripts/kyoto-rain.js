@@ -39,7 +39,7 @@
   }
 
   function isBlocked() {
-    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
+    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused') || document.documentElement.classList.contains('garden-dormant');
   }
   function isDialogOpen() {
     return !!document.querySelector('dialog[open]');

@@ -7,7 +7,7 @@
 (function () {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function isMotionBlocked() {
-    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
+    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused') || document.documentElement.classList.contains('garden-dormant');
   }
   function isDialogOpen() {
     return !!document.querySelector('dialog[open]');

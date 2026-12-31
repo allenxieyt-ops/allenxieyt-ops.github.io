@@ -38,6 +38,7 @@ jobs:
             const copyEntries = [
               "index.html",
               "pavilion.html",
+              "cyber-room.html",
               ".nojekyll",
               "styles",
               "scripts",
@@ -53,7 +54,7 @@ jobs:
 
             const re = /(href|src)="(\.\/(?:styles\/|data\/|scripts\/(?!vendor\/))[^"?]+)"/g;
             const metaRe = /<meta\s+name="asset-version"\s+content="[^"]*"\s*\/?>/;
-            for (const f of ["index.html", "pavilion.html"]) {
+            for (const f of ["index.html", "pavilion.html", "cyber-room.html"]) {
               const target = path.join(out, f);
               let html = fs.readFileSync(target, "utf8");
               html = html.replace(re, `$1="$2?v=${v}"`);

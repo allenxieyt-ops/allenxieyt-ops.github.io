@@ -68,4 +68,15 @@
   - **Web Audio 赛博合成音景**：`garden-audio.js` 保持默认静音与 6 声部上限，在赛博模式下平滑切换 A3 min9 合成器音阶与冷夜滤波参数。
 - **21 项全量自动化回归（`qa/smoke.mjs` Group 4）**：新增主站双主题切换与 Shadow DOM 同步、刷新持久化与防吞墨校验、全站检索与茶阁跨页继承、以及 390×844 移动端赛博零溢出与触控区断言（**21 / 21 PASS**）。
 
+### 11. 赛博朋克整站同页双壳重构（`#cyber-shell`）与独立 3D 赛博房间（`cyber-room.html`）（`2026-12-31`）
+- **同页双壳零泄漏架构（`index.html` / `scripts/theme.js` / `scripts/app.js`）**：不再停留在原卷轴 DOM 上改色换皮，而是用 `.garden-shell` 包裹原静谧花园并新增懒挂载点 `#cyber-shell`；默认静谧态下零赛博 CSS/JS 载荷（首屏脚本维持 `16`，茶阁评分维持 **`9.27 / 10`**、DrawCalls **`386`**）；切换至赛博模式时置位 `html.garden-dormant`、关闭花园弹窗与 body 级固定画布、休眠 9 个花园脚本 rAF，并在同一 URL 下按需挂载全新界面壳。
+- **五大重构工作区与 MengTo/Skills 硬核交互（`styles/cyber-shell.css` / `scripts/cyber-*.js`）**：
+  - **工程网格与固定 WebGL 背景**：12 列 1px 边框网格 + 纯 CSS 8 层 L 形校准框 + 单 WebGL 上下文融合垂直激光刀、角点激光与透视科技网格 + 顶栏玻璃暗夜实时上海时钟与音谱；
+  - **00 OVERRIDE 总控**：液态铬金金属反射字标（暗地平线夹双亮带）+ Three.js r188 世界空间 3.4s 线框扫描核心（完成后自动 `dispose` 临时线框）；
+  - **01 PROFILE & 02 ARCHIVES**：双栏技术分屏 + `mask-composite: intersect` 164×107px ASCII 抖动悬停解码像框 + 彻底摒弃纸书隐喻的双栏 9 篇随笔解码终端（含阶段筛选、实时进度与关联跳转）；
+  - **03 HARDWARE & 04 ORBITAL**：毫米级倒角 3D 复古主机与 9 枚带镀金金手指的离线贴图卡带检视柜（31° FOV 拾起旋转 + 5600 点面积权重悬停粒子消融），以及 `2600 + 1300` 点 3D 粒子知识星图球与前景空间 AR 坐标投影读数；
+  - **真实命令行终端**：底部 `>_` 命令行与 `Ctrl / ⌘ + K` Fuse 检索面板（支持 `help` / `ls` / `open` / `read` / `inspect` / `scan` / `audio` / `room` / `pavilion` / `switch garden` / `clear`）。
+- **独立 3D 赛博房间 `cyber-room.html`（古今双境）**：基于本地 Three.js r188 构建 `4.6m × 2.9m × 4.2m` 米制赛博工作室（冷电青百叶夜雨窗 + 14 秒循环高架列车同步桌面掠射高光 + 实时渲染 9 篇个人随笔的多屏代码桌 + 复古主机 P3/P5 卡带架 + 云杉木吉他角 + 遮挡感知 Raycaster），配套 4 簇透明交互玻璃 HUD、3 地标校准平面雷达小图与世界锚定自动避障检视卡，并与京都茶阁 `pavilion.html` 双向直连。
+- **25 项全量自动化回归与部署闭环（`qa/smoke.mjs` Group 1–5 / `.github/workflows/deploy-pages.yml`）**：升级 Group 4 覆盖双壳懒加载/命令行切回/390px 移动端，新增 Group 5 覆盖 `cyber-room.html` `file://` 与 HTTP 全交互，同步纳入 GitHub Pages 打包与缓存戳列表。
+
 

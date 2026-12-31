@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-31T13:27:34.262Z",
+  "date": "2026-12-31T14:39:06.680Z",
   "pavilion": {
     "perf": {
-      "fps": 177,
+      "fps": 168,
       "drawCalls": 386,
       "triangles": 94198,
-      "geometries": 214,
+      "geometries": 201,
       "textures": 42,
       "programs": 48,
       "mobile": false,
@@ -15,8 +15,8 @@
       "hdrPost": true,
       "hdrSamples": 4,
       "loopActive": false,
-      "medianMs": 7.6,
-      "p90Ms": 10.5
+      "medianMs": 12.5,
+      "p90Ms": 17.4
     },
     "woodScore": {
       "metrics": {
@@ -24,7 +24,7 @@
         "crushPct": 0.0093,
         "p1": 5.75,
         "p50": 34.5,
-        "p99": 140.5,
+        "p99": 140.75,
         "rangeStops": 7.1924,
         "grainContrast": 0.1214,
         "grainAniso": 1.9881,
@@ -379,8 +379,8 @@
   },
   "mainSite": {
     "desktop": {
-      "domContentLoadedMs": 430,
-      "loadMs": 448,
+      "domContentLoadedMs": 462,
+      "loadMs": 479,
       "initialScriptCount": 16,
       "scripts": [
         "./scripts/vendor/garden.js",

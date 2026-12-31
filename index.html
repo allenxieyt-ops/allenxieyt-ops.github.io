@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <script>try{if(localStorage.getItem('qg-theme')==='cyberpunk'){document.documentElement.dataset.theme='cyberpunk';var _m=document.querySelector('meta[name="color-scheme"]');if(_m)_m.content='dark';}}catch(e){}</script>
+  <script>try{if(localStorage.getItem('qg-theme')==='cyberpunk'){var _r=document.documentElement;_r.dataset.theme='cyberpunk';_r.dataset.shell='cyber';_r.classList.add('garden-dormant');var _m=document.querySelector('meta[name="color-scheme"]');if(_m)_m.content='dark';}}catch(e){}</script>
+  <style>html.garden-dormant .garden-shell,html.garden-dormant #ink-cursor-canvas,html.garden-dormant .kyoto-rain-canvas{display:none!important}html.garden-dormant,html.garden-dormant body{background:#06080d;color:#eef7f6}#cyber-shell[hidden]{display:none!important}</style>
   <meta name="asset-version" content="">
   <meta name="description" content="静谧花园 · xingsu 的数字花园 — 收录人际复盘与边界思考、木吉他与 P 系列 OST、踢球与曼城、以及和 AI 共创的 Vibe Coding 记录。">
   <link rel="canonical" href="https://allenxieyt-ops.github.io/">
@@ -31,10 +32,10 @@
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/main.css">
   <link rel="stylesheet" href="./styles/journey.css">
-  <link rel="stylesheet" href="./styles/theme-cyberpunk.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
+  <div id="garden-shell" class="garden-shell">
   <a class="skip-link" href="#main-content">跳至主要内容</a>
 
   <!-- Stepped Progressive Blur Top Canopy (MengTo/Skills: progressive-blur) -->
@@ -673,6 +674,8 @@
     <div class="find-row"><input autofocus type="search" id="query" aria-label="搜索手稿、作品与器物" placeholder="搜索手稿、作品与器物" autocomplete="off"><button id="find-close">关闭</button></div>
     <p id="find-status" role="status"></p><div id="hits"></div>
   </dialog>
+  </div>
+  <div id="cyber-shell" class="cyber-shell" hidden inert aria-label="新京都赛博工程终端"></div>
   <script defer src="./scripts/vendor/garden.js"></script>
   <script defer src="./data/site-config.js"></script>
   <script defer src="./scripts/theme.js"></script>

@@ -6,7 +6,7 @@
 (function () {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function isMotionBlocked() {
-    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
+    return reducedMotion.matches || document.documentElement.classList.contains('motion-paused') || document.documentElement.classList.contains('garden-dormant');
   }
 
   function clamp01(v) {
@@ -401,6 +401,7 @@
     }
 
     function requestRender() {
+      if (document.documentElement.classList.contains('garden-dormant')) return;
       if (!raf) raf = requestAnimationFrame(render);
     }
 
