@@ -12,7 +12,19 @@ node qa/scorecard.mjs --out qa/baseline.json --shots
 
 # 运行回归评测并与基线输出 Before -> After 对比
 node qa/scorecard.mjs --out qa/latest.json --compare qa/baseline.json --shots
+
+# 运行零依赖端到端冒烟回归套件（可选保存 JSON 报告）
+node qa/smoke.mjs
+node qa/smoke.mjs --out qa/smoke-latest.json
 ```
+
+### 冒烟回归套件 `qa/smoke.mjs` 覆盖范围
+
+与 `scorecard.mjs` 复用同一套零 npm 依赖技术栈（Node 24 原生 `WebSocket` + 本地无头 Chrome/Edge CDP，`1440×900` 桌面视口），共 3 组用例；全部 `PASS` 退出码 `0`，任一失败退出码 `1`：
+
+1. **静态语法与 `file://` 离线健壮性**：`scripts/*.js`、`data/*.js`、`qa/metrics.js`、`qa/scorecard.mjs`、`qa/smoke.mjs` 全部通过 `node --check`，且 `scripts/*.js` / `data/*.js` 不含顶层 ES Module `import` / `export`；以真实 `file://` URL 打开 `index.html` 与 `pavilion.html?skipIntro=1`，校验零未捕获 JS 异常、首屏核心节点（`#folio-title`、`#atlas-split.springTo`）挂载及 `window.__sceneDebug` 就绪。
+2. **主站 `index.html`（HTTP）**：初始 5 个按需模块未加载基线与 9 篇手稿；京都夜雨懒加载开关；卷二手稿滚动、Paper Cinder 阅读弹窗与 3D 翻书 `/ 09` 计数；卷三水波 / 3D 器物 / 液态玻璃 / 深度重打光按需加载；卷四等高线懒加载与 `topo → stars → split → topo` 三态循环；全站搜索 `#find-open` 输入「茶阁」；全程零控制台错误与零页面异常。
+3. **京都茶阁 `pavilion.html`（HTTP）**：4 胶囊 GPU 玻璃（`has-gpu-glass`）；1:100 平面导览小图开合与 5 个导览站点；器物志 `inspectArtifact('kettle')` 与微距 2× 浅景深焦距放大（`> 初始 × 1.3`）及复位关闭；四季（春 / 冬 / 秋）切换、夜雨开关、分辨率 `auto ↔ fixed200` 切换、静动休眠（150ms 后 `loopActive === false`）；全程零控制台错误与零页面异常。
 
 ## v2.0 量化验收对比（基于 `12f1f4c`, `2026-12-31`）
 
