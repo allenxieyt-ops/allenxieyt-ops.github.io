@@ -1,0 +1,2439 @@
+/* ==========================================================================
+   Neo-Kyoto Dither Laser — Cyberpunk Dark Theme (Opt-in)
+   MengTo/Skills: dither-laser-dark-mode + framed-tech-dark-border-gradient
+
+   Contract:
+   - Every visual rule is scoped to html[data-theme="cyberpunk"], except the
+     View Transitions scan rules and the forced-colors accessibility fallback.
+   - Zero motion-hint declarations (keeps persistent compositor layers at 0).
+   - Filters are restricted to specific image elements; never body/main/canvas.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. View Transitions — Circular Laser Scan Reveal (top-level, opt-in via attr)
+   -------------------------------------------------------------------------- */
+@keyframes qg-theme-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
+::view-transition-old(root) {
+  animation: none;
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+html[data-theme-vt="1"]::view-transition-new(root) {
+  z-index: 2;
+  animation: qg-theme-reveal 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+html.motion-paused::view-transition-group(*),
+html.motion-paused::view-transition-old(*),
+html.motion-paused::view-transition-new(*) {
+  animation: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. Core Palette & Token Overrides (WCAG AA baseline)
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] {
+  color-scheme: dark;
+
+  /* Warm Archival Paper Surfaces -> Obsidian Night Surfaces */
+  --paper-base: #07090d;
+  --paper-stone: #0b0f17;
+  --paper-elevated: #0d121a;
+  --paper-ink: #eef7f6;
+  --paper-secondary: #93b3b8;
+  --paper-muted: #66838d;
+  --paper-rule: rgba(60, 242, 230, 0.16);
+  --paper-rule-strong: rgba(60, 242, 230, 0.34);
+
+  /* Deep Cedar & Moss Forest Ink -> Neo-Kyoto Night */
+  --forest-base: #07090d;
+  --forest-deep: #05070b;
+  --forest-surface: #0e141e;
+  --forest-ink: #eef7f6;
+  --forest-secondary: #9ebbc0;
+  --forest-muted: #6b8892;
+  --forest-rule: rgba(60, 242, 230, 0.18);
+  --forest-rule-strong: rgba(60, 242, 230, 0.36);
+
+  /* Restrained Botanical Accents -> Laser Cyan / Amber / Vermilion */
+  --accent-moss: #3cf2e6;
+  --accent-celadon: #3cf2e6;
+  --accent-gold: #ffaa2c;
+  --accent-amber: #ff3b6b;
+  --accent-ivory: #e8ffff;
+
+  /* Moss Glass -> Deep Sea Carbon Glass */
+  --moss-glass-bg: linear-gradient(155deg, rgba(13, 21, 31, 0.9), rgba(7, 10, 16, 0.95));
+  --moss-glass-border: rgba(60, 242, 230, 0.28);
+
+  /* Native Scrollbar & Accent */
+  --scrollbar-track: #06080d;
+  --scrollbar-thumb: #1f4852;
+  accent-color: var(--accent-moss);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+
+  /* Low-opacity deep-sea charcoal shadows (no glow fog) */
+  --shadow-sm:
+    0 1px 2px rgba(2, 5, 9, 0.5),
+    0 3px 10px rgba(2, 5, 9, 0.42);
+  --shadow-md:
+    0 2px 4px rgba(2, 5, 9, 0.55),
+    0 10px 24px rgba(2, 5, 9, 0.5),
+    0 20px 40px -16px rgba(2, 5, 9, 0.46);
+  --shadow-lg:
+    0 4px 8px rgba(2, 5, 9, 0.6),
+    0 18px 40px rgba(2, 5, 9, 0.55),
+    0 40px 90px -24px rgba(2, 5, 9, 0.62);
+
+  /* Theme-local helpers (dither tile, laser border rail) */
+  --cyber-border-grad: linear-gradient(
+    135deg,
+    rgba(60, 242, 230, 0.42),
+    rgba(60, 242, 230, 0.08) 45%,
+    rgba(255, 170, 44, 0.22)
+  );
+  --cyber-dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%233cf2e6'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23e8ffff'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%233cf2e6'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23e8ffff'/%3E%3C/svg%3E");
+  --cyber-dither-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%233cf2e6' fill-opacity='0.05'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23e8ffff' fill-opacity='0.04'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%233cf2e6' fill-opacity='0.045'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23e8ffff' fill-opacity='0.035'/%3E%3C/svg%3E");
+  overflow-x: clip;
+}
+
+html[data-theme="cyberpunk"] ::selection {
+  background: rgba(60, 242, 230, 0.28);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] ::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+html[data-theme="cyberpunk"] ::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+html[data-theme="cyberpunk"] body {
+  background-color: var(--forest-deep);
+  background-image: var(--cyber-dither-bg);
+  background-size: 4px 4px;
+  background-attachment: fixed;
+  color: var(--paper-ink);
+}
+
+/* --------------------------------------------------------------------------
+   3. MengTo Dither-Laser Night Texture + 1px Gradient Border Rails
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .ink-scroll-chapter .washi-grain {
+  opacity: 0.04;
+  background-image: var(--cyber-dither);
+  background-size: 4px 4px;
+  pointer-events: none;
+}
+
+html[data-theme="cyberpunk"] .study-stage::after,
+html[data-theme="cyberpunk"] .notes-stage::after,
+html[data-theme="cyberpunk"] .gallery-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0.04;
+  pointer-events: none;
+  background-image: var(--cyber-dither);
+  background-size: 4px 4px;
+}
+
+html[data-theme="cyberpunk"] .manuscript-spread,
+html[data-theme="cyberpunk"] .observatory-ledger,
+html[data-theme="cyberpunk"] .pav-card {
+  position: relative;
+}
+
+html[data-theme="cyberpunk"] .manuscript-spread,
+html[data-theme="cyberpunk"] .atlas-season-split {
+  border: 1px solid transparent;
+  background: var(--cyber-border-grad) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] :is(
+    .craft-showcase-ledger,
+    .observatory-ledger,
+    .note-dialog,
+    .book-3d-dialog,
+    #finder,
+    .pav-card,
+    .pav-minimap,
+    .pav-inspect
+  ) {
+  border: 1px solid transparent;
+}
+
+html[data-theme="cyberpunk"] :is(
+    .manuscript-spread,
+    .observatory-ledger,
+    .pav-card,
+    .pav-minimap,
+    .pav-inspect
+  )::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid rgba(60, 242, 230, 0.7);
+  border-left: 1px solid rgba(60, 242, 230, 0.7);
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Subtle inner top highlight for framed tech surfaces */
+html[data-theme="cyberpunk"] :is(
+    .craft-showcase-ledger,
+    .observatory-ledger,
+    .note-dialog,
+    .book-3d-dialog,
+    #finder,
+    .pav-card,
+    .pav-minimap,
+    .pav-inspect
+  ) {
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-md);
+}
+
+/* Hero laser beams & cold night mist */
+html[data-theme="cyberpunk"] .hero-sunbeams {
+  opacity: 0.74;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(
+      112deg,
+      transparent 16%,
+      rgba(60, 242, 230, 0.08) 24%,
+      rgba(232, 255, 255, 0.34) 25.1%,
+      rgba(60, 242, 230, 0.12) 26.1%,
+      transparent 29%,
+      transparent 44%,
+      rgba(60, 242, 230, 0.07) 47%,
+      rgba(232, 255, 255, 0.26) 48%,
+      rgba(60, 242, 230, 0.1) 49%,
+      transparent 52%,
+      transparent 68%,
+      rgba(60, 242, 230, 0.06) 72%,
+      rgba(232, 255, 255, 0.2) 72.9%,
+      rgba(60, 242, 230, 0.08) 73.9%,
+      transparent 77%
+    ),
+    radial-gradient(ellipse 42% 58% at 72% 16%, rgba(60, 242, 230, 0.1), transparent 68%);
+}
+
+html[data-theme="cyberpunk"] .hero-mist-far,
+html[data-theme="cyberpunk"] .hero-mist-seam {
+  opacity: 0.3;
+  background:
+    radial-gradient(ellipse 76% 42% at 78% 72%, rgba(147, 179, 184, 0.2), transparent 68%),
+    radial-gradient(ellipse 68% 38% at 32% 88%, rgba(60, 242, 230, 0.1), transparent 72%);
+}
+
+html[data-theme="cyberpunk"] .hero-mist-near {
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 13, 0) 0%,
+    rgba(7, 12, 18, 0.34) 68%,
+    rgba(7, 12, 18, 0.78) 100%
+  );
+}
+
+/* --------------------------------------------------------------------------
+   4. Shared Controls, Remapped Hardcoded Hues
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .glass-press strong::before {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .glass-press strong::after {
+  color: #ffaa2c;
+}
+
+html[data-theme="cyberpunk"] .btn-wave-layer {
+  background:
+    radial-gradient(
+      circle 74px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.2)),
+      rgba(60, 242, 230, calc(var(--glint-a, 0) * 0.08)) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle var(--hold-r, 56px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      rgba(232, 255, 255, calc(var(--hold, 0) * 0.14)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 26px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.42)) calc(100% - 10px),
+      rgba(255, 170, 44, calc(var(--wave-alpha, 0) * 0.24)) calc(100% - 3px),
+      transparent 100%
+    );
+}
+
+html[data-theme="cyberpunk"] .pill-toggle {
+  border-color: rgba(60, 242, 230, 0.3);
+  color: rgba(238, 247, 246, 0.86);
+  background: transparent;
+}
+
+html[data-theme="cyberpunk"] .pill-toggle:hover {
+  color: #e8ffff;
+  border-color: rgba(60, 242, 230, 0.62);
+}
+
+html[data-theme="cyberpunk"] .pill-toggle[aria-pressed="true"] {
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+  color: #050b10;
+  font-weight: 600;
+}
+
+html[data-theme="cyberpunk"] .pill-glider {
+  background: #3cf2e6;
+  box-shadow: 0 1px 2px rgba(2, 5, 9, 0.45);
+}
+
+html[data-theme="cyberpunk"] .has-pill-glider .pill-toggle[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .moss-rim-btn {
+  background: var(--moss-glass-bg);
+  border-color: rgba(60, 242, 230, 0.34);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .moss-rim-btn.has-glass-surface {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="cyberpunk"] .moss-rim-btn.has-glass-surface .btn-wave-layer {
+  background:
+    radial-gradient(
+      circle 86px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.22)),
+      rgba(60, 242, 230, calc(var(--glint-a, 0) * 0.1)) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle var(--hold-r, 56px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      rgba(232, 255, 255, calc(var(--hold, 0) * 0.14)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 26px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.44)) calc(100% - 10px),
+      rgba(255, 170, 44, calc(var(--wave-alpha, 0) * 0.26)) calc(100% - 3px),
+      transparent 100%
+    ),
+    var(--moss-glass-bg);
+  border: 1px solid rgba(60, 242, 230, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(60, 242, 230, 0.14),
+    var(--shadow-md);
+}
+
+html[data-theme="cyberpunk"] .moss-rim-btn::after {
+  background: conic-gradient(
+    from var(--rim-angle, 0deg),
+    transparent 10%,
+    #e8ffff 27%,
+    #3cf2e6 36%,
+    transparent 56%,
+    #ffaa2c 78%,
+    transparent 92%
+  );
+}
+
+html[data-theme="cyberpunk"] .btn-well {
+  background: #3cf2e6;
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .btn-sub-email {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .skip-link {
+  background: #eef7f6;
+  color: #07090d;
+}
+
+/* Flashlight card lamp -> restrained cyan rim sheen */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html[data-theme="cyberpunk"] .flashlight-card > .lamp {
+    background: radial-gradient(
+      circle var(--flashlight-radius) at var(--x, -999px) var(--y, -999px),
+      rgba(60, 242, 230, 0.08),
+      rgba(60, 242, 230, 0.025) 48%,
+      transparent 74%
+    );
+  }
+
+  html[data-theme="cyberpunk"] .flashlight-card > .lamp::after {
+    background: radial-gradient(
+      circle var(--flashlight-radius) at var(--x, -999px) var(--y, -999px),
+      rgba(60, 242, 230, 0.78),
+      rgba(255, 170, 44, 0.36) 44%,
+      transparent 72%
+    );
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4.1 Top Dock, Progress Rail & Chapter Pill
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .gradient-blur::after {
+  background: linear-gradient(to bottom, rgba(4, 7, 12, 0.5), transparent);
+}
+
+html[data-theme="cyberpunk"] .chapter-pill {
+  border-color: rgba(60, 242, 230, 0.34);
+  background: rgba(7, 12, 18, 0.86);
+  color: rgba(238, 247, 246, 0.92);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme="cyberpunk"] .chapter-pill:hover,
+html[data-theme="cyberpunk"] .chapter-pill:focus-visible {
+  border-color: rgba(60, 242, 230, 0.68);
+}
+
+html[data-theme="cyberpunk"] .chapter-pill-dot {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .chapter-pill-num {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .dock-brand {
+  background: rgba(8, 13, 20, 0.86);
+  border-color: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.1),
+    var(--shadow-md);
+}
+
+html[data-theme="cyberpunk"] .dock-brand:hover {
+  background: rgba(13, 21, 31, 0.94);
+  border-color: rgba(60, 242, 230, 0.56);
+}
+
+html[data-theme="cyberpunk"] .brand-glyph {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .field-dock {
+  background: var(--moss-glass-bg);
+  border-color: var(--moss-glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.1),
+    var(--shadow-md);
+}
+
+html[data-theme="cyberpunk"] .dock-glider {
+  background: #3cf2e6;
+  box-shadow: 0 1px 2px rgba(2, 5, 9, 0.45);
+}
+
+html[data-theme="cyberpunk"] .field-dock a,
+html[data-theme="cyberpunk"] .dock-motion-btn {
+  color: rgba(238, 247, 246, 0.86);
+  background: transparent;
+}
+
+html[data-theme="cyberpunk"] .field-dock a:hover,
+html[data-theme="cyberpunk"] .dock-motion-btn:hover {
+  color: #e8ffff;
+  box-shadow: inset 0 0 0 1px rgba(60, 242, 230, 0.5);
+}
+
+html[data-theme="cyberpunk"] .field-dock a[aria-current="location"] {
+  background: #3cf2e6;
+  color: #050b10;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+html[data-theme="cyberpunk"] .field-dock.has-dock-glider a[aria-current="location"] {
+  background: transparent;
+  color: #050b10;
+  box-shadow: none;
+}
+
+html[data-theme="cyberpunk"] .dock-motion-btn {
+  background: rgba(60, 242, 230, 0.08);
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .dock-pavilion-link {
+  color: #ffaa2c !important;
+  border-color: rgba(255, 170, 44, 0.36);
+}
+
+html[data-theme="cyberpunk"] .dock-motion-btn.is-audio-on {
+  border-color: rgba(60, 242, 230, 0.5);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .dock-motion-btn.is-audio-on::after {
+  background: #ffaa2c;
+}
+
+html[data-theme="cyberpunk"] .dock-motion-btn.is-rain-on::after {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #theme-toggle {
+  position: relative;
+}
+
+html[data-theme="cyberpunk"] #theme-toggle.is-theme-cyber::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3cf2e6;
+  box-shadow: none;
+}
+
+html[data-theme="cyberpunk"] .global-scroll-thread {
+  background: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .global-scroll-fill {
+  background: linear-gradient(180deg, #3cf2e6, #ffaa2c);
+}
+
+/* --------------------------------------------------------------------------
+   4.2 Hero Scrims, Scene Images & Action Buttons
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .scene-img {
+  filter: brightness(0.54) contrast(1.18) saturate(0.84) hue-rotate(148deg);
+}
+
+html[data-theme="cyberpunk"] .hero-scrim {
+  background:
+    linear-gradient(
+      96deg,
+      rgba(5, 8, 13, 0.92) 0%,
+      rgba(6, 10, 16, 0.72) 38%,
+      rgba(6, 10, 16, 0.24) 68%,
+      rgba(5, 8, 13, 0.08) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 13, 0.56) 0%,
+      transparent 24%,
+      transparent 74%,
+      rgba(4, 7, 12, 0.88) 100%
+    );
+}
+
+html[data-theme="cyberpunk"] .study-scrim {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 13, 0.42) 0%,
+      rgba(6, 10, 16, 0.62) 24%,
+      rgba(5, 9, 15, 0.82) 78%,
+      rgba(4, 7, 12, 0.97) 100%
+    );
+}
+
+html[data-theme="cyberpunk"] .study-exit-veil {
+  background: linear-gradient(180deg, rgba(5, 8, 13, 0.2) 0%, rgba(4, 7, 12, 0.92) 100%);
+}
+
+html[data-theme="cyberpunk"] .gallery-scrim {
+  background:
+    linear-gradient(
+      94deg,
+      rgba(5, 8, 13, 0.6) 0%,
+      rgba(6, 10, 16, 0.5) 48%,
+      rgba(5, 8, 13, 0.86) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 13, 0.82) 0%,
+      transparent 24%,
+      transparent 74%,
+      rgba(4, 7, 12, 0.96) 100%
+    );
+}
+
+html[data-theme="cyberpunk"] .gallery-sidelight {
+  background:
+    radial-gradient(ellipse 52% 68% at 24% 48%, rgba(60, 242, 230, 0.1), rgba(147, 179, 184, 0.04) 44%, transparent 74%),
+    linear-gradient(108deg, rgba(60, 242, 230, 0.06) 0%, transparent 48%);
+  opacity: 0.72;
+}
+
+html[data-theme="cyberpunk"] .dusk-scrim {
+  background:
+    linear-gradient(
+      96deg,
+      rgba(5, 8, 13, 0.93) 0%,
+      rgba(5, 9, 15, 0.78) 44%,
+      rgba(6, 10, 16, 0.32) 76%,
+      rgba(5, 8, 13, 0.18) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 13, 0.62) 0%,
+      transparent 24%,
+      transparent 70%,
+      rgba(4, 7, 12, 0.93) 100%
+    );
+}
+
+html[data-theme="cyberpunk"] .hero-subtitle,
+html[data-theme="cyberpunk"] .study-lead,
+html[data-theme="cyberpunk"] .gallery-lead,
+html[data-theme="cyberpunk"] .dusk-lead {
+  color: rgba(232, 243, 243, 0.88);
+  text-shadow: 0 1px 10px rgba(3, 6, 11, 0.55);
+}
+
+html[data-theme="cyberpunk"] .chapter-kicker.on-dark {
+  color: rgba(232, 243, 243, 0.86);
+}
+
+html[data-theme="cyberpunk"] .on-dark .kicker-dot {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .folio-bar {
+  color: rgba(222, 238, 239, 0.8);
+}
+
+html[data-theme="cyberpunk"] .folio-bar.on-paper {
+  border-top-color: rgba(60, 242, 230, 0.2);
+  color: rgba(176, 206, 212, 0.88);
+}
+
+html[data-theme="cyberpunk"] .quiet-link {
+  color: #d8f0f1;
+  border-bottom-color: rgba(60, 242, 230, 0.46);
+  opacity: 0.92;
+}
+
+html[data-theme="cyberpunk"] .quiet-link:hover {
+  color: #e8ffff;
+  border-bottom-color: rgba(60, 242, 230, 0.86);
+  opacity: 1;
+}
+
+html[data-theme="cyberpunk"] .stage .folio-num,
+html[data-theme="cyberpunk"] .stage .meta-mono {
+  color: rgba(158, 187, 192, 0.78);
+}
+
+html[data-theme="cyberpunk"] .hero-content,
+html[data-theme="cyberpunk"] .hero-shell .folio-bar {
+  text-shadow: 0 1px 8px rgba(3, 7, 12, 0.9);
+}
+
+/* Buttons across chapters */
+html[data-theme="cyberpunk"] .sumi-btn {
+  background: #0d1620;
+  border: 1px solid rgba(60, 242, 230, 0.34);
+  color: #eef7f6;
+  box-shadow: 0 3px 0 #03060a, var(--shadow-sm);
+}
+
+html[data-theme="cyberpunk"] .sumi-btn.has-glass-surface {
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="cyberpunk"] .sumi-btn.has-glass-surface .btn-wave-layer {
+  background:
+    radial-gradient(
+      circle 74px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.2)),
+      rgba(60, 242, 230, calc(var(--glint-a, 0) * 0.08)) 46%,
+      transparent 74%
+    ),
+    radial-gradient(
+      circle var(--hold-r, 56px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      rgba(232, 255, 255, calc(var(--hold, 0) * 0.14)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 24px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.42)) calc(100% - 9px),
+      rgba(255, 170, 44, calc(var(--wave-alpha, 0) * 0.24)) calc(100% - 3px),
+      transparent 100%
+    ),
+    linear-gradient(155deg, rgba(18, 29, 42, 0.96), rgba(8, 13, 21, 0.98));
+  border: 1px solid rgba(60, 242, 230, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.14),
+    0 3px 0 #03060a,
+    var(--shadow-sm);
+}
+
+html[data-theme="cyberpunk"] .sumi-btn.has-glass-surface:hover:not(:disabled) .btn-wave-layer {
+  border-color: rgba(60, 242, 230, 0.62);
+}
+
+html[data-theme="cyberpunk"] .sumi-dot {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .sumi-btn-quiet {
+  background: rgba(13, 21, 31, 0.82);
+  color: #cfe9ea;
+  border-color: rgba(60, 242, 230, 0.3);
+}
+
+html[data-theme="cyberpunk"] .sumi-btn-quiet[aria-pressed="true"] {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .folio-expand-btn {
+  border-color: rgba(60, 242, 230, 0.48);
+  background: rgba(13, 21, 31, 0.82);
+  color: #cfe9ea;
+}
+
+html[data-theme="cyberpunk"] .folio-expand-btn.has-glass-surface {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="cyberpunk"] .folio-expand-btn.has-glass-surface .btn-wave-layer {
+  border: 1px solid rgba(60, 242, 230, 0.48);
+  background:
+    radial-gradient(
+      circle 64px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.3)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 22px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.4)) calc(100% - 8px),
+      transparent 100%
+    ),
+    rgba(13, 21, 31, 0.84);
+}
+
+html[data-theme="cyberpunk"] .folio-expand-btn:hover {
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .folio-expand-btn:hover .btn-wave-layer {
+  background-color: #3cf2e6;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .folio-step-btn {
+  border-color: rgba(60, 242, 230, 0.44);
+  background: rgba(13, 21, 31, 0.78);
+  color: #cfe9ea;
+}
+
+html[data-theme="cyberpunk"] .folio-step-btn.has-glass-surface {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="cyberpunk"] .folio-step-btn.has-glass-surface .btn-wave-layer {
+  border: 1px solid rgba(60, 242, 230, 0.44);
+  background:
+    radial-gradient(
+      circle 58px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.28)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 22px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.4)) calc(100% - 8px),
+      transparent 100%
+    ),
+    rgba(13, 21, 31, 0.8);
+}
+
+html[data-theme="cyberpunk"] .folio-step-btn:hover:not(:disabled) {
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .folio-step-btn:hover:not(:disabled) .btn-wave-layer {
+  background-color: #3cf2e6;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .folio-readmore-btn {
+  border-color: rgba(60, 242, 230, 0.5);
+  background: rgba(13, 21, 31, 0.82);
+  color: #cfe9ea;
+}
+
+html[data-theme="cyberpunk"] .folio-readmore-btn:hover {
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+  color: #050b10;
+}
+
+/* --------------------------------------------------------------------------
+   4.3 Chapter 1 — Ink Scroll Pine & Bridge (Holographic Blueprint)
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .ink-scroll-chapter {
+  background:
+    radial-gradient(ellipse 74% 62% at 18% 22%, rgba(60, 242, 230, 0.07), transparent 62%),
+    radial-gradient(ellipse 64% 60% at 88% 82%, rgba(255, 170, 44, 0.05), transparent 66%),
+    #080c12;
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .ink-scroll-chapter::before {
+  background: linear-gradient(180deg, #080c12 0%, rgba(8, 12, 18, 0) 100%);
+}
+
+html[data-theme="cyberpunk"] .ink-scroll-chapter::after {
+  background: linear-gradient(180deg, rgba(8, 12, 18, 0) 0%, rgba(5, 8, 13, 0.88) 100%);
+}
+
+html[data-theme="cyberpunk"] .ink-paper-wash {
+  background:
+    linear-gradient(
+      96deg,
+      rgba(8, 12, 18, 0.97) 0%,
+      rgba(8, 12, 18, 0.93) 34%,
+      rgba(10, 20, 28, 0.52) 54%,
+      transparent 70%
+    ),
+    repeating-linear-gradient(90deg, rgba(60, 242, 230, 0.045) 0 1px, transparent 1px 46px);
+}
+
+html[data-theme="cyberpunk"] .ink-drawing {
+  mix-blend-mode: screen;
+  filter: invert(0.92) hue-rotate(155deg) saturate(1.45) contrast(1.12);
+}
+
+html[data-theme="cyberpunk"] .ink-hover-glow {
+  background: radial-gradient(
+    circle var(--ink-mr, 210px) at var(--ink-mx, 55%) var(--ink-my, 48%),
+    rgba(60, 242, 230, 0.34) 0%,
+    rgba(232, 255, 255, 0.16) 42%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+}
+
+html[data-theme="cyberpunk"] .ink-eyebrow {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .ink-rule {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .ink-headline {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .ink-tabs {
+  border-bottom-color: rgba(60, 242, 230, 0.2);
+}
+
+html[data-theme="cyberpunk"] .ink-tabs .tab-glider {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .ink-tab-btn {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .ink-tab-btn:hover {
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .ink-tab-btn[aria-selected="true"] {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .ink-prose p {
+  color: #d3e4e5;
+}
+
+html[data-theme="cyberpunk"] .ink-prose .ink-note {
+  color: #93b3b8;
+  border-top-color: rgba(60, 242, 230, 0.22);
+}
+
+html[data-theme="cyberpunk"] .ink-prose .note-subhead {
+  color: #e8ffff;
+  border-top-color: rgba(60, 242, 230, 0.22);
+}
+
+html[data-theme="cyberpunk"] .ink-seal {
+  border-color: #ff3b6b;
+  color: #ff3b6b;
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: 0 0 12px rgba(60, 242, 230, 0.45);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="ink"].is-light-ink .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: 0 0 12px rgba(60, 242, 230, 0.5);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="study"].is-light-ink .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: 0 0 10px rgba(60, 242, 230, 0.42);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="study"].is-dark-ink .ink-glyph.is-wet {
+  color: #ffd899;
+  text-shadow: 0 0 12px rgba(255, 170, 44, 0.34);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="prism"] .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: -1px 0 8px rgba(60, 242, 230, 0.42), 1px 0 8px rgba(255, 170, 44, 0.3);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="topo"] .ink-glyph.is-wet {
+  color: #ffd899;
+  text-shadow: 0 2px 12px rgba(255, 170, 44, 0.34);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="dusk"] .ink-glyph.is-wet {
+  color: #ffd899;
+  text-shadow: 0 0 14px rgba(255, 170, 44, 0.4);
+}
+
+/* --------------------------------------------------------------------------
+   4.4 Chapter 2 — Manuscript Spread, Folio & Reader Dialogs
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .manuscript-catalog {
+  background: rgba(9, 14, 22, 0.94);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .catalog-top {
+  border-bottom-color: rgba(60, 242, 230, 0.2);
+}
+
+html[data-theme="cyberpunk"] .catalog-label {
+  color: rgba(158, 187, 192, 0.84);
+}
+
+html[data-theme="cyberpunk"] .catalog-list {
+  scrollbar-color: rgba(60, 242, 230, 0.3) transparent;
+}
+
+html[data-theme="cyberpunk"] .catalog-active-rail {
+  background: linear-gradient(180deg, #3cf2e6, #ffaa2c);
+}
+
+html[data-theme="cyberpunk"] .catalog-item-btn {
+  border-bottom-color: rgba(60, 242, 230, 0.14);
+  color: rgba(238, 247, 246, 0.82);
+}
+
+html[data-theme="cyberpunk"] .catalog-item-btn::after {
+  background: linear-gradient(105deg, transparent 20%, rgba(60, 242, 230, 0.22) 50%, transparent 80%);
+}
+
+html[data-theme="cyberpunk"] .catalog-item-btn:hover {
+  background: rgba(60, 242, 230, 0.08);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .catalog-item-btn[aria-current="true"] {
+  background: rgba(60, 242, 230, 0.14);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .catalog-item-top {
+  color: rgba(158, 187, 192, 0.84);
+}
+
+html[data-theme="cyberpunk"] .manuscript-folio {
+  background: linear-gradient(90deg, #0a0f17 0%, #0d131c 5%, #0e151f 92%, #0a1018 100%);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .manuscript-folio::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(60, 242, 230, 0.08) 34%,
+    rgba(232, 255, 255, 0.2) 54%,
+    rgba(60, 242, 230, 0.06) 72%,
+    transparent 100%
+  );
+}
+
+html[data-theme="cyberpunk"] .folio-paper-grain {
+  opacity: 0.1;
+}
+
+html[data-theme="cyberpunk"] .folio-spine-shadow {
+  background: linear-gradient(90deg, rgba(2, 5, 9, 0.55), rgba(60, 242, 230, 0.06) 45%, transparent);
+}
+
+html[data-theme="cyberpunk"] .folio-meta-row {
+  border-bottom-color: rgba(60, 242, 230, 0.2);
+}
+
+html[data-theme="cyberpunk"] .folio-meta-row .meta-mono {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .stage-pill {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .stage-pill::before {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .stage-pill[data-stage="bud"]::before {
+  background: #ffaa2c;
+}
+
+html[data-theme="cyberpunk"] .stage-pill[data-stage="seed"]::before {
+  background: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .folio-title {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .folio-tags span {
+  color: #93b3b8;
+  border-color: rgba(60, 242, 230, 0.28);
+  background: rgba(60, 242, 230, 0.05);
+}
+
+html[data-theme="cyberpunk"] .folio-body {
+  color: #d7e7e8;
+  scrollbar-color: rgba(60, 242, 230, 0.3) transparent;
+}
+
+html[data-theme="cyberpunk"] .folio-body::-webkit-scrollbar-thumb {
+  background: rgba(60, 242, 230, 0.28);
+}
+
+html[data-theme="cyberpunk"] .folio-body p:first-child::first-letter {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .folio-body .note-subhead {
+  border-top-color: rgba(60, 242, 230, 0.24);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .folio-readmore {
+  border-color: rgba(60, 242, 230, 0.34);
+  background: rgba(9, 14, 22, 0.76);
+}
+
+html[data-theme="cyberpunk"] .folio-readmore-meta {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .folio-bottom-note {
+  border-top-color: rgba(60, 242, 230, 0.18);
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .folio-vignette-wrap {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .folio-vignette {
+  mix-blend-mode: screen;
+  opacity: 0.78;
+  filter: invert(0.88) hue-rotate(165deg) saturate(1.3) contrast(1.08);
+}
+
+html[data-theme="cyberpunk"] .folio-vignette-code {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .folio-exlibris {
+  filter: invert(0.9) hue-rotate(165deg) saturate(1.22) contrast(1.06);
+  box-shadow:
+    0 0 0 1px rgba(60, 242, 230, 0.34),
+    var(--shadow-sm);
+}
+
+html[data-theme="cyberpunk"] .origami-crest.is-paper {
+  background: rgba(11, 18, 28, 0.9);
+  border-color: rgba(60, 242, 230, 0.3);
+  color: #d2ecee;
+}
+
+html[data-theme="cyberpunk"] .origami-crest.is-paper:hover {
+  border-color: rgba(60, 242, 230, 0.62);
+  background: rgba(14, 24, 36, 0.96);
+}
+
+html[data-theme="cyberpunk"] .origami-crest.is-paper svg {
+  filter: invert(0.88) hue-rotate(165deg) saturate(1.25);
+}
+
+html[data-theme="cyberpunk"] .origami-crest.is-paper .origami-crest-tag {
+  color: #bfe8ea;
+}
+
+/* Note dialog (art-book reader) */
+html[data-theme="cyberpunk"] .note-dialog {
+  background:
+    radial-gradient(ellipse 84% 72% at 18% 12%, rgba(60, 242, 230, 0.06), transparent 62%) padding-box,
+    linear-gradient(#0b1018, #0b1018) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] .note-dialog::backdrop {
+  background-color: rgba(3, 6, 11, 0);
+}
+
+html[data-theme="cyberpunk"] .note-dialog[open]::backdrop {
+  background-color: rgba(3, 6, 11, 0.84);
+}
+
+html[data-theme="cyberpunk"] .dialog-progress-track {
+  background: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .dialog-progress-fill {
+  background: linear-gradient(90deg, #3cf2e6, #ffaa2c);
+}
+
+html[data-theme="cyberpunk"] .dialog-header {
+  border-bottom-color: rgba(60, 242, 230, 0.2);
+  background: rgba(8, 13, 21, 0.92);
+}
+
+html[data-theme="cyberpunk"] .dialog-close {
+  border-color: rgba(60, 242, 230, 0.4);
+  color: #cfe9ea;
+  background: rgba(13, 21, 31, 0.76);
+}
+
+html[data-theme="cyberpunk"] .dialog-close.has-glass-surface {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="cyberpunk"] .dialog-close.has-glass-surface .btn-wave-layer {
+  border: 1px solid rgba(60, 242, 230, 0.4);
+  background:
+    radial-gradient(
+      circle 58px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.26)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 22px),
+      rgba(60, 242, 230, calc(var(--wave-alpha, 0) * 0.4)) calc(100% - 8px),
+      transparent 100%
+    ),
+    rgba(13, 21, 31, 0.82);
+}
+
+html[data-theme="cyberpunk"] .dialog-close:hover {
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .dialog-close:hover .btn-wave-layer {
+  background-color: #3cf2e6;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .dialog-book-spine {
+  background: linear-gradient(90deg, rgba(2, 5, 9, 0.5), rgba(60, 242, 230, 0.06) 48%, transparent 100%);
+}
+
+html[data-theme="cyberpunk"] .dialog-paper-grain {
+  opacity: 0.14;
+  mix-blend-mode: screen;
+}
+
+html[data-theme="cyberpunk"] .dialog-turn-light,
+html[data-theme="cyberpunk"] .dialog-turn-light.is-prev {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(60, 242, 230, 0.08) 36%,
+    rgba(232, 255, 255, 0.16) 50%,
+    rgba(60, 242, 230, 0.05) 64%,
+    transparent 100%
+  );
+}
+
+html[data-theme="cyberpunk"] .dialog-turn-light.is-prev {
+  background: linear-gradient(
+    270deg,
+    transparent 0%,
+    rgba(60, 242, 230, 0.08) 36%,
+    rgba(232, 255, 255, 0.16) 50%,
+    rgba(60, 242, 230, 0.05) 64%,
+    transparent 100%
+  );
+}
+
+html[data-theme="cyberpunk"] .dialog-article {
+  scrollbar-color: rgba(60, 242, 230, 0.3) transparent;
+}
+
+html[data-theme="cyberpunk"] .dialog-article h1,
+html[data-theme="cyberpunk"] .dialog-article h2 {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .dialog-tags {
+  border-bottom-color: rgba(60, 242, 230, 0.18);
+}
+
+html[data-theme="cyberpunk"] .dialog-tags span {
+  border-color: rgba(60, 242, 230, 0.26);
+  color: #93b3b8;
+  background: rgba(60, 242, 230, 0.04);
+}
+
+html[data-theme="cyberpunk"] .dialog-body {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .dialog-body .note-subhead,
+html[data-theme="cyberpunk"] .note-dialog .note-subhead {
+  border-top-color: rgba(60, 242, 230, 0.26);
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .dialog-footer,
+html[data-theme="cyberpunk"] .dialog-footer-nav {
+  border-top-color: rgba(60, 242, 230, 0.22);
+  background: rgba(7, 12, 19, 0.96);
+}
+
+html[data-theme="cyberpunk"] .turning-sheet {
+  background:
+    radial-gradient(ellipse 84% 72% at 18% 12%, rgba(24, 36, 50, 0.92), transparent 62%),
+    #0c121b;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.06),
+    var(--shadow-md);
+}
+
+/* 3D Book dialog */
+html[data-theme="cyberpunk"] .book-3d-dialog {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 35%, rgba(20, 34, 48, 0.62), rgba(7, 11, 18, 0.97) 78%) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] .book-3d-dialog::backdrop {
+  background: rgba(3, 6, 11, 0.86);
+}
+
+html[data-theme="cyberpunk"] .book-3d-header {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+  background: rgba(8, 13, 21, 0.78);
+}
+
+html[data-theme="cyberpunk"] .book-3d-header h1 {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .book-3d-header .meta-mono {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .book-3d-footer {
+  border-top-color: rgba(60, 242, 230, 0.16);
+  background: rgba(8, 13, 21, 0.88);
+}
+
+html[data-theme="cyberpunk"] .book-3d-status {
+  color: #93b3b8;
+}
+
+/* --------------------------------------------------------------------------
+   4.5 Chapter 3 — Yakisugi Gallery & Creative Lab
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .exhibit-caption {
+  border-top-color: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .exhibit-hint {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .gallery-exhibit-grid::before,
+html[data-theme="cyberpunk"] .gallery-exhibit-grid::after {
+  background: rgba(60, 242, 230, 0.14);
+}
+
+html[data-theme="cyberpunk"] .craft-tabs {
+  border-bottom-color: rgba(60, 242, 230, 0.18);
+}
+
+html[data-theme="cyberpunk"] .craft-tab-btn {
+  color: rgba(238, 247, 246, 0.82);
+}
+
+html[data-theme="cyberpunk"] .craft-tab-btn:hover {
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .craft-tab-btn[aria-selected="true"] {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .craft-tabs .tab-glider {
+  background: linear-gradient(90deg, #3cf2e6, #ffaa2c);
+}
+
+html[data-theme="cyberpunk"] .craft-showcase-ledger {
+  background:
+    linear-gradient(155deg, rgba(11, 17, 26, 0.9), rgba(7, 10, 16, 0.95)) padding-box,
+    var(--cyber-border-grad) border-box;
+}
+
+html[data-theme="cyberpunk"] .craft-showcase-ledger::before {
+  border-top-color: rgba(60, 242, 230, 0.7);
+  border-left-color: rgba(60, 242, 230, 0.7);
+}
+
+html[data-theme="cyberpunk"] .craft-plate-head {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .craft-plate-tick {
+  color: #7f9ba4;
+}
+
+html[data-theme="cyberpunk"] .craft-plate-row.is-selected {
+  background: rgba(60, 242, 230, 0.07);
+}
+
+html[data-theme="cyberpunk"] .craft-plate-row::before {
+  background: rgba(60, 242, 230, 0.13);
+}
+
+html[data-theme="cyberpunk"] .craft-obj-thumb {
+  background: radial-gradient(circle at 38% 30%, rgba(60, 242, 230, 0.12), rgba(8, 14, 22, 0.5));
+  border-color: rgba(60, 242, 230, 0.18);
+}
+
+html[data-theme="cyberpunk"] .craft-plate-row:hover .craft-obj-thumb,
+html[data-theme="cyberpunk"] .craft-plate-row.is-selected .craft-obj-thumb {
+  border-color: rgba(60, 242, 230, 0.52);
+}
+
+html[data-theme="cyberpunk"] .craft-obj-thumb:enabled::after {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .craft-num {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .craft-plate-row.is-selected .craft-num {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .craft-plate-row .craft-role {
+  color: rgba(213, 232, 234, 0.82);
+}
+
+html[data-theme="cyberpunk"] .craft-detail-strip {
+  border-top-color: rgba(60, 242, 230, 0.22);
+}
+
+html[data-theme="cyberpunk"] .craft-detail-meta {
+  color: rgba(213, 232, 234, 0.82);
+}
+
+html[data-theme="cyberpunk"] .craft-detail-meta .meta-mono {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .craft-detail-cadence {
+  color: rgba(200, 220, 222, 0.78);
+}
+
+html[data-theme="cyberpunk"] .craft-mirror-btn {
+  border-color: rgba(60, 242, 230, 0.42);
+  background: rgba(60, 242, 230, 0.08);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .craft-mirror-btn:hover,
+html[data-theme="cyberpunk"] .craft-mirror-btn:focus-visible {
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .craft-row-btn:focus-visible {
+  outline-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .craft-view {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(ellipse at 42% 38%, #121a26, #070b12 76%) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .craft-view::backdrop {
+  background: rgba(3, 6, 11, 0.88);
+}
+
+html[data-theme="cyberpunk"] .craft-view button {
+  border-color: rgba(60, 242, 230, 0.4);
+  color: #cfe9ea;
+}
+
+html[data-theme="cyberpunk"] #tools-grid li:focus {
+  outline-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #tools-grid li.is-located {
+  border-color: rgba(60, 242, 230, 0.55);
+  background: rgba(60, 242, 230, 0.08);
+}
+
+/* Creative Lab */
+html[data-theme="cyberpunk"] .lab-head {
+  border-bottom-color: rgba(60, 242, 230, 0.25);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .lab-stage {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #lab-surface {
+  background:
+    linear-gradient(rgba(8, 14, 22, 0.55), rgba(8, 14, 22, 0.68)),
+    url(../assets/hero-woodland.webp) center / cover;
+  box-shadow:
+    inset 0 0 35px rgba(2, 6, 10, 0.92),
+    0 0 0 1px rgba(60, 242, 230, 0.28);
+}
+
+html[data-theme="cyberpunk"] #lab-surface.paper {
+  background:
+    linear-gradient(rgba(60, 242, 230, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(60, 242, 230, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(rgba(10, 15, 24, 0.94), rgba(10, 15, 24, 0.92)),
+    url(../assets/kyoto-ink-scroll.webp) center / cover;
+}
+
+html[data-theme="cyberpunk"] #lens {
+  box-shadow:
+    inset 3px 4px 4px rgba(232, 255, 255, 0.5),
+    inset -5px -7px 18px rgba(60, 242, 230, 0.4),
+    0 0 0 1px rgba(60, 242, 230, 0.55),
+    var(--shadow-md);
+}
+
+html[data-theme="cyberpunk"] .lab-dither {
+  background: #081018;
+}
+
+html[data-theme="cyberpunk"] .lab-dither .dither-base {
+  filter: contrast(1.12) saturate(0.65) hue-rotate(148deg) brightness(0.78);
+}
+
+html[data-theme="cyberpunk"] .lab-dither .dither-ink-layer {
+  background: radial-gradient(
+    circle at var(--dx) var(--dy),
+    rgba(232, 255, 255, 0.96),
+    rgba(60, 242, 230, 0.85) 55%,
+    rgba(255, 170, 44, 0.55)
+  );
+}
+
+html[data-theme="cyberpunk"] .lab-3d {
+  background: radial-gradient(circle at 50% 42%, rgba(18, 32, 46, 0.55), rgba(5, 9, 15, 0.35) 72%, transparent 100%);
+}
+
+html[data-theme="cyberpunk"] .lab-optical {
+  background: radial-gradient(circle at 50% 46%, rgba(60, 242, 230, 0.08), transparent 68%);
+}
+
+html[data-theme="cyberpunk"] #lab-modes button,
+html[data-theme="cyberpunk"] #lab-play,
+html[data-theme="cyberpunk"] #sky-toggle {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #lab-modes button:hover {
+  background: rgba(60, 242, 230, 0.12);
+}
+
+html[data-theme="cyberpunk"] #lab-modes [aria-pressed="true"],
+html[data-theme="cyberpunk"] #lab-play,
+html[data-theme="cyberpunk"] #sky-toggle {
+  color: #050b10;
+  background: #3cf2e6;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #lab-play.has-glass-surface,
+html[data-theme="cyberpunk"] #sky-toggle.has-glass-surface,
+html[data-theme="cyberpunk"] #lab-modes button.has-glass-surface[aria-pressed="true"] {
+  background: transparent;
+}
+
+html[data-theme="cyberpunk"] #lab-play.has-glass-surface .btn-wave-layer,
+html[data-theme="cyberpunk"] #sky-toggle.has-glass-surface .btn-wave-layer,
+html[data-theme="cyberpunk"] #lab-modes button.has-glass-surface[aria-pressed="true"] .btn-wave-layer {
+  background:
+    radial-gradient(
+      circle 64px at var(--glint-x, 50%) var(--glint-y, 50%),
+      rgba(232, 255, 255, calc(var(--glint-a, 0) * 0.45)),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle var(--wave-r, 1px) at var(--btn-cx, 50%) var(--btn-cy, 50%),
+      transparent calc(100% - 22px),
+      rgba(255, 255, 255, calc(var(--wave-alpha, 0) * 0.42)) calc(100% - 8px),
+      transparent 100%
+    ),
+    linear-gradient(155deg, #3cf2e6, #2ad4ca);
+  border: 1px solid rgba(232, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    var(--shadow-sm);
+}
+
+html[data-theme="cyberpunk"] .atlas-mode-pips .pip {
+  background: rgba(5, 11, 16, 0.35);
+}
+
+html[data-theme="cyberpunk"] .atlas-mode-pips .pip.is-active {
+  background: #050b10;
+}
+
+html[data-theme="cyberpunk"] #lab-caption {
+  border-top-color: rgba(60, 242, 230, 0.25);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #lab-tip {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] #power {
+  accent-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #power-value {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #lab-reset,
+html[data-theme="cyberpunk"] #lab-read {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .lab-optical:focus-visible,
+html[data-theme="cyberpunk"] #lab-optical:focus-visible {
+  outline-color: #3cf2e6;
+}
+
+/* --------------------------------------------------------------------------
+   4.6 Chapter 4 — Topographic Observatory, Atlas & Search
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] #atlas,
+html[data-theme="cyberpunk"] .observatory-stage {
+  background: #070c14;
+}
+
+html[data-theme="cyberpunk"] #atlas::before {
+  background: linear-gradient(#070c14, transparent);
+}
+
+html[data-theme="cyberpunk"] #atlas::after {
+  background: linear-gradient(transparent, #05080e);
+}
+
+html[data-theme="cyberpunk"] #tools .gallery-scrim::after {
+  background: linear-gradient(transparent, #070c14);
+}
+
+html[data-theme="cyberpunk"] .observatory-vignette {
+  background:
+    linear-gradient(96deg, rgba(5, 9, 15, 0.82) 0%, rgba(5, 9, 15, 0.42) 44%, transparent 68%),
+    linear-gradient(180deg, rgba(5, 9, 15, 0.66) 0%, transparent 20%, transparent 82%, rgba(5, 9, 15, 0.78) 100%);
+}
+
+html[data-theme="cyberpunk"] .observatory-ledger {
+  background:
+    linear-gradient(155deg, rgba(11, 17, 26, 0.92), rgba(7, 10, 16, 0.96)) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .ledger-header-row {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .ledger-header-row .meta-mono {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .observatory-title {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .topo-hint {
+  color: rgba(213, 232, 234, 0.82);
+}
+
+html[data-theme="cyberpunk"] .observatory-readout {
+  border-top-color: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .observatory-readout strong {
+  color: #ffaa2c;
+}
+
+html[data-theme="cyberpunk"] .observatory-readout span {
+  color: rgba(232, 240, 240, 0.86);
+}
+
+html[data-theme="cyberpunk"] .year-progress-track {
+  background: rgba(60, 242, 230, 0.16);
+}
+
+html[data-theme="cyberpunk"] .year-progress-fill {
+  background: linear-gradient(90deg, #3cf2e6, #ffaa2c);
+}
+
+html[data-theme="cyberpunk"] .starlight {
+  background:
+    radial-gradient(ellipse at 70% 22%, rgba(60, 242, 230, 0.16), transparent 67%),
+    linear-gradient(170deg, rgba(5, 12, 24, 0.72), transparent);
+}
+
+html[data-theme="cyberpunk"] .starlight::after {
+  background:
+    radial-gradient(1.5px circle at 34% 42%, #e8ffff, transparent) 0 0 / 127px 143px,
+    radial-gradient(1px circle at 70% 24%, #3cf2e6, transparent) 0 0 / 71px 97px,
+    radial-gradient(1px circle at 5% 74%, #ffaa2c, transparent) 0 0 / 97px 131px;
+}
+
+html[data-theme="cyberpunk"] .atlas-season-split {
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] .atlas-pane-topo {
+  background: #070d15;
+}
+
+html[data-theme="cyberpunk"] .atlas-pane-stars {
+  background: radial-gradient(circle at 72% 38%, rgba(60, 242, 230, 0.14), #0a1019 58%, #070b12 100%);
+}
+
+html[data-theme="cyberpunk"] .atlas-pane-stars .starlight {
+  opacity: 0.86;
+}
+
+html[data-theme="cyberpunk"] .sky-index h3 {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .sky-index > p {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .sky-index .meta-mono {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #sky-list {
+  scrollbar-color: rgba(60, 242, 230, 0.28) transparent;
+}
+
+html[data-theme="cyberpunk"] #sky-list button {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #sky-list button:is(:focus, :hover) {
+  background: rgba(60, 242, 230, 0.12);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] #sky-list button.is-lit {
+  background: rgba(255, 170, 44, 0.12);
+  color: #ffe1b0;
+  border-bottom-color: rgba(255, 170, 44, 0.56);
+}
+
+html[data-theme="cyberpunk"] #sky-list button.is-neighbor {
+  color: #cfeff2;
+  border-bottom-color: rgba(60, 242, 230, 0.34);
+}
+
+html[data-theme="cyberpunk"] #sky-map {
+  background: repeating-radial-gradient(ellipse, rgba(60, 242, 230, 0.12) 0 1px, transparent 1.5px 14%);
+}
+
+html[data-theme="cyberpunk"] #sky-map svg {
+  stroke: rgba(60, 242, 230, 0.4);
+}
+
+html[data-theme="cyberpunk"] #sky-map.has-focus svg line.lit {
+  opacity: 0.96;
+  stroke: #3cf2e6;
+  stroke-width: 0.42;
+  stroke-dasharray: none;
+}
+
+html[data-theme="cyberpunk"] #sky-map button {
+  color: #eef7f6;
+  text-shadow: 0 2px 4px rgba(3, 6, 11, 0.9);
+}
+
+html[data-theme="cyberpunk"] #sky-map.has-focus button.neighbor {
+  color: #cfeff2;
+}
+
+html[data-theme="cyberpunk"] #sky-map button.lit {
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] #sky-map button::before {
+  background: #ffaa2c;
+  box-shadow:
+    0 0 0 4px rgba(255, 170, 44, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="cyberpunk"] #sky-map button[data-stage="bud"]::before {
+  background: #e8ffff;
+  box-shadow:
+    0 0 0 4px rgba(232, 255, 255, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="cyberpunk"] #sky-map button[data-stage="seed"]::before {
+  background: #3cf2e6;
+  box-shadow:
+    0 0 0 4px rgba(60, 242, 230, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="cyberpunk"] #sky-map button.lit::before {
+  transform: scale(1.14);
+  box-shadow:
+    0 0 0 5px rgba(255, 170, 44, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="cyberpunk"] #sky-map button.neighbor::before {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 4px rgba(232, 255, 255, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Sitewide search dialog */
+html[data-theme="cyberpunk"] #finder {
+  background:
+    linear-gradient(#0b1119, #0d1520) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] #finder::backdrop {
+  background: rgba(3, 6, 11, 0.82);
+}
+
+html[data-theme="cyberpunk"] #finder:focus-within {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.1),
+    0 0 0 1px rgba(60, 242, 230, 0.38),
+    var(--shadow-lg);
+}
+
+html[data-theme="cyberpunk"] #query {
+  color: #eef7f6;
+  border-bottom-color: rgba(60, 242, 230, 0.42);
+  caret-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #query:focus {
+  outline: none;
+  border-bottom-color: #3cf2e6;
+  box-shadow: 0 1px 0 0 #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #query::placeholder {
+  color: #7f9ba4;
+}
+
+html[data-theme="cyberpunk"] #find-close,
+html[data-theme="cyberpunk"] #find-status,
+html[data-theme="cyberpunk"] #hits span {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #hits {
+  scrollbar-color: rgba(60, 242, 230, 0.3) transparent;
+}
+
+html[data-theme="cyberpunk"] #hits button {
+  border-bottom-color: rgba(60, 242, 230, 0.16);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] #hits button:is(:focus, :hover) {
+  background: rgba(60, 242, 230, 0.12);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .finder-empty {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .finder-empty img {
+  opacity: 0.78;
+  filter: hue-rotate(150deg) saturate(0.85) brightness(0.92);
+}
+
+html[data-theme="cyberpunk"] .related button {
+  color: #3cf2e6;
+  text-decoration-color: rgba(60, 242, 230, 0.4);
+}
+
+html[data-theme="cyberpunk"] .related button:hover {
+  color: #ffaa2c;
+}
+
+/* --------------------------------------------------------------------------
+   4.7 Chapter 5 — Dusk Finale & Footer Colophon
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] .copy-feedback {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .social-link-row {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .social-link-row:hover {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .social-link-row span {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .footer-colophon {
+  color: rgba(222, 238, 239, 0.8);
+}
+
+html[data-theme="cyberpunk"] .footer-emblem {
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgba(60, 242, 230, 0.32),
+    var(--shadow-sm);
+  filter: hue-rotate(150deg) saturate(1.05) brightness(0.95);
+}
+
+html[data-theme="cyberpunk"] .footer-copy {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .footer-copy code {
+  background: rgba(60, 242, 230, 0.1);
+  color: #e8ffff;
+}
+
+/* --------------------------------------------------------------------------
+   5. Kyoto Tea Pavilion (pavilion.html) — Cyber HUD Adaptation
+   -------------------------------------------------------------------------- */
+html[data-theme="cyberpunk"] body:has(.pavilion-canvas) {
+  background-color: #05080e;
+  background-image: none;
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-back {
+  background: rgba(6, 12, 20, 0.84);
+  border-color: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-back:hover {
+  border-color: rgba(60, 242, 230, 0.6);
+  background: rgba(10, 20, 30, 0.94);
+}
+
+html[data-theme="cyberpunk"] .pav-moods {
+  background: rgba(6, 12, 20, 0.84);
+  border-color: rgba(60, 242, 230, 0.28);
+}
+
+html[data-theme="cyberpunk"] .pav-moods button,
+html[data-theme="cyberpunk"] .pav-btn {
+  color: rgba(238, 247, 246, 0.9);
+}
+
+html[data-theme="cyberpunk"] .pav-btn {
+  background: rgba(6, 12, 20, 0.84);
+  border-color: rgba(60, 242, 230, 0.24);
+}
+
+html[data-theme="cyberpunk"] .pav-tools-group .pav-btn {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="cyberpunk"] .pav-btn:hover,
+html[data-theme="cyberpunk"] .pav-moods button:hover {
+  border-color: rgba(60, 242, 230, 0.58);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .pav-moods button[aria-pressed="true"],
+html[data-theme="cyberpunk"] .pav-btn[aria-pressed="true"],
+html[data-theme="cyberpunk"] .pav-btn.accent {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+  font-weight: 600;
+}
+
+html[data-theme="cyberpunk"] .pav-tools-group .pav-btn[aria-pressed="true"] {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-btn.is-audio-on::after {
+  background: #ffaa2c;
+}
+
+html[data-theme="cyberpunk"] .pav-btn.is-rain-on::after {
+  background: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] #pav-theme {
+  position: relative;
+}
+
+html[data-theme="cyberpunk"] #pav-theme.is-theme-cyber::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-left: 5px;
+  background: #3cf2e6;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+/* Desktop GPU refract-rain glass keeps real refraction & stays translucent */
+html[data-theme="cyberpunk"] body.has-gpu-glass .pav-glass-capsule {
+  background: rgba(6, 12, 20, 0.34);
+  border-color: rgba(60, 242, 230, 0.28);
+  box-shadow: 0 6px 20px rgba(2, 6, 12, 0.3);
+}
+
+html[data-theme="cyberpunk"] body.has-gpu-glass .pav-back:hover {
+  background: rgba(6, 12, 20, 0.5);
+  border-color: rgba(60, 242, 230, 0.58);
+}
+
+html[data-theme="cyberpunk"] .pav-lens-readout {
+  color: #3cf2e6;
+  background: rgba(6, 12, 20, 0.78);
+  border-color: rgba(60, 242, 230, 0.26);
+}
+
+html[data-theme="cyberpunk"] .pav-card {
+  background:
+    linear-gradient(155deg, rgba(8, 14, 22, 0.88), rgba(6, 10, 16, 0.92)) padding-box,
+    var(--cyber-border-grad) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    0 24px 70px rgba(2, 6, 12, 0.55);
+}
+
+html[data-theme="cyberpunk"] .pav-kicker {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-card h1,
+html[data-theme="cyberpunk"] .pav-card h2 {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-card p:not(.pav-kicker) {
+  color: rgba(222, 238, 239, 0.88);
+}
+
+html[data-theme="cyberpunk"] .origami-crest-tag {
+  color: rgba(158, 187, 192, 0.85);
+}
+
+html[data-theme="cyberpunk"] .pav-rail button {
+  border-color: rgba(60, 242, 230, 0.22);
+  background: rgba(6, 12, 20, 0.84);
+  color: rgba(238, 247, 246, 0.88);
+}
+
+html[data-theme="cyberpunk"] .pav-rail button[aria-current="step"] {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-callout {
+  border-color: rgba(60, 242, 230, 0.34);
+  background: rgba(6, 12, 20, 0.86);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-callout:hover,
+html[data-theme="cyberpunk"] .pav-callout.is-active {
+  border-color: rgba(60, 242, 230, 0.8);
+  background: rgba(10, 20, 30, 0.94);
+}
+
+html[data-theme="cyberpunk"] .pav-callout-dot {
+  background: #3cf2e6;
+  box-shadow: 0 0 0 3px rgba(60, 242, 230, 0.2);
+}
+
+html[data-theme="cyberpunk"] .pav-callout.is-found .pav-callout-dot {
+  background: #ff3b6b;
+  box-shadow: 0 0 0 3px rgba(255, 59, 107, 0.24);
+}
+
+html[data-theme="cyberpunk"] .pav-inspect {
+  background:
+    linear-gradient(155deg, rgba(9, 15, 24, 0.94), rgba(6, 10, 16, 0.96)) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    0 22px 64px rgba(2, 6, 12, 0.6);
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-kicker {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-close {
+  border-color: rgba(60, 242, 230, 0.3);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-close:hover {
+  background: rgba(60, 242, 230, 0.14);
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-title {
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-sub {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-body {
+  color: rgba(232, 243, 243, 0.9);
+}
+
+html[data-theme="cyberpunk"] .pav-inspect-marks {
+  border-top-color: rgba(60, 242, 230, 0.22);
+}
+
+html[data-theme="cyberpunk"] .pav-marks-label {
+  color: #93b3b8;
+}
+
+html[data-theme="cyberpunk"] .pav-seal-chip {
+  border-color: rgba(60, 242, 230, 0.34);
+  color: rgba(60, 242, 230, 0.52);
+}
+
+html[data-theme="cyberpunk"] .pav-seal-chip.is-found {
+  border-color: #ff3b6b;
+  background: rgba(255, 59, 107, 0.16);
+  color: #ffd0da;
+}
+
+html[data-theme="cyberpunk"] .pav-colophon-btn {
+  border-color: #3cf2e6;
+  background: #3cf2e6;
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .pav-macro-btn {
+  border-color: rgba(60, 242, 230, 0.34);
+  background: rgba(8, 16, 26, 0.8);
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-macro-btn[aria-pressed="true"] {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .intro-pill {
+  background: rgba(6, 12, 20, 0.9);
+  border-color: rgba(60, 242, 230, 0.28);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .intro-phase {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .intro-track {
+  background: rgba(60, 242, 230, 0.18);
+}
+
+html[data-theme="cyberpunk"] .intro-fill {
+  background: linear-gradient(90deg, #3cf2e6, #ffaa2c);
+}
+
+html[data-theme="cyberpunk"] .intro-skip {
+  border-color: rgba(60, 242, 230, 0.4);
+  color: #e8ffff;
+}
+
+html[data-theme="cyberpunk"] .intro-skip:hover {
+  background: #3cf2e6;
+  color: #050b10;
+}
+
+html[data-theme="cyberpunk"] .orbit-banner {
+  background: rgba(6, 12, 20, 0.9);
+  border-color: rgba(60, 242, 230, 0.34);
+  color: #eef7f6;
+}
+
+/* Pavilion architectural minimap */
+html[data-theme="cyberpunk"] .pav-minimap {
+  background:
+    linear-gradient(155deg, rgba(9, 15, 24, 0.94), rgba(6, 10, 16, 0.96)) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 255, 255, 0.08),
+    0 20px 54px rgba(2, 6, 12, 0.55);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-head {
+  color: #3cf2e6;
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-close {
+  border-color: rgba(60, 242, 230, 0.3);
+  color: #eef7f6;
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-close:hover {
+  background: rgba(60, 242, 230, 0.14);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg {
+  background: rgba(5, 10, 17, 0.72);
+  border-color: rgba(60, 242, 230, 0.22);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg rect {
+  fill: rgba(60, 242, 230, 0.06);
+  stroke: rgba(60, 242, 230, 0.5);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg path {
+  stroke: rgba(60, 242, 230, 0.42);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg circle {
+  fill: rgba(255, 170, 44, 0.22);
+  stroke: rgba(255, 170, 44, 0.7);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg polygon {
+  fill: rgba(255, 170, 44, 0.26);
+  stroke: rgba(255, 170, 44, 0.74);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg #pav-map-cam path {
+  fill: rgba(60, 242, 230, 0.28);
+  stroke: rgba(60, 242, 230, 0.78);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-svg #pav-map-cam circle {
+  fill: #3cf2e6;
+  stroke: #05080e;
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-stations button {
+  border-color: rgba(60, 242, 230, 0.22);
+  background: rgba(8, 16, 26, 0.8);
+  color: #e8f3f3;
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-stations button:hover {
+  border-color: rgba(60, 242, 230, 0.56);
+}
+
+html[data-theme="cyberpunk"] .pav-minimap-stations button[aria-current="step"] {
+  background: #3cf2e6;
+  color: #050b10;
+  border-color: #3cf2e6;
+}
+
+/* Pavilion fallback & ink glyph wet states */
+html[data-theme="cyberpunk"] .pav-webgl-fallback {
+  background:
+    linear-gradient(160deg, rgba(5, 8, 14, 0.84), rgba(5, 8, 14, 0.94)),
+    url("../assets/kyoto-study-scene.webp") center / cover no-repeat;
+}
+
+html[data-theme="cyberpunk"] .pav-fallback-card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(155deg, rgba(9, 15, 24, 0.92), rgba(6, 10, 16, 0.95)) padding-box,
+    var(--cyber-border-grad) border-box;
+  color: #eef7f6;
+  box-shadow: 0 24px 60px rgba(2, 6, 12, 0.55);
+}
+
+html[data-theme="cyberpunk"] .pav-fallback-card p:not(.pav-kicker) {
+  color: rgba(222, 238, 239, 0.86);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="spring"] .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: 0 0 12px rgba(60, 242, 230, 0.42);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="forest"] .ink-glyph.is-wet {
+  color: #e8ffff;
+  text-shadow: 0 0 12px rgba(60, 242, 230, 0.38);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="dusk"] .ink-glyph.is-wet {
+  color: #ffd899;
+  text-shadow: 0 0 14px rgba(255, 170, 44, 0.4);
+}
+
+html[data-theme="cyberpunk"] .ink-interactive-heading[data-ink-scene="winter"] .ink-glyph.is-wet {
+  color: #eef7f6;
+  text-shadow: 0 0 12px rgba(232, 255, 255, 0.36);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Refinements (keeps 390px dock touch targets >= 36px, zero overflow)
+   -------------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  html[data-theme="cyberpunk"] .global-scroll-fill {
+    background: linear-gradient(90deg, #3cf2e6, #ffaa2c);
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-theme="cyberpunk"] .field-dock {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  html[data-theme="cyberpunk"] .field-dock a,
+  html[data-theme="cyberpunk"] .dock-motion-btn {
+    min-width: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+  }
+
+  html[data-theme="cyberpunk"] .ink-paper-wash {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(8, 12, 18, 0.94) 0%,
+        rgba(10, 18, 26, 0.7) 48%,
+        transparent 82%
+      ),
+      repeating-linear-gradient(90deg, rgba(60, 242, 230, 0.04) 0 1px, transparent 1px 46px);
+  }
+
+  html[data-theme="cyberpunk"] body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Forced Colors Accessibility Fallback
+   -------------------------------------------------------------------------- */
+@media (forced-colors: active) {
+  html[data-theme="cyberpunk"] :focus-visible,
+  html[data-theme="cyberpunk"] .field-dock a:focus-visible,
+  html[data-theme="cyberpunk"] .dock-motion-btn:focus-visible,
+  html[data-theme="cyberpunk"] .pav-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  html[data-theme="cyberpunk"] :is(
+      .field-dock,
+      .dock-brand,
+      .chapter-pill,
+      .manuscript-spread,
+      .manuscript-folio,
+      .manuscript-catalog,
+      .craft-showcase-ledger,
+      .observatory-ledger,
+      .atlas-season-split,
+      .note-dialog,
+      .book-3d-dialog,
+      #finder,
+      .pav-card,
+      .pav-minimap,
+      .pav-inspect,
+      .pav-moods,
+      .pav-back,
+      .pav-btn,
+      .moss-rim-btn,
+      .sumi-btn,
+      .folio-expand-btn,
+      .folio-step-btn,
+      .folio-readmore-btn,
+      .craft-view,
+      .intro-pill,
+      .orbit-banner
+    ) {
+    border: 1px solid CanvasText;
+    background-image: none;
+    box-shadow: none;
+  }
+
+  html[data-theme="cyberpunk"] :is(
+      .dock-glider,
+      .field-dock a[aria-current="location"],
+      .pill-toggle[aria-pressed="true"],
+      .pill-glider,
+      .pav-moods button[aria-pressed="true"],
+      .pav-btn[aria-pressed="true"],
+      .pav-btn.accent,
+      .pav-rail button[aria-current="step"],
+      .pav-minimap-stations button[aria-current="step"],
+      .intro-fill,
+      .global-scroll-fill,
+      .year-progress-fill,
+      .dialog-progress-fill,
+      #lab-play,
+      #sky-toggle,
+      #lab-modes [aria-pressed="true"]
+    ) {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+    forced-color-adjust: none;
+  }
+
+  html[data-theme="cyberpunk"] .washi-grain,
+  html[data-theme="cyberpunk"] .study-stage::after,
+  html[data-theme="cyberpunk"] .notes-stage::after,
+  html[data-theme="cyberpunk"] .gallery-stage::after,
+  html[data-theme="cyberpunk"] .study-stage::before,
+  html[data-theme="cyberpunk"] .pav-minimap::before {
+    display: none;
+  }
+
+  html[data-theme="cyberpunk"] .scene-img,
+  html[data-theme="cyberpunk"] .ink-drawing,
+  html[data-theme="cyberpunk"] .folio-vignette,
+  html[data-theme="cyberpunk"] .folio-exlibris,
+  html[data-theme="cyberpunk"] .origami-crest.is-paper svg,
+  html[data-theme="cyberpunk"] .footer-emblem,
+  html[data-theme="cyberpunk"] .finder-empty img {
+    filter: none;
+  }
+
+  html[data-theme="cyberpunk"] .ink-drawing,
+  html[data-theme="cyberpunk"] .folio-vignette {
+    mix-blend-mode: normal;
+  }
+}

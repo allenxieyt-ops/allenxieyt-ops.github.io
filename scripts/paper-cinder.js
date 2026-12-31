@@ -96,6 +96,7 @@
   uniform float uSeed;    // per-burn silhouette seed
   uniform float uDir;     // +1 left->right, -1 right->left
   uniform vec3 uPaper;    // unburnt paper veil base color
+  uniform float uCyber;   // 0 = warm washi ember, 1 = Neo-Kyoto cyan laser plasma
 
   // Broad front field (smooth bays + moderate tongues, sampled at finite-diff offsets)
   float broadField(vec2 uv, float hx) {
@@ -156,10 +157,12 @@
     float flick = 0.86 + 0.14 * sin(uTime * 7.2 + sA * 0.045);
     float heat = clamp((pulseA * 0.58 + pulseB * 0.42) * flick, 0.12, 1.0);
 
-    // 1. Unburnt paper veil ahead of front (xc > 0) with continuous tan -> dark brown scorch (20..40px)
+    // 1. Unburnt paper veil ahead of front (xc > 0) with continuous scorch / plasma edge
     float scorchReach = 22.0 + 18.0 * texture(uNoise, vec2(sA * 0.004, 0.31)).r;
     float tk = clamp(1.0 - max(0.0, xc) / scorchReach, 0.0, 1.0);
-    vec3 scorchCol = mix(vec3(0.80, 0.62, 0.42), vec3(0.20, 0.10, 0.045), tk * tk);
+    vec3 scorchCol = uCyber > 0.5
+      ? mix(vec3(0.08, 0.24, 0.30), vec3(0.02, 0.05, 0.08), tk * tk)
+      : mix(vec3(0.80, 0.62, 0.42), vec3(0.20, 0.10, 0.045), tk * tk);
     vec3 paperCol = mix(uPaper, scorchCol * (0.55 + 0.45 * uPaper), smoothstep(0.0, 1.0, tk * tk));
     float paperCover = smoothstep(-1.2, 1.2, xc);
 
@@ -171,9 +174,9 @@
     float poreSample = texture(uNoise, paperUv * 3.4).a;
     float pores = smoothstep(0.20 + age * 0.48, 0.42 + age * 0.46, poreSample);
     float charCover = inChar * pores * 0.94;
-    vec3 charCol = vec3(0.032, 0.025, 0.020);
+    vec3 charCol = uCyber > 0.5 ? vec3(0.020, 0.030, 0.048) : vec3(0.032, 0.025, 0.020);
 
-    // 3. Smooth luminous ember ramp (deep red -> orange -> gold -> hot gold) + beading front thread
+    // 3. Smooth luminous ember / cyber laser plasma ramp + beading front thread
     float bead = 0.52 + 0.98 * texture(uNoise, vec2(sA * 0.008 - uTime * 0.14, 0.55)).g;
     float threadW = (0.9 + 2.5 * heat) * bead;
     float threadMask = exp(-abs(xc + 0.5 * threadW) / max(0.65, threadW));
@@ -183,18 +186,22 @@
     float tau = clamp(1.0 - max(0.0, -xc) / max(4.0, zoneW), 0.0, 1.0) * smoothstep(2.5, -0.5, xc);
     vec3 emberCol = vec3(0.0);
     if (tau > 0.01) {
-      vec3 cDeep = vec3(0.34, 0.022, 0.003);
-      vec3 cOrange = vec3(0.86, 0.20, 0.024);
-      vec3 cGold = vec3(1.02, 0.38, 0.055);
-      vec3 cHot = vec3(1.10, 0.64, 0.17) * (0.30 + 0.70 * heat);
+      vec3 cDeep = uCyber > 0.5 ? vec3(0.012, 0.14, 0.24) : vec3(0.34, 0.022, 0.003);
+      vec3 cOrange = uCyber > 0.5 ? vec3(0.06, 0.56, 0.72) : vec3(0.86, 0.20, 0.024);
+      vec3 cGold = uCyber > 0.5 ? vec3(0.24, 0.95, 0.90) : vec3(1.02, 0.38, 0.055);
+      vec3 cHot = uCyber > 0.5
+        ? vec3(0.91, 1.00, 1.00) * (0.35 + 0.65 * heat)
+        : vec3(1.10, 0.64, 0.17) * (0.30 + 0.70 * heat);
       emberCol = mix(cDeep, cOrange, smoothstep(0.05, 0.42, tau));
       emberCol = mix(emberCol, cGold, smoothstep(0.42, 0.76, tau));
       emberCol = mix(emberCol, cHot, smoothstep(0.76, 0.95, tau));
       emberCol *= smoothstep(0.02, 0.24, tau) * (0.55 + 0.45 * heat);
     }
 
-    vec3 threadCol = mix(vec3(1.40, 0.56, 0.09), vec3(1.85, 1.02, 0.30), heat) * threadMask;
-    vec3 glowCol = vec3(0.95, 0.20, 0.022) * tightGlow;
+    vec3 threadCol = (uCyber > 0.5
+      ? mix(vec3(0.28, 1.28, 1.26), vec3(1.15, 1.75, 1.75), heat)
+      : mix(vec3(1.40, 0.56, 0.09), vec3(1.85, 1.02, 0.30), heat)) * threadMask;
+    vec3 glowCol = (uCyber > 0.5 ? vec3(0.12, 0.78, 0.88) : vec3(0.95, 0.20, 0.022)) * tightGlow;
     vec3 fireAdd = emberCol * 0.85 + threadCol + glowCol;
 
     // Composite premultiplied-safe over transparent live dialog
@@ -273,6 +280,7 @@
       uSeed: gl.getUniformLocation(prog, 'uSeed'),
       uDir: gl.getUniformLocation(prog, 'uDir'),
       uPaper: gl.getUniformLocation(prog, 'uPaper'),
+      uCyber: gl.getUniformLocation(prog, 'uCyber'),
     };
   }
 
@@ -307,7 +315,10 @@
 
     const duration = opts.duration || 1050;
     const dir = opts.dir === -1 ? -1 : 1;
-    const paper = opts.theme === 'dark' ? [0.09, 0.12, 0.10] : [0.953, 0.929, 0.875];
+    const cyber = !!(window.GardenTheme && window.GardenTheme.isCyber());
+    const paper = cyber
+      ? [0.043, 0.063, 0.094]
+      : opts.theme === 'dark' ? [0.09, 0.12, 0.10] : [0.953, 0.929, 0.875];
     const seed = (++burnSeq) * 17.3;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -326,6 +337,7 @@
     gl.uniform1f(st.uSeed, seed);
     gl.uniform1f(st.uDir, dir);
     gl.uniform3f(st.uPaper, paper[0], paper[1], paper[2]);
+    gl.uniform1f(st.uCyber, cyber ? 1.0 : 0.0);
 
     let raf = 0;
     let stopped = false;

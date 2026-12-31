@@ -34,6 +34,10 @@
   const rimDrops = [];
   const windowBeads = [];
 
+  function isCyber() {
+    return !!(window.GardenTheme && window.GardenTheme.isCyber());
+  }
+
   function isBlocked() {
     return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
   }
@@ -150,6 +154,7 @@
 
   function drawStaticDew() {
     if (!ctx) return;
+    const cyber = isCyber();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     for (let i = 0; i < windowBeads.length; i++) {
@@ -158,12 +163,30 @@
       const by = b.ny * ch;
       ctx.beginPath();
       ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(218, 236, 232, 0.22)';
+      ctx.fillStyle = cyber ? 'rgba(60, 242, 230, 0.16)' : 'rgba(218, 236, 232, 0.22)';
       ctx.fill();
+      if (cyber) {
+        ctx.strokeStyle = 'rgba(6, 14, 24, 0.55)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(bx - b.r * 0.28, by - b.r * 0.28, b.r * 0.34, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 252, 240, 0.42)';
+      ctx.fillStyle = cyber ? 'rgba(232, 255, 255, 0.56)' : 'rgba(255, 252, 240, 0.42)';
       ctx.fill();
+      if (cyber) {
+        if (i % 9 === 3) {
+          ctx.beginPath();
+          ctx.arc(bx + b.r * 0.30, by + b.r * 0.24, Math.max(0.35, b.r * 0.16), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 170, 44, 0.42)';
+          ctx.fill();
+        } else if (i % 13 === 7) {
+          ctx.beginPath();
+          ctx.arc(bx + b.r * 0.26, by + b.r * 0.28, Math.max(0.35, b.r * 0.15), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 59, 107, 0.34)';
+          ctx.fill();
+        }
+      }
     }
   }
 
@@ -177,6 +200,7 @@
     const dt = lastTs ? Math.min(0.04, Math.max(0.004, (ts - lastTs) / 1000)) : 0.016;
     lastTs = ts;
 
+    const cyber = isCyber();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
 
@@ -212,7 +236,13 @@
 
       // Attenuate streaks slightly across central prose band for crisp reading legibility
       const edgeBias = Math.min(1, Math.abs(s.x - 0.5) * 2.25 + 0.32);
-      ctx.strokeStyle = `rgba(206, 228, 224, ${(s.alpha * edgeBias).toFixed(3)})`;
+      if (cyber) {
+        ctx.strokeStyle = i % 7 === 0
+          ? `rgba(232, 255, 255, ${(s.alpha * edgeBias * 0.82).toFixed(3)})`
+          : `rgba(60, 242, 230, ${(s.alpha * edgeBias * 1.12).toFixed(3)})`;
+      } else {
+        ctx.strokeStyle = `rgba(206, 228, 224, ${(s.alpha * edgeBias).toFixed(3)})`;
+      }
       ctx.beginPath();
       ctx.moveTo(px - s.len * windX, py - s.len);
       ctx.lineTo(px, py);
@@ -248,7 +278,9 @@
       // Capillary surface-tension neck stretching cleanly between bottom rim and detaching drop (water.glsl)
       if (d.stage === 2 && d.y > d.bottomY && d.y - d.bottomY < 16) {
         const neckW = Math.max(0.45, d.r * 0.42 * (1 - (d.y - d.bottomY) / 16));
-        ctx.strokeStyle = `rgba(220, 240, 236, ${(0.34 * fade).toFixed(3)})`;
+        ctx.strokeStyle = cyber
+          ? `rgba(60, 242, 230, ${(0.36 * fade).toFixed(3)})`
+          : `rgba(220, 240, 236, ${(0.34 * fade).toFixed(3)})`;
         ctx.lineWidth = neckW;
         ctx.beginPath();
         ctx.moveTo(d.x, d.bottomY - 0.5);
@@ -258,20 +290,42 @@
       // Subtle dark refractive contour + translucent water body
       ctx.beginPath();
       ctx.ellipse(d.x, d.y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(216, 236, 232, ${(0.30 * fade).toFixed(3)})`;
+      ctx.fillStyle = cyber
+        ? `rgba(60, 242, 230, ${(0.26 * fade).toFixed(3)})`
+        : `rgba(216, 236, 232, ${(0.30 * fade).toFixed(3)})`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(18, 36, 40, ${(0.34 * fade).toFixed(3)})`;
+      ctx.strokeStyle = cyber
+        ? `rgba(6, 14, 24, ${(0.56 * fade).toFixed(3)})`
+        : `rgba(18, 36, 40, ${(0.34 * fade).toFixed(3)})`;
       ctx.lineWidth = 0.7;
       ctx.stroke();
       // Bottom-arc lens caustic glow + upper-left specular catchlight
       ctx.beginPath();
       ctx.arc(d.x, d.y + ry * 0.46, rx * 0.52, 0, Math.PI);
-      ctx.fillStyle = `rgba(244, 250, 244, ${(0.44 * fade).toFixed(3)})`;
+      ctx.fillStyle = cyber
+        ? `rgba(232, 255, 255, ${(0.46 * fade).toFixed(3)})`
+        : `rgba(244, 250, 244, ${(0.44 * fade).toFixed(3)})`;
       ctx.fill();
       ctx.beginPath();
       ctx.arc(d.x - rx * 0.30, d.y - ry * 0.32, Math.max(0.55, d.r * 0.32), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 252, 242, ${(0.74 * fade).toFixed(3)})`;
+      ctx.fillStyle = cyber
+        ? `rgba(232, 255, 255, ${(0.78 * fade).toFixed(3)})`
+        : `rgba(255, 252, 242, ${(0.74 * fade).toFixed(3)})`;
       ctx.fill();
+      if (cyber) {
+        // Restrained warm refraction micro-speck on a few drops only
+        if (i % 7 === 2) {
+          ctx.beginPath();
+          ctx.arc(d.x + rx * 0.22, d.y + ry * 0.18, Math.max(0.35, d.r * 0.18), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 170, 44, ${(0.42 * fade).toFixed(3)})`;
+          ctx.fill();
+        } else if (i % 11 === 5) {
+          ctx.beginPath();
+          ctx.arc(d.x + rx * 0.20, d.y + ry * 0.22, Math.max(0.35, d.r * 0.16), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 59, 107, ${(0.36 * fade).toFixed(3)})`;
+          ctx.fill();
+        }
+      }
     }
 
     // 3. Soft peripheral lens droplets pinned to window edges
@@ -294,7 +348,7 @@
       const bx = b.nx * cw;
       const by = b.ny * ch;
       if (b.tail > 1.5) {
-        ctx.strokeStyle = 'rgba(206, 228, 224, 0.14)';
+        ctx.strokeStyle = cyber ? 'rgba(60, 242, 230, 0.17)' : 'rgba(206, 228, 224, 0.14)';
         ctx.lineWidth = Math.max(0.8, b.r * 0.42);
         ctx.beginPath();
         ctx.moveTo(bx, by - b.tail);
@@ -303,15 +357,26 @@
       }
       ctx.beginPath();
       ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(204, 228, 224, 0.20)';
+      ctx.fillStyle = cyber ? 'rgba(60, 242, 230, 0.18)' : 'rgba(204, 228, 224, 0.20)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(240, 248, 244, 0.22)';
+      ctx.strokeStyle = cyber ? 'rgba(6, 14, 24, 0.50)' : 'rgba(240, 248, 244, 0.22)';
       ctx.lineWidth = 0.65;
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(bx - b.r * 0.28, by - b.r * 0.30, b.r * 0.32, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 252, 242, 0.50)';
+      ctx.fillStyle = cyber ? 'rgba(232, 255, 255, 0.62)' : 'rgba(255, 252, 242, 0.50)';
       ctx.fill();
+      if (cyber && i % 9 === 3) {
+        ctx.beginPath();
+        ctx.arc(bx + b.r * 0.30, by + b.r * 0.24, Math.max(0.35, b.r * 0.15), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 170, 44, 0.42)';
+        ctx.fill();
+      } else if (cyber && i % 13 === 7) {
+        ctx.beginPath();
+        ctx.arc(bx + b.r * 0.26, by + b.r * 0.28, Math.max(0.35, b.r * 0.14), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 59, 107, 0.34)';
+        ctx.fill();
+      }
     }
 
     raf = requestAnimationFrame(tick);
@@ -378,6 +443,10 @@
   document.addEventListener('visibilitychange', syncLoop);
   reducedMotion.addEventListener('change', syncLoop);
   window.addEventListener('garden:motionchange', syncLoop);
+  window.addEventListener('garden:theme', () => {
+    if (!active || !ctx) return;
+    if (isBlocked()) drawStaticDew();
+  });
 
   window.GardenKyotoRain = {
     setActive,

@@ -25,6 +25,10 @@
   const DEFAULT_SPLIT = 46;
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  function isCyber() {
+    return !!(window.GardenTheme && window.GardenTheme.isCyber());
+  }
+
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
   }
@@ -41,12 +45,35 @@
     return `rgb(${r}, ${g}, ${b})`;
   }
 
+  function mixRgba(c1, c2, t, a) {
+    const k = clamp(t, 0, 1);
+    const r = Math.round(lerp(c1[0], c2[0], k));
+    const g = Math.round(lerp(c1[1], c2[1], k));
+    const b = Math.round(lerp(c1[2], c2[2], k));
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+  }
+
   const COL_WHITE = [255, 255, 255];
   const COL_GREEN = [91, 234, 151];   // #5bea97 (--tone-7)
   const COL_YELLOW = [242, 201, 76];  // #f2c94c
   const COL_RED = [240, 90, 90];      // #f05a5a
+  const COL_CYBER_CYAN = [60, 242, 230];     // #3cf2e6
+  const COL_CYBER_AMBER = [255, 170, 44];    // #ffaa2c
+  const COL_CYBER_VERMILION = [255, 59, 107]; // #ff3b6b
 
   function speedToColor(vNorm) {
+    if (isCyber()) {
+      const v = clamp(vNorm, 0, 1);
+      if (v <= 0.04) return { bg: '#3cf2e6', glow: 'rgba(60, 242, 230, 0.42)', ink: '#07090d' };
+      if (v < 0.50) {
+        const t = (v - 0.04) / 0.46;
+        const bg = mixRgb(COL_CYBER_CYAN, COL_CYBER_AMBER, t);
+        return { bg, glow: mixRgba(COL_CYBER_CYAN, COL_CYBER_AMBER, t, 0.30 + 0.26 * t), ink: t > 0.72 ? '#1a1002' : '#07090d' };
+      }
+      const t = clamp((v - 0.50) / 0.50, 0, 1);
+      const bg = mixRgb(COL_CYBER_AMBER, COL_CYBER_VERMILION, t);
+      return { bg, glow: mixRgba(COL_CYBER_AMBER, COL_CYBER_VERMILION, t, 0.36 + 0.34 * t), ink: t > 0.55 ? '#ffffff' : '#140d02' };
+    }
     if (vNorm <= 0.04) return { bg: '#ffffff', glow: 'rgba(255, 255, 255, 0.34)', ink: '#17181a' };
     if (vNorm < 0.34) {
       const t = (vNorm - 0.04) / 0.30;
@@ -458,6 +485,95 @@
       transform: translate3d(-50%, 6px, 0);
     }
 
+    /* Neo-Kyoto Dither Laser theme (host attribute penetrates Shadow DOM) */
+    :host([theme="cyberpunk"]) {
+      --tone-1: #07090d;
+      --tone-4: #09101a;
+      --tone-6: #060b12;
+      --tone-7: #3cf2e6;
+      --speed-mid: #ffaa2c;
+      --speed-high: #ff3b6b;
+      background: #07090d;
+      color: #e8ffff;
+    }
+
+    :host([theme="cyberpunk"]) .pane-right {
+      background: radial-gradient(circle at 68% 36%, rgba(60, 242, 230, 0.14), var(--tone-4) 68%);
+    }
+
+    :host([theme="cyberpunk"]) .pane-left {
+      background: radial-gradient(circle at 30% 42%, rgba(9, 16, 26, 0.66), var(--tone-6) 72%);
+    }
+
+    :host([theme="cyberpunk"]) .divider-svg {
+      filter: drop-shadow(0 0 6px rgba(60, 242, 230, 0.45));
+    }
+
+    :host([theme="cyberpunk"]) .divider-glow {
+      stroke: rgba(60, 242, 230, 0.46);
+      stroke-width: 6;
+    }
+
+    :host([theme="cyberpunk"]) .divider-line {
+      stroke: rgba(232, 255, 255, 0.96);
+      stroke-width: 1.85;
+    }
+
+    :host([theme="cyberpunk"]).is-sweeping .divider-glow {
+      stroke: rgba(60, 242, 230, 0.66);
+      stroke-width: 12;
+    }
+
+    :host([theme="cyberpunk"]).is-sweeping .divider-line {
+      stroke: rgba(232, 255, 255, 1);
+      stroke-width: 2.2;
+    }
+
+    :host([theme="cyberpunk"]) .edge-badge {
+      background: rgba(7, 9, 13, 0.84);
+      border: 1px solid rgba(60, 242, 230, 0.34);
+      color: #e8ffff;
+      box-shadow: 0 0 14px rgba(60, 242, 230, 0.10);
+    }
+
+    :host([theme="cyberpunk"]) .edge-badge-left .dot {
+      background: #ffaa2c;
+      box-shadow: 0 0 8px rgba(255, 170, 44, 0.50);
+    }
+
+    :host([theme="cyberpunk"]) .edge-badge-right .dot {
+      background: #3cf2e6;
+      box-shadow: 0 0 8px rgba(60, 242, 230, 0.55);
+    }
+
+    :host([theme="cyberpunk"]) .split-hint {
+      background: rgba(7, 9, 13, 0.82);
+      border: 1px solid rgba(60, 242, 230, 0.28);
+      color: rgba(232, 255, 255, 0.82);
+    }
+
+    :host([theme="cyberpunk"]) .pct-pill {
+      background: rgba(7, 9, 13, 0.90);
+      border: 1px solid rgba(60, 242, 230, 0.36);
+      color: #e8ffff;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), 0 0 12px rgba(60, 242, 230, 0.16);
+    }
+
+    :host([theme="cyberpunk"]) .knob-shell {
+      box-shadow:
+        0 0 0 1px rgba(60, 242, 230, 0.46),
+        0 0 18px var(--knob-glow, rgba(60, 242, 230, 0.42)),
+        0 8px 22px rgba(0, 0, 0, 0.50);
+    }
+
+    :host([theme="cyberpunk"]) .handle-btn:focus-visible .knob-shell {
+      box-shadow:
+        0 0 0 3px var(--tone-1),
+        0 0 0 5px var(--tone-7),
+        0 0 22px rgba(60, 242, 230, 0.35),
+        0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
     @media (max-width: 640px) {
       .edge-badge {
         top: 10px;
@@ -671,6 +787,7 @@
       this._onSlotChange = this._syncSlotMode.bind(this);
       this._onVisibilityChange = this._handleVisibility.bind(this);
       this._onMotionChange = this._handleMotionChange.bind(this);
+      this._onThemeChange = this._handleThemeChange.bind(this);
       this._tick = this._step.bind(this);
     }
 
@@ -725,6 +842,7 @@
     }
 
     connectedCallback() {
+      this.setAttribute('theme', isCyber() ? 'cyberpunk' : 'garden');
       const attrSplit = Number(this.getAttribute('split'));
       if (Number.isFinite(attrSplit)) {
         this._split = clamp(attrSplit, 0, 100);
@@ -743,6 +861,7 @@
       this._rightSlot.addEventListener('slotchange', this._onSlotChange);
       document.addEventListener('visibilitychange', this._onVisibilityChange);
       window.addEventListener('garden:motionchange', this._onMotionChange);
+      window.addEventListener('garden:theme', this._onThemeChange);
       reducedMotionQuery.addEventListener('change', this._onMotionChange);
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -791,6 +910,7 @@
       window.removeEventListener('pointercancel', this._onPointerUp);
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
       window.removeEventListener('garden:motionchange', this._onMotionChange);
+      window.removeEventListener('garden:theme', this._onThemeChange);
       reducedMotionQuery.removeEventListener('change', this._onMotionChange);
 
       if (this._resizeObserver) {
@@ -1081,6 +1201,15 @@
       } else if (this._visible && this._needsAnimation()) {
         this._startRaf();
       }
+    }
+
+    _handleThemeChange(e) {
+      const detailTheme = e && e.detail && e.detail.theme;
+      const next = detailTheme
+        ? (detailTheme === 'cyberpunk' ? 'cyberpunk' : 'garden')
+        : (isCyber() ? 'cyberpunk' : 'garden');
+      if (this.getAttribute('theme') !== next) this.setAttribute('theme', next);
+      this._applyVisuals(false);
     }
 
     _handleMotionChange() {

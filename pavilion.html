@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
+  <script>try{if(localStorage.getItem('qg-theme')==='cyberpunk'){document.documentElement.dataset.theme='cyberpunk';var _m=document.querySelector('meta[name="color-scheme"]');if(_m)_m.content='dark';}}catch(e){}</script>
   <meta name="asset-version" content="">
   <meta name="description" content="京都茶阁 3D 展馆 — 1:1 归档建筑平面图湿墨洇染、折纸立起黏土与钢笔排线、金墨材质波前与 5 章节原生滚轮 3D 漫游。">
   <link rel="canonical" href="https://allenxieyt-ops.github.io/pavilion.html">
@@ -29,6 +30,7 @@
   <noscript><link href="https://cdn.jsdelivr.net/npm/@callmebill/lxgw-wenkai-web@1.530.0/lxgwwenkai-regular/result.css" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/pavilion.css">
+  <link rel="stylesheet" href="./styles/theme-cyberpunk.css">
   <script src="./scripts/fire-paper-loader.js"></script>
   <script>window.GardenFireLoader && window.GardenFireLoader.boot({ label: '京都茶阁 · 和纸研墨启幕' });</script>
 </head>
@@ -54,6 +56,7 @@
       </div>
       <div class="pav-moods pav-tools-group pav-glass-capsule" id="pav-tools-group" role="group" aria-label="环境与视图工具">
         <button type="button" id="pav-rain" class="pav-btn" aria-pressed="false" aria-label="开启或关闭庭院夜雨">雨</button>
+        <button type="button" id="pav-theme" class="pav-btn" aria-pressed="false" aria-label="切换至新京都赛博朋克主题">赛博</button>
         <button type="button" id="pav-map-btn" class="pav-btn" aria-pressed="false" aria-controls="pav-minimap" aria-label="展开或收起建筑平面导览图">平面图</button>
         <button type="button" id="pav-notes" class="pav-btn" aria-pressed="true" aria-label="显示或隐藏器物空间注记">注记</button>
         <button type="button" id="pav-res" class="pav-btn" aria-pressed="false" title="切换自动高清渲染与固定 200% Retina 超采样">Auto</button>
@@ -203,6 +206,7 @@
   </main>
 
   <script defer src="./scripts/vendor/three.min.js"></script>
+  <script defer src="./scripts/theme.js"></script>
   <script defer src="./scripts/garden-audio.js"></script>
   <script defer src="./scripts/pavilion-textures.js"></script>
   <script defer src="./scripts/pavilion-craft.js"></script>

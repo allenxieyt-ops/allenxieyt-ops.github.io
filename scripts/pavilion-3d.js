@@ -1914,11 +1914,18 @@
 
   // ── Time-of-Day Moods (Morning -> Afternoon -> Dusk -> Moonlit Night) ──
   // Calibrated per 3d-wood-lighting-scorecard: warm key over cool restrained sky fill so wood grain & shadows read crisply
+  let isCyberTheme = !!(window.GardenTheme && window.GardenTheme.isCyber());
   const MOODS = [
     { bg: new T.Color(0x18261f), fog: new T.Color(0x1b2b23), sunCol: new T.Color(0xfff1d2), sunInt: 2.75, sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0x9ec0d8), hemiInt: 0.34, lamp: 0.36, shoji: 0.18, dusk: 0.0 },
     { bg: new T.Color(0x1f2d25), fog: new T.Color(0x212f27), sunCol: new T.Color(0xffe2ae), sunInt: 3.15, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0x94b8d6), hemiInt: 0.30, lamp: 0.24, shoji: 0.22, dusk: 0.18 },
     { bg: new T.Color(0x1e1818), fog: new T.Color(0x1d1717), sunCol: new T.Color(0xff944e), sunInt: 2.35, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0x7e8ca8), hemiInt: 0.28, lamp: 1.95, shoji: 0.60, dusk: 0.78 },
     { bg: new T.Color(0x091117), fog: new T.Color(0x0b141a), sunCol: new T.Color(0x88b4d8), sunInt: 1.05, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x3b5874), hemiInt: 0.26, lamp: 3.25, shoji: 0.88, dusk: 1.0 },
+  ];
+  const CYBER_MOODS = [
+    { bg: new T.Color(0x050910), fog: new T.Color(0x060b14), sunCol: new T.Color(0x46eef0), sunInt: 2.25, sunPos: [6.2, 8.8, 5.6],  hemiSky: new T.Color(0x1c3a56), hemiInt: 0.30, lamp: 2.15, shoji: 0.58, dusk: 0.92 },
+    { bg: new T.Color(0x070d18), fog: new T.Color(0x091120), sunCol: new T.Color(0x72f6ff), sunInt: 2.55, sunPos: [-4.5, 9.2, 6.2], hemiSky: new T.Color(0x224668), hemiInt: 0.32, lamp: 1.85, shoji: 0.52, dusk: 0.86 },
+    { bg: new T.Color(0x080712), fog: new T.Color(0x0a0917), sunCol: new T.Color(0xff6082), sunInt: 2.10, sunPos: [-7.5, 3.6, 4.8], hemiSky: new T.Color(0x1e3c5a), hemiInt: 0.28, lamp: 2.65, shoji: 0.78, dusk: 0.96 },
+    { bg: new T.Color(0x03050a), fog: new T.Color(0x04070e), sunCol: new T.Color(0x3cf2e6), sunInt: 1.35, sunPos: [5.0, 8.2, -5.0], hemiSky: new T.Color(0x142b44), hemiInt: 0.24, lamp: 3.20, shoji: 0.94, dusk: 1.0 },
   ];
 
   const tmpCol = new T.Color();
@@ -1927,23 +1934,42 @@
   const moodFogSpr = new T.Color(0x3a3c3c);
   const moodFogWin = new T.Color(0x283542);
   const moodHemiWin = new T.Color(0xd2e4f6);
+  const lampPaletteGarden = {
+    room: new T.Color(0xffbe74),
+    tokonoma: new T.Color(0xffe1ad),
+    andon: new T.Color(0xffa94e),
+    lantern: new T.Color(0xffa44a),
+    shoji: new T.Color(0xffc97a),
+  };
+  const lampPaletteCyber = {
+    room: new T.Color(0x42e8f0),
+    tokonoma: new T.Color(0xffaa38),
+    andon: new T.Color(0xff4b6e),
+    lantern: new T.Color(0x3cf2e6),
+    shoji: new T.Color(0x2ee6e0),
+  };
   function applyMoodBlend(moodFloat, clockSec = 0) {
-    const m = clamp(moodFloat, 0, MOODS.length - 1);
+    const table = isCyberTheme ? CYBER_MOODS : MOODS;
+    const m = clamp(moodFloat, 0, table.length - 1);
     const i0 = Math.floor(m);
-    const i1 = Math.min(MOODS.length - 1, i0 + 1);
+    const i1 = Math.min(table.length - 1, i0 + 1);
     const u = m - i0;
-    const A = MOODS[i0], B = MOODS[i1];
+    const A = table[i0], B = table[i1];
     const [wSpr, wSum, wFal, wWin] = seasonWeights;
 
     tmpCol.copy(A.bg).lerp(B.bg, u);
     // Subtle seasonal atmosphere offset computed fresh from Time-of-Day base (zero drift)
-    if (wSpr > 0.01) tmpCol.lerp(moodBgSpr, wSpr * 0.26);
-    if (wWin > 0.01) tmpCol.lerp(moodBgWin, wWin * 0.42);
+    if (!isCyberTheme) {
+      if (wSpr > 0.01) tmpCol.lerp(moodBgSpr, wSpr * 0.26);
+      if (wWin > 0.01) tmpCol.lerp(moodBgWin, wWin * 0.42);
+    }
     scene.background.copy(tmpCol);
 
     scene.fog.color.copy(A.fog).lerp(B.fog, u);
-    if (wSpr > 0.01) scene.fog.color.lerp(moodFogSpr, wSpr * 0.25);
-    if (wWin > 0.01) scene.fog.color.lerp(moodFogWin, wWin * 0.44);
+    if (!isCyberTheme) {
+      if (wSpr > 0.01) scene.fog.color.lerp(moodFogSpr, wSpr * 0.25);
+      if (wWin > 0.01) scene.fog.color.lerp(moodFogWin, wWin * 0.44);
+    }
     panoUniforms.uFogCol.value.copy(scene.fog.color);
     panoUniforms.uDusk.value = lerp(A.dusk, B.dusk, u);
 
@@ -1952,15 +1978,24 @@
       sunSeasonSpr.g * wSpr + sunSeasonSum.g * wSum + sunSeasonFal.g * wFal + sunSeasonWin.g * wWin,
       sunSeasonSpr.b * wSpr + sunSeasonSum.b * wSum + sunSeasonFal.b * wFal + sunSeasonWin.b * wWin
     );
-    sunLight.color.copy(A.sunCol).lerp(B.sunCol, u).multiply(tmpSeasonCol);
+    sunLight.color.copy(A.sunCol).lerp(B.sunCol, u);
+    if (!isCyberTheme) sunLight.color.multiply(tmpSeasonCol);
     sunLight.intensity = lerp(A.sunInt, B.sunInt, u) * (1.02 * wSpr + 1.12 * wSum + 1.0 * wFal + 0.88 * wWin);
     sunLight.position.set(
       lerp(A.sunPos[0], B.sunPos[0], u),
       lerp(A.sunPos[1], B.sunPos[1], u),
       lerp(A.sunPos[2], B.sunPos[2], u)
     );
-    hemiLight.color.copy(A.hemiSky).lerp(B.hemiSky, u).lerp(moodHemiWin, wWin * 0.45);
+    hemiLight.color.copy(A.hemiSky).lerp(B.hemiSky, u);
+    if (!isCyberTheme) hemiLight.color.lerp(moodHemiWin, wWin * 0.45);
     hemiLight.intensity = lerp(A.hemiInt, B.hemiInt, u) * (1.04 * wSpr + 1.0 * wSum + 0.98 * wFal + 1.12 * wWin);
+
+    const pal = isCyberTheme ? lampPaletteCyber : lampPaletteGarden;
+    roomLamp.color.copy(pal.room);
+    tokonomaLight.color.copy(pal.tokonoma);
+    andonLight.color.copy(pal.andon);
+    gardenLanternLight.color.copy(pal.lantern);
+    shojiMat.emissive.copy(pal.shoji);
 
     const flicker = 1 + Math.sin(clockSec * 5.7) * 0.04 + Math.cos(clockSec * 9.3) * 0.025;
     const winterWarmth = 1 + wWin * 0.35;
@@ -2554,6 +2589,27 @@
     window.GardenAudio.bindButton(audioBtn, { ambience: true });
   }
 
+  const themeBtn = document.getElementById('pav-theme');
+  if (themeBtn && window.GardenTheme) {
+    window.GardenTheme.bindButton(themeBtn, {
+      gardenLabel: '赛博',
+      cyberLabel: '静谧',
+      gardenAria: '切换至新京都赛博朋克主题',
+      cyberAria: '切换回东方静谧主题',
+    });
+  }
+
+  function applyPavilionTheme(themeName) {
+    isCyberTheme = themeName === 'cyberpunk';
+    applyMoodBlend(curMood, clock);
+    renderer.shadowMap.needsUpdate = true;
+    syncGlassCapsules();
+    requestRenderOnce();
+  }
+  window.addEventListener('garden:theme', (e) => {
+    applyPavilionTheme((e.detail && e.detail.theme) || (window.GardenTheme ? window.GardenTheme.get() : 'garden'));
+  });
+
   const motionBtn = document.getElementById('pav-motion');
   motionBtn?.addEventListener('click', () => {
     userPaused = !userPaused;
@@ -2817,8 +2873,9 @@
     const targetRain = rainActive ? 1 : 0;
     rainWeight += (targetRain - rainWeight) * (blocked ? 1 : 1 - Math.exp(-2.2 * dt));
     if (Math.abs(rainWeight - targetRain) < 0.002) rainWeight = targetRain;
-    smoothStoneMat.roughness = lerp(0.78, 0.34, rainWeight);
-    stoneMat.roughness = lerp(0.86, 0.50, rainWeight);
+    const wetMix = isCyberTheme ? Math.max(rainWeight, 0.58) : rainWeight;
+    smoothStoneMat.roughness = lerp(0.78, 0.34, wetMix);
+    stoneMat.roughness = lerp(0.86, 0.50, wetMix);
 
     // Smooth exponential seasonal weight blending (3d-four-seasons: independent of Time-of-Day)
     const sa = blocked ? 1 : 1 - Math.exp(-1.4 * Math.min(dt, 0.05));
@@ -3087,7 +3144,7 @@
     if (hdrPost && hdrPost.enabled) {
       const realW = introDone ? 1 : smoothstep(3.15, 4.55, introTime);
       glassContact[3] += (glassPressTarget - glassContact[3]) * (blocked ? 1 : 1 - Math.exp(-16 * dt));
-      const daylightRay = Math.max(0, 1 - Math.max(0, (curMood - 1.95) / 0.85));
+      const daylightRay = isCyberTheme ? 0.55 : Math.max(0, 1 - Math.max(0, (curMood - 1.95) / 0.85));
       const rayStrength = !isCompactDevice && introDone
         ? 0.24 * daylightRay * (1 - rainWeight * 0.82) * (1 - wWin * 0.25)
         : 0;
@@ -3107,6 +3164,7 @@
           contact: glassContact,
           clock: blocked ? 3.2 : clock,
           rainMix: rainWeight,
+          cyber: isCyberTheme,
         } : null,
       });
     } else {
@@ -3252,6 +3310,10 @@
       }
       requestRenderOnce();
     },
+    setTheme(t) {
+      if (window.GardenTheme) window.GardenTheme.set(t, { animate: false });
+      applyPavilionTheme(window.GardenTheme ? window.GardenTheme.get() : t);
+    },
     triggerWagtail: () => wagtail?.triggerHop(),
     resolution: () => ({
       mode: resMode,
@@ -3283,6 +3345,7 @@
       introTime,
       introDone,
       orbitMode,
+      theme: isCyberTheme ? 'cyberpunk' : 'garden',
       curMood: +curMood.toFixed(2),
       season: activeSeasonKey,
       seasonWeights: seasonWeights.map((w) => +w.toFixed(2)),

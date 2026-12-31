@@ -60,4 +60,12 @@
 - **架构级性能减负**：合并白鹡鸰 ~76 处散碎羽毛网格，并将弧面缘侧铺板、榻榻米缘边、组子框梃、茶案坐垫流苏、瓦檐承木、竹垣横杆、黑松云片与庭院蕨叶全面实例化，Draw Calls 由 **`840` 压降至 `386`（-54.0%）**，几何体数由 `419` 降至 `198`。
 - **主站 Anti-Slop 与首屏提速**：收敛 `styles/tokens.css` 三档暖墨分层阴影令牌（`--shadow-sm/md/lg`）、清零主站 **48 处常驻 `will-change` 合成层**、扩充 390px 移动端导航触控目标至 ≥ 36×36px（0px 溢出），并将 5 个非首屏/按需脚本接入离线安全懒加载（首屏 `<script>` `20 → 15`，`DOMContentLoaded` `572ms → 414ms`），同步升级主站夜雨水珠表面张力拉颈物理。
 
+### 10. 全站双主题引擎：「新京都赛博朋克 · 激光抖动暗夜」生态联动 (`2026-12-31`)
+- **克制的「新京都激光抖动暗夜」视觉体系（`styles/theme-cyberpunk.css` / `scripts/theme.js`）**：严格保持默认「东方静谧」主题零像素回归（茶阁木作光影维持 **`9.27 / 10`**、Draw Calls `386`、常驻 `will-change = 0`）；将赛博主题全部隔离在 `html[data-theme="cyberpunk"]` 下，采用深炭黑基底（`#07090d`）+ 4×4 有序抖动点阵 + 1px 电青渐变边框导轨（`#3cf2e6`）与克制琥珀/朱红信号点缀，摒弃廉价紫粉荧光；支持 `<head>` 防白屏内联脚本、View Transitions API 圆形激光扫描展开、`localStorage('qg-theme')` 持久化与跨标签页同步，并接入顶栏 `#theme-toggle`、茶阁 `#pav-theme` 与 `Ctrl / ⌘ + K` 全站检索。
+- **全生态深度渲染联动**：
+  - **2D 画布与 Shadow DOM**：`particles.js`（电青/冰白数据微粒）、`falling-leaves.js`（预烘焙全息几何薄片精灵）、`ink-cursor.js`（预烘焙 96×96 激光准星与全息脉冲）、`kyoto-rain.js`（电青夜雨折光）、`topography.js`（雷达等高线与朱红坐标锚点）、`season-split.js`（`<motion-season-split theme="cyberpunk">` Shadow DOM 激光分界线），以及卷一 `.ink-drawing` 切换 `mix-blend-mode: screen` 防吞墨全息转换。
+  - **WebGL2 与京都茶阁 3D 夜景**：`fire-paper-loader.js` 与 `paper-cinder.js` 新增 `uCyber` uniform 切换电青激光扫屏等离子前沿；`pavilion-3d.js` 与 `pavilion-craft.js` 零新增网格实现「新京都赛博夜雨茶阁」四组夜景光照（电青障子透光 + 床之间暖琥珀 + 行灯朱红点缀 + 湿石高光 + GPU 折射玻璃电青边缘高光 `uGlassHiTint`）。
+  - **Web Audio 赛博合成音景**：`garden-audio.js` 保持默认静音与 6 声部上限，在赛博模式下平滑切换 A3 min9 合成器音阶与冷夜滤波参数。
+- **21 项全量自动化回归（`qa/smoke.mjs` Group 4）**：新增主站双主题切换与 Shadow DOM 同步、刷新持久化与防吞墨校验、全站检索与茶阁跨页继承、以及 390×844 移动端赛博零溢出与触控区断言（**21 / 21 PASS**）。
+
 

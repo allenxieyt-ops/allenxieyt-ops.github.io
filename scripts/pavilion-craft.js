@@ -1700,6 +1700,7 @@
       uGlassViewport: { value: new T.Vector2(1440, 900) },
       uGlassRects: { value: zeroRects },
       uGlassContact: { value: new T.Vector4(0.5, 0.5, 0, 0) },
+      uGlassHiTint: { value: new T.Vector3(0.95, 0.94, 0.88) },
       uRainClock: { value: 0.0 },
       uRainMix: { value: 0.0 },
     };
@@ -1721,7 +1722,7 @@
         'uniform vec2 uTexelSize, uGlassViewport, uFocusCenter;',
         'uniform float uExposure, uVignette, uUnsharp, uDither, uFocusBlur;',
         'uniform float uRayStrength, uGlassEnabled, uRainClock, uRainMix;',
-        'uniform vec3 uRayColor;',
+        'uniform vec3 uRayColor, uGlassHiTint;',
         'uniform vec4 uGlassRects[4], uGlassContact;',
         'varying vec2 vUv;',
         'vec3 aces(vec3 x) {',
@@ -1952,8 +1953,8 @@
         '  col *= mix(1.0, 0.72 + 0.28 * vig, uVignette);',
         '  col = aces(col * uExposure);',
         '  col = linearToSrgb(col);',
-        '  if (inGlass) {',
-        '    col = col * (1.0 - glassHi.y * 0.55) + vec3(0.95, 0.94, 0.88) * glassHi.x;',
+  '  if (inGlass) {',
+        '    col = col * (1.0 - glassHi.y * 0.55) + uGlassHiTint * glassHi.x;',
         '  }',
         '  if (uGlassEnabled > 0.5 && uRainMix > 0.003) {',
         '    glassShower(vUv * uGlassViewport, col);',
@@ -2090,6 +2091,8 @@
           if (gHud.contact) {
             postUniforms.uGlassContact.value.set(gHud.contact[0], gHud.contact[1], gHud.contact[2], gHud.contact[3]);
           }
+          if (gHud.cyber) postUniforms.uGlassHiTint.value.set(0.42, 0.98, 0.95);
+          else postUniforms.uGlassHiTint.value.set(0.95, 0.94, 0.88);
           postUniforms.uRainClock.value = gHud.clock || 0;
           postUniforms.uRainMix.value = gHud.rainMix || 0;
         } else {

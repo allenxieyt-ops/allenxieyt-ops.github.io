@@ -12,6 +12,9 @@
   function isDialogOpen() {
     return !!document.querySelector('dialog[open]');
   }
+  function isCyber() {
+    return !!(window.GardenTheme && window.GardenTheme.isCyber());
+  }
 
   // Pre-render dual-face botanical leaf sprites (maple & ginkgo) once at high-res
   function bakeLeafSprite(kind, faceColor, veinColor, backColor) {
@@ -99,6 +102,215 @@
     return spriteBank;
   }
 
+  // Pre-bake Neo-Kyoto holographic geometric flakes / laser slices once (lazy, shared cache)
+  function bakeCyberSprite(kind, fillFront, fillBack) {
+    function drawOne(fill, isBack) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      g.translate(32, 34);
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.fillStyle = fill;
+      g.strokeStyle = '#3cf2e6';
+      g.lineWidth = 1.1;
+
+      if (kind === 'facet') {
+        g.beginPath();
+        g.moveTo(0, 20);
+        g.lineTo(11, 4);
+        g.lineTo(5, -18);
+        g.lineTo(-7, -9);
+        g.lineTo(-14, 7);
+        g.lineTo(-5, 18);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = 'rgba(6, 18, 24, 0.3)';
+        g.beginPath();
+        g.moveTo(5, -18);
+        g.lineTo(-7, -9);
+        g.lineTo(-14, 7);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = '#e8ffff';
+        g.globalAlpha = isBack ? 0.36 : 0.72;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(0, 20);
+        g.lineTo(5, -18);
+        g.moveTo(-14, 7);
+        g.lineTo(11, 4);
+        g.moveTo(-7, -9);
+        g.lineTo(-5, 18);
+        g.stroke();
+        g.globalAlpha = 1;
+
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(5, -18, 2, 0, Math.PI * 2);
+        g.fill();
+      } else if (kind === 'slice') {
+        g.beginPath();
+        g.moveTo(-18, -13);
+        g.lineTo(5, -24);
+        g.lineTo(18, 12);
+        g.lineTo(-5, 22);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = 'rgba(6, 18, 24, 0.28)';
+        g.beginPath();
+        g.moveTo(-18, -13);
+        g.lineTo(5, -24);
+        g.lineTo(-2, 2);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = '#e8ffff';
+        g.globalAlpha = isBack ? 0.34 : 0.7;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(-14, -9);
+        g.lineTo(15, 8);
+        g.moveTo(5, -24);
+        g.lineTo(-1, 3);
+        g.stroke();
+        g.globalAlpha = 1;
+
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(5, -24, 1.9, 0, Math.PI * 2);
+        g.fill();
+      } else if (kind === 'prism') {
+        g.beginPath();
+        g.moveTo(0, -25);
+        g.lineTo(20, 14);
+        g.lineTo(-18, 16);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = 'rgba(6, 18, 24, 0.32)';
+        g.beginPath();
+        g.moveTo(0, -25);
+        g.lineTo(20, 14);
+        g.lineTo(1, 3);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = '#e8ffff';
+        g.globalAlpha = isBack ? 0.35 : 0.72;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(0, -25);
+        g.lineTo(1, 3);
+        g.moveTo(-18, 16);
+        g.lineTo(1, 3);
+        g.lineTo(20, 14);
+        g.stroke();
+        g.globalAlpha = 1;
+
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(1, 3, 1.9, 0, Math.PI * 2);
+        g.fill();
+      } else if (kind === 'wafer') {
+        g.beginPath();
+        g.moveTo(12, -20);
+        g.lineTo(20, 2);
+        g.lineTo(10, 19);
+        g.lineTo(-8, 20);
+        g.lineTo(-19, 4);
+        g.lineTo(-11, -17);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = 'rgba(6, 18, 24, 0.3)';
+        g.beginPath();
+        g.moveTo(-11, -17);
+        g.lineTo(12, -20);
+        g.lineTo(2, 1);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = '#e8ffff';
+        g.globalAlpha = isBack ? 0.34 : 0.68;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(-11, -17);
+        g.lineTo(10, 19);
+        g.moveTo(20, 2);
+        g.lineTo(-8, 20);
+        g.moveTo(2, 1);
+        g.lineTo(12, -20);
+        g.stroke();
+        g.globalAlpha = 1;
+
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(20, 2, 1.9, 0, Math.PI * 2);
+        g.fill();
+      } else {
+        // 'needle': slender laser slice
+        g.beginPath();
+        g.moveTo(-21, 4);
+        g.lineTo(-2, -12);
+        g.lineTo(21, -6);
+        g.lineTo(2, 12);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = 'rgba(6, 18, 24, 0.28)';
+        g.beginPath();
+        g.moveTo(-21, 4);
+        g.lineTo(-2, -12);
+        g.lineTo(2, 12);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = '#e8ffff';
+        g.globalAlpha = isBack ? 0.36 : 0.74;
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(-21, 4);
+        g.lineTo(21, -6);
+        g.moveTo(-2, -12);
+        g.lineTo(2, 12);
+        g.stroke();
+        g.globalAlpha = 1;
+
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(-2, -12, 1.9, 0, Math.PI * 2);
+        g.fill();
+      }
+      return c;
+    }
+    return {
+      face: drawOne(fillFront, false),
+      back: drawOne(fillBack, true),
+    };
+  }
+
+  let cyberSpriteBank = null;
+  function getCyberSprites() {
+    if (cyberSpriteBank) return cyberSpriteBank;
+    cyberSpriteBank = [
+      bakeCyberSprite('facet', 'rgba(60, 242, 230, 0.16)', 'rgba(60, 242, 230, 0.09)'),
+      bakeCyberSprite('slice', 'rgba(60, 242, 230, 0.14)', 'rgba(60, 242, 230, 0.08)'),
+      bakeCyberSprite('prism', 'rgba(232, 255, 255, 0.11)', 'rgba(60, 242, 230, 0.08)'),
+      bakeCyberSprite('wafer', 'rgba(60, 242, 230, 0.13)', 'rgba(60, 242, 230, 0.07)'),
+      bakeCyberSprite('needle', 'rgba(60, 242, 230, 0.16)', 'rgba(60, 242, 230, 0.08)'),
+    ];
+    return cyberSpriteBank;
+  }
+
   const controllers = [];
 
   function mountStage(section, opts) {
@@ -140,9 +352,11 @@
       const startX = opts.rightBiased
         ? w * (0.32 + rand() * 0.72)
         : rand() * (w + 60) - 30;
+      const spriteIndex = Math.floor(rand() * sprites.length);
       return {
         layer,
-        sprite: sprites[Math.floor(rand() * sprites.length)],
+        sprite: sprites[spriteIndex],
+        spriteIndex,
         x: startX,
         y: randomY ? rand() * h : -34 - rand() * 80,
         size: 28 * scale,
@@ -184,6 +398,7 @@
     function draw(dt) {
       if (!w || !h) return;
       ctx.clearRect(0, 0, w, h);
+      const cyberSprites = isCyber() ? getCyberSprites() : null;
 
       for (const l of leaves) {
         if (dt > 0) {
@@ -202,7 +417,8 @@
         }
 
         const c = Math.cos(l.spin);
-        const img = c < 0 ? l.sprite.back : l.sprite.face;
+        const sprite = cyberSprites ? cyberSprites[l.spriteIndex] : l.sprite;
+        const img = c < 0 ? sprite.back : sprite.face;
         const quietFactor = opts.rightBiased && l.x < w * 0.44 ? 0.48 : 1;
 
         ctx.save();
@@ -228,8 +444,9 @@
       raf = requestAnimationFrame(tick);
     }
 
-    function sync() {
+    function sync(forceRedraw) {
       if (visible && !document.hidden && !isMotionBlocked() && !isDialogOpen()) {
+        if (forceRedraw === true) draw(0);
         if (!raf) {
           last = 0;
           raf = requestAnimationFrame(tick);
@@ -262,12 +479,14 @@
     mountStage(document.getElementById('connect'), { count: 13, rightBiased: false, overContent: true, seed: 8821 });
   }
 
-  function syncAll() {
-    for (const fn of controllers) fn();
+  function syncAll(forceRedraw) {
+    const force = forceRedraw === true;
+    for (const fn of controllers) fn(force);
   }
 
   document.addEventListener('visibilitychange', syncAll);
   reducedMotion.addEventListener('change', syncAll);
+  window.addEventListener('garden:theme', () => syncAll(true));
 
   window.GardenFallingLeaves = { init };
   window.GardenFallingLeavesSync = syncAll;

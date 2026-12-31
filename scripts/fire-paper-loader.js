@@ -22,6 +22,7 @@
     let rafId = 0;
     let alive = false;
     let reduced = false;
+    let cyber = false;
     let viewW = 640;
     let viewH = 480;
     let viewDpr = 1;
@@ -56,6 +57,7 @@
       'uniform float uTime;',
       'uniform float uProg;',
       'uniform float uReduced;',
+      'uniform float uCyber;',
       'float hash(vec2 p){',
       '  p = fract(p * vec2(123.34, 456.21));',
       '  p += dot(p, p + 45.32);',
@@ -102,26 +104,26 @@
       '  float heat = clamp((0.46 + 0.38 * runA + 0.24 * runB) * flk * arcMask, 0.0, 1.25);',
       '  /* Paper base (warm charcoal-moss nocturnal ground) + inner burned-away center */',
       '  float grain = noise(px * 0.085);',
-      '  vec3 paperBg = vec3(0.036, 0.048, 0.041) * (0.92 + 0.16 * grain);',
-      '  vec3 charCol = vec3(0.0085, 0.0062, 0.0048);',
+      '  vec3 paperBg = mix(vec3(0.036, 0.048, 0.041), vec3(0.018, 0.026, 0.042), uCyber) * (0.92 + 0.16 * grain);',
+      '  vec3 charCol = mix(vec3(0.0085, 0.0062, 0.0048), vec3(0.005, 0.012, 0.018), uCyber);',
       '  /* Porous char band trailing behind the ember front (no neon pores) */',
       '  float charBand = smoothstep(22.0, 3.0, d) * smoothstep(-6.0, 1.5, d);',
       '  float pores = smoothstep(0.62, 0.80, noise(px * 0.14 + vec2(3.1, 7.4)));',
       '  vec3 col = mix(paperBg, charCol, charBand * (1.0 - pores * 0.55) * arcMask);',
-      '  /* Smooth luminous ember ramp: deep red -> orange -> gold beading thread */',
+      '  /* Smooth luminous ember ramp: warm ember in Garden, electric cyan laser plasma in Cyberpunk */',
       '  float emberZone = exp(-pow((d - 1.5) / mix(5.5, 10.5, heat * 0.7), 2.0)) * arcMask;',
       '  float threadW = mix(1.1, 3.2, clamp(n2 * heat, 0.0, 1.0));',
       '  float thread = exp(-pow(d / threadW, 2.0)) * (0.7 + 0.55 * heat) * arcMask;',
       '  float glow = exp(-abs(d) / (4.2 + 2.5 * heat)) * 0.28 * heat * arcMask;',
-      '  vec3 deepRed = vec3(0.62, 0.09, 0.03);',
-      '  vec3 emberOrg = vec3(1.10, 0.64, 0.17);',
-      '  vec3 goldCore = vec3(1.85, 1.02, 0.30);',
+      '  vec3 deepRed = mix(vec3(0.62, 0.09, 0.03), vec3(0.04, 0.34, 0.48), uCyber);',
+      '  vec3 emberOrg = mix(vec3(1.10, 0.64, 0.17), vec3(0.24, 0.96, 0.92), uCyber);',
+      '  vec3 goldCore = mix(vec3(1.85, 1.02, 0.30), vec3(0.92, 1.00, 1.00), uCyber);',
       '  vec3 flame = mix(deepRed, emberOrg, smoothstep(0.18, 0.72, emberZone * heat));',
       '  flame = mix(flame, goldCore, smoothstep(0.45, 0.95, thread));',
       '  col += flame * (emberZone * 0.85 + thread * 1.15 + glow);',
-      '  /* Subtle warm center void tint as ring opens */',
+      '  /* Subtle warm/cyber center void tint as ring opens */',
       '  float inner = 1.0 - smoothstep(-2.0, 4.0, d);',
-      '  col = mix(col, vec3(0.022, 0.029, 0.025), inner * 0.75 * arcMask);',
+      '  col = mix(col, mix(vec3(0.022, 0.029, 0.025), vec3(0.012, 0.018, 0.028), uCyber), inner * 0.75 * arcMask);',
       '  col = pow(aces(col), vec3(1.0 / 2.2));',
       '  gl_FragColor = vec4(col, 1.0);',
       '}'
@@ -156,6 +158,7 @@
 
     const FS_CINDER = [
       'precision mediump float;',
+      'uniform float uCyber;',
       'varying vec2 vCorner;',
       'varying float vHeat;',
       'varying float vAlpha;',
@@ -163,7 +166,9 @@
       '  float d = dot(vCorner, vCorner);',
       '  if(d > 1.0) discard;',
       '  float soft = (1.0 - d) * vAlpha;',
-      '  vec3 col = mix(vec3(0.55, 0.10, 0.03), vec3(1.15, 0.62, 0.16), vHeat);',
+      '  vec3 lo = mix(vec3(0.55, 0.10, 0.03), vec3(0.12, 0.52, 0.78), uCyber);',
+      '  vec3 hi = mix(vec3(1.15, 0.62, 0.16), vec3(0.32, 1.00, 0.96), uCyber);',
+      '  vec3 col = mix(lo, hi, vHeat);',
       '  gl_FragColor = vec4(col * soft, soft);',
       '}'
     ].join('\n');
@@ -240,6 +245,7 @@
         uTime: gl.getUniformLocation(ringProg, 'uTime'),
         uProg: gl.getUniformLocation(ringProg, 'uProg'),
         uReduced: gl.getUniformLocation(ringProg, 'uReduced'),
+        uCyber: gl.getUniformLocation(ringProg, 'uCyber'),
       };
       uCind = {
         aSeed: gl.getAttribLocation(cinderProg, 'aSeed'),
@@ -247,6 +253,7 @@
         uRes: gl.getUniformLocation(cinderProg, 'uRes'),
         uTime: gl.getUniformLocation(cinderProg, 'uTime'),
         uProg: gl.getUniformLocation(cinderProg, 'uProg'),
+        uCyber: gl.getUniformLocation(cinderProg, 'uCyber'),
       };
 
       // 1x1 warm-up draw + single pixel readback to compile GPU pipeline before showing
@@ -268,6 +275,7 @@
       gl.uniform1f(uRing.uTime, tSec);
       gl.uniform1f(uRing.uProg, prog);
       gl.uniform1f(uRing.uReduced, reduced ? 1.0 : 0.0);
+      gl.uniform1f(uRing.uCyber, cyber ? 1.0 : 0.0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       if (!reduced && cinderProg && uCind.aSeed >= 0) {
@@ -282,6 +290,7 @@
         gl.uniform2f(uCind.uRes, w, h);
         gl.uniform1f(uCind.uTime, tSec);
         gl.uniform1f(uCind.uProg, prog);
+        gl.uniform1f(uCind.uCyber, cyber ? 1.0 : 0.0);
         gl.drawArrays(gl.TRIANGLES, 0, cinderCount);
       }
     }
@@ -371,6 +380,7 @@
     const api = {
       start(opts) {
         reduced = !!opts.reduced;
+        cyber = !!opts.cyber;
         viewW = opts.w || 640;
         viewH = opts.h || 480;
         viewDpr = Math.min(1.5, opts.dpr || 1);
@@ -417,6 +427,7 @@
             h: msg.h,
             dpr: msg.dpr,
             reduced: msg.reduced,
+            cyber: !!msg.cyber,
             onReady: () => selfRef.postMessage({ type: 'ready' }),
             onFrame: (p) => selfRef.postMessage({ type: 'pct', p }),
             onDone: () => selfRef.postMessage({ type: 'done' }),
@@ -458,6 +469,10 @@
       '.fire-loader-hud{position:relative;z-index:2;display:grid;gap:6px;text-align:center;color:#efe6d4;pointer-events:none;font-family:"JetBrains Mono","LXGW WenKai Local","LXGW WenKai",monospace;}',
       '.fire-loader-pct{font-size:clamp(1.1rem,2.4vw,1.65rem);letter-spacing:0.14em;font-weight:500;font-variant-numeric:tabular-nums;color:#f4d498;text-shadow:0 2px 18px rgba(0,0,0,0.65);}',
       '.fire-loader-lbl{font-size:11px;letter-spacing:0.18em;color:rgba(239,230,212,0.72);}',
+      '.fire-loader.is-cyber{background:#06090f;}',
+      '.fire-loader.is-cyber.is-mini{background:rgba(6,9,15,0.92);}',
+      '.fire-loader.is-cyber .fire-loader-pct{color:#3cf2e6;text-shadow:0 2px 18px rgba(60,242,230,0.36);}',
+      '.fire-loader.is-cyber .fire-loader-lbl{color:rgba(238,247,246,0.74);}',
       '.fire-loader.is-mini .fire-loader-pct{font-size:0.95rem;}',
       '.fire-loader.is-mini .fire-loader-lbl{font-size:10px;letter-spacing:0.12em;}',
       '@media (prefers-reduced-motion:reduce){.fire-loader{transition-duration:250ms;}}'
@@ -473,10 +488,11 @@
     injectStyles();
 
     const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const isCyber = document.documentElement.dataset.theme === 'cyberpunk';
     const root = document.createElement('div');
-    root.className = 'fire-loader' + (mini ? ' is-mini' : '');
+    root.className = 'fire-loader' + (mini ? ' is-mini' : '') + (isCyber ? ' is-cyber' : '');
     root.setAttribute('role', 'progressbar');
-    root.setAttribute('aria-label', o.label || '和纸余烬加载');
+    root.setAttribute('aria-label', isCyber ? '新京都终端链路载入' : (o.label || '和纸余烬加载'));
     root.setAttribute('aria-valuemin', '0');
     root.setAttribute('aria-valuemax', '100');
     root.setAttribute('aria-valuenow', '0');
@@ -490,7 +506,7 @@
     pctEl.textContent = '00%';
     const lblEl = document.createElement('div');
     lblEl.className = 'fire-loader-lbl';
-    lblEl.textContent = o.label || '和纸研墨 · 启幕中';
+    lblEl.textContent = isCyber ? 'NEO-KYOTO · 光束链路初始化' : (o.label || '和纸研墨 · 启幕中');
     hud.appendChild(pctEl);
     hud.appendChild(lblEl);
     root.appendChild(canvas);
@@ -553,7 +569,7 @@
       mainEngine = fireEngineCore(null);
       const ok = mainEngine.start({
         canvas: freshCanvas,
-        w, h, dpr, reduced,
+        w, h, dpr, reduced, cyber: isCyber,
         onFrame: updatePct,
         onDone: closeDom,
       });
@@ -582,7 +598,7 @@
           if (worker) { try { worker.terminate(); } catch {} worker = null; }
           if (!closed) bootMainThread();
         };
-        worker.postMessage({ cmd: 'init', canvas: off, w, h, dpr, reduced }, [off]);
+        worker.postMessage({ cmd: 'init', canvas: off, w, h, dpr, reduced, cyber: isCyber }, [off]);
         startedWorker = true;
       } catch {
         worker = null;
@@ -591,7 +607,7 @@
     if (!startedWorker) {
       mainEngine = fireEngineCore(null);
       const ok = mainEngine.start({
-        canvas, w, h, dpr, reduced,
+        canvas, w, h, dpr, reduced, cyber: isCyber,
         onFrame: updatePct,
         onDone: closeDom,
       });

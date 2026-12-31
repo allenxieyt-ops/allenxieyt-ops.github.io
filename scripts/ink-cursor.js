@@ -31,6 +31,10 @@
     );
   }
 
+  function isCyber() {
+    return !!(window.GardenTheme && window.GardenTheme.isCyber());
+  }
+
   let rng = 73856093;
   function rand() {
     rng = (Math.imul(1664525, rng) + 1013904223) >>> 0;
@@ -143,6 +147,164 @@
         g.fillStyle = gr;
         g.beginPath(); g.arc(cx, cy, r * 0.88, 0, Math.PI * 2); g.fill();
       }),
+      // Neo-Kyoto cyber laser reticle: cyan segmented ring + precision notch ticks + ice-white core
+      cyberReticle: bakeStamp((g, cx, cy, r) => {
+        const outer = r * 0.84;
+        g.strokeStyle = 'rgba(60, 242, 230, 0.92)';
+        g.lineWidth = 1.5;
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * Math.PI * 0.5 + 0.14;
+          const a1 = (k + 1) * Math.PI * 0.5 - 0.14;
+          g.beginPath();
+          g.arc(cx, cy, outer, a0, a1);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(60, 242, 230, 0.38)';
+        g.lineWidth = 0.8;
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * Math.PI * 0.5 + 0.36;
+          const a1 = (k + 1) * Math.PI * 0.5 - 0.36;
+          g.beginPath();
+          g.arc(cx, cy, r * 0.63, a0, a1);
+          g.stroke();
+        }
+        g.strokeStyle = '#3cf2e6';
+        g.lineWidth = 1.15;
+        g.beginPath();
+        g.moveTo(cx, cy - r * 0.93); g.lineTo(cx, cy - r * 0.74);
+        g.moveTo(cx + r * 0.93, cy); g.lineTo(cx + r * 0.74, cy);
+        g.moveTo(cx, cy + r * 0.93); g.lineTo(cx, cy + r * 0.74);
+        g.moveTo(cx - r * 0.93, cy); g.lineTo(cx - r * 0.74, cy);
+        for (let k = 0; k < 4; k++) {
+          const a = Math.PI * 0.25 + k * Math.PI * 0.5;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          g.moveTo(cx + ca * r * 0.89, cy + sa * r * 0.89);
+          g.lineTo(cx + ca * r * 0.78, cy + sa * r * 0.78);
+        }
+        g.stroke();
+        g.strokeStyle = 'rgba(255, 170, 44, 0.88)';
+        g.lineWidth = 1.25;
+        g.beginPath();
+        g.moveTo(cx, cy - r * 0.68); g.lineTo(cx, cy - r * 0.56);
+        g.stroke();
+        g.strokeStyle = 'rgba(60, 242, 230, 0.5)';
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(cx - r * 0.34, cy); g.lineTo(cx - r * 0.22, cy);
+        g.moveTo(cx + r * 0.22, cy); g.lineTo(cx + r * 0.34, cy);
+        g.moveTo(cx, cy - r * 0.34); g.lineTo(cx, cy - r * 0.22);
+        g.moveTo(cx, cy + r * 0.22); g.lineTo(cx, cy + r * 0.34);
+        g.stroke();
+        g.strokeStyle = 'rgba(232, 255, 255, 0.52)';
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.arc(cx, cy, r * 0.13, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#e8ffff';
+        g.beginPath();
+        g.arc(cx, cy, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Neo-Kyoto cyber click pulse: cyan segmented holo ring + restrained vermilion pulse notch
+      cyberPulse: bakeStamp((g, cx, cy, r) => {
+        g.strokeStyle = 'rgba(60, 242, 230, 0.92)';
+        g.lineWidth = 2;
+        for (let k = 0; k < 8; k++) {
+          const a0 = k * Math.PI * 0.25 + 0.12;
+          const a1 = (k + 1) * Math.PI * 0.25 - 0.12;
+          g.beginPath();
+          g.arc(cx, cy, r * 0.88, a0, a1);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(232, 255, 255, 0.58)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
+        g.stroke();
+        g.strokeStyle = '#3cf2e6';
+        g.lineWidth = 1.1;
+        g.beginPath();
+        g.moveTo(cx, cy - r * 0.97); g.lineTo(cx, cy - r * 0.79);
+        g.moveTo(cx + r * 0.97, cy); g.lineTo(cx + r * 0.79, cy);
+        g.moveTo(cx, cy + r * 0.97); g.lineTo(cx, cy + r * 0.79);
+        g.moveTo(cx - r * 0.97, cy); g.lineTo(cx - r * 0.79, cy);
+        g.stroke();
+        g.strokeStyle = 'rgba(255, 59, 107, 0.78)';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.arc(cx, cy, r * 0.95, -0.14, 0.14);
+        g.stroke();
+        g.fillStyle = '#e8ffff';
+        g.beginPath();
+        g.arc(cx, cy, 1.5, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Neo-Kyoto cyber trail shard: faceted laser slice with cyan edge, ice-white vein, amber node
+      cyberSlice: bakeStamp((g, cx, cy, r) => {
+        g.fillStyle = 'rgba(60, 242, 230, 0.14)';
+        g.strokeStyle = '#3cf2e6';
+        g.lineWidth = 1.15;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(cx - r * 0.86, cy);
+        g.lineTo(cx - r * 0.12, cy - r * 0.30);
+        g.lineTo(cx + r * 0.86, cy - r * 0.06);
+        g.lineTo(cx + r * 0.10, cy + r * 0.32);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.strokeStyle = 'rgba(232, 255, 255, 0.75)';
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(cx - r * 0.64, cy + r * 0.01);
+        g.lineTo(cx + r * 0.66, cy - r * 0.04);
+        g.moveTo(cx - r * 0.12, cy - r * 0.30);
+        g.lineTo(cx + r * 0.10, cy + r * 0.32);
+        g.stroke();
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(cx - r * 0.12, cy - r * 0.30, 2, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Neo-Kyoto cyber trail halo: segmented precision ring + ice-white core + amber node
+      cyberOrbit: bakeStamp((g, cx, cy, r) => {
+        g.strokeStyle = 'rgba(60, 242, 230, 0.92)';
+        g.lineWidth = 1.5;
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * Math.PI * 0.5 + 0.18;
+          const a1 = (k + 1) * Math.PI * 0.5 - 0.18;
+          g.beginPath();
+          g.arc(cx, cy, r * 0.80, a0, a1);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(232, 255, 255, 0.58)';
+        g.lineWidth = 0.9;
+        for (let k = 0; k < 2; k++) {
+          const a0 = k * Math.PI + 0.45;
+          const a1 = (k + 1) * Math.PI - 0.45;
+          g.beginPath();
+          g.arc(cx, cy, r * 0.54, a0, a1);
+          g.stroke();
+        }
+        g.strokeStyle = '#3cf2e6';
+        g.lineWidth = 1.1;
+        g.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI * 0.5;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          g.moveTo(cx + ca * r * 0.70, cy + sa * r * 0.70);
+          g.lineTo(cx + ca * r * 0.90, cy + sa * r * 0.90);
+        }
+        g.stroke();
+        g.fillStyle = '#ffaa2c';
+        g.beginPath();
+        g.arc(cx, cy - r * 0.80, 1.8, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#e8ffff';
+        g.beginPath();
+        g.arc(cx, cy, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }),
     };
   }
 
@@ -156,6 +318,18 @@
     dusk:   { sprite: 'dusk',   baseAlpha: 0.22, rMin: 16, rMax: 36, driftY: -14, life: 1.35, spark: 'rgba(248,204,132,', ring: 'rgba(244,196,126,' },
     spring: { sprite: 'spring', baseAlpha: 0.24, rMin: 16, rMax: 34, driftY: 7,   life: 1.35, spark: 'rgba(248,198,216,', ring: 'rgba(248,198,216,' },
     winter: { sprite: 'winter', baseAlpha: 0.24, rMin: 14, rMax: 30, driftY: 11,  life: 1.25, spark: 'rgba(224,240,255,', ring: 'rgba(208,228,248,' },
+  };
+
+  // Neo-Kyoto cyber presets: unified crisp holo optics over cyan / restrained amber / vermilion pulses
+  const CYBER_SCENE_SPECS = {
+    forest: { sprite: 'cyberSlice', baseAlpha: 0.52, rMin: 10, rMax: 24, driftY: -6, life: 0.82, spark: 'rgba(60,242,230,',  ring: 'rgba(60,242,230,' },
+    ink:    { sprite: 'cyberSlice', baseAlpha: 0.52, rMin: 10, rMax: 26, driftY: 3,  life: 0.88, spark: 'rgba(232,255,255,', ring: 'rgba(60,242,230,' },
+    study:  { sprite: 'cyberSlice', baseAlpha: 0.46, rMin: 9,  rMax: 22, driftY: -2, life: 0.80, spark: 'rgba(255,170,44,', ring: 'rgba(60,242,230,' },
+    prism:  { sprite: 'cyberOrbit', baseAlpha: 0.50, rMin: 11, rMax: 25, driftY: 0,  life: 0.74, spark: 'rgba(60,242,230,',  ring: 'rgba(232,255,255,' },
+    topo:   { sprite: 'cyberOrbit', baseAlpha: 0.48, rMin: 10, rMax: 22, driftY: -2, life: 0.78, spark: 'rgba(255,170,44,', ring: 'rgba(60,242,230,' },
+    dusk:   { sprite: 'cyberSlice', baseAlpha: 0.50, rMin: 10, rMax: 24, driftY: -6, life: 0.86, spark: 'rgba(255,170,44,', ring: 'rgba(255,170,44,' },
+    spring: { sprite: 'cyberSlice', baseAlpha: 0.48, rMin: 10, rMax: 23, driftY: 4,  life: 0.84, spark: 'rgba(60,242,230,',  ring: 'rgba(60,242,230,' },
+    winter: { sprite: 'cyberSlice', baseAlpha: 0.48, rMin: 9,  rMax: 21, driftY: 5,  life: 0.82, spark: 'rgba(232,255,255,', ring: 'rgba(60,242,230,' },
   };
 
   // Detect active scene under cursor cleanly without layout thrashing
@@ -218,6 +392,7 @@
     if (!ctx) return;
 
     const sprites = createSpriteBank();
+    let cyber = isCyber();
     const MAX_STAMPS = 34;
     const MAX_SPARKS = 24;
     const MAX_RINGS = 5;
@@ -270,10 +445,15 @@
       rectsDirty = true;
     }
 
+    function getSceneSpec(sceneKey) {
+      if (cyber) return CYBER_SCENE_SPECS[sceneKey] || CYBER_SCENE_SPECS.forest;
+      return SCENE_SPECS[sceneKey] || SCENE_SPECS.forest;
+    }
+
     function spawnStamp(x, y, dx, dy, dist, sceneKey, quietMul) {
       // Over dense reading/control zones, skip extra blot buildup when moving gently
       if (quietMul < 0.4 && rand() < 0.45) return;
-      const spec = SCENE_SPECS[sceneKey] || SCENE_SPECS.forest;
+      const spec = getSceneSpec(sceneKey);
       const s = stamps[stampCur];
       stampCur = (stampCur + 1) % MAX_STAMPS;
       const slow = 1 - Math.min(1, dist / 32);
@@ -289,13 +469,16 @@
       s.life = spec.life * (0.82 + rand() * 0.32);
       s.alpha = spec.baseAlpha * (0.75 + slow * 0.35) * quietMul;
       s.angle = sceneKey === 'topo' ? 0 : (Math.atan2(dy, dx) || rand() * Math.PI * 2);
-      s.stretch = sceneKey === 'ink' || sceneKey === 'prism' ? 1 + Math.min(0.42, dist * 0.012) : 1;
+      const stretchy = cyber
+        ? spec.sprite === 'cyberSlice'
+        : sceneKey === 'ink' || sceneKey === 'prism';
+      s.stretch = stretchy ? 1 + Math.min(0.42, dist * 0.012) : 1;
       s.sprite = spec.sprite;
     }
 
     function spawnSpark(x, y, dx, dy, sceneKey, quietMul) {
       if (quietMul < 0.4) return;
-      const spec = SCENE_SPECS[sceneKey] || SCENE_SPECS.forest;
+      const spec = getSceneSpec(sceneKey);
       const f = sparks[sparkCur];
       sparkCur = (sparkCur + 1) % MAX_SPARKS;
       const ang = Math.atan2(dy, dx) + (rand() - 0.5) * 1.1;
@@ -313,7 +496,7 @@
     }
 
     function spawnRing(x, y, sceneKey, quietMul) {
-      const spec = SCENE_SPECS[sceneKey] || SCENE_SPECS.forest;
+      const spec = getSceneSpec(sceneKey);
       const r = rings[ringCur];
       ringCur = (ringCur + 1) % MAX_RINGS;
       r.alive = true;
@@ -639,6 +822,18 @@
         if (rg.age >= rg.life) { rg.alive = false; continue; }
         const u = rg.age / rg.life;
         const r = 6 + rg.rMax * (1 - Math.pow(1 - u, 2.4));
+        if (cyber) {
+          const pulseAlpha = (1 - u) * (1 - u) * 0.86;
+          if (pulseAlpha > 0.004) {
+            const rr = r * 1.16;
+            ctx.save();
+            ctx.globalAlpha = pulseAlpha;
+            ctx.drawImage(sprites.cyberPulse, rg.x - rr, rg.y - rr, rr * 2, rr * 2);
+            ctx.restore();
+          }
+          keepAlive = true;
+          continue;
+        }
         const a = (1 - u) * (1 - u) * 0.28;
         ctx.strokeStyle = `${rg.color}${a.toFixed(3)})`;
         ctx.lineWidth = 1.6 * (1 - u) + 0.5;
@@ -646,6 +841,15 @@
         ctx.arc(rg.x, rg.y, r, 0, Math.PI * 2);
         ctx.stroke();
         keepAlive = true;
+      }
+
+      // 3b. Neo-Kyoto cyber laser reticle anchored to smoothed pointer (persists while idle)
+      if (cyber && ptr.active) {
+        ctx.save();
+        ctx.globalAlpha = ptr.quietMul < 0.5 ? 0.34 : 0.8;
+        ctx.translate(ptr.sx, ptr.sy);
+        ctx.drawImage(sprites.cyberReticle, -22, -22, 44, 44);
+        ctx.restore();
       }
 
       // 4. Scene-Specific Heading Kinetics (pauses gracefully during drag or text selection)
@@ -877,6 +1081,18 @@
       ptr.lastSceneCheckMs = 0;
     }, { passive: true });
     window.addEventListener('resize', resize);
+    window.addEventListener('garden:theme', () => {
+      const nextCyber = isCyber();
+      if (nextCyber === cyber) return;
+      cyber = nextCyber;
+      // Flush legacy-theme stamps/sparks/rings so switching is instant and leaves no stale colors
+      clearCanvasAndPools();
+      if (cyber && ptr.active) {
+        ptr.sx = ptr.x;
+        ptr.sy = ptr.y;
+      }
+      if (!isBlocked()) wake();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (raf) { cancelAnimationFrame(raf); raf = 0; }

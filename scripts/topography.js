@@ -256,11 +256,16 @@
       return [x, y, depthFade];
     }
 
+    function isCyber() {
+      return !!(window.GardenTheme && window.GardenTheme.isCyber());
+    }
+
     function drawAscendingFrame(p) {
-      // Shift sky tint subtly from deep cedar valley toward starry night
-      const r0 = Math.round(15 - p * 5);
-      const g0 = Math.round(27 - p * 3);
-      const b0 = Math.round(21 + p * 9);
+      const cyber = isCyber();
+      // Shift sky tint subtly from deep valley toward starry night
+      const r0 = cyber ? Math.round(6 + p * 2) : Math.round(15 - p * 5);
+      const g0 = cyber ? Math.round(9 + p * 4) : Math.round(27 - p * 3);
+      const b0 = cyber ? Math.round(15 + p * 12) : Math.round(21 + p * 9);
       ctx.fillStyle = `rgb(${r0}, ${g0}, ${b0})`;
       ctx.fillRect(0, 0, w, h);
 
@@ -285,7 +290,9 @@
               const shade = Math.round(
                 22 + 24 * a[2] + Math.max(-12, Math.min(18, 175 * (b[2] - a[2]) - 125 * (c[2] - a[2])))
               );
-              ctx.fillStyle = `rgb(${shade}, ${shade + 16}, ${shade + 10})`;
+              ctx.fillStyle = cyber
+                ? `rgb(${Math.max(8, shade - 10)}, ${shade + 2}, ${shade + 16})`
+                : `rgb(${shade}, ${shade + 16}, ${shade + 10})`;
               ctx.beginPath();
               ctx.moveTo(pa[0], pa[1]);
               ctx.lineTo(pb[0], pb[1]);
@@ -303,9 +310,13 @@
           const isIndex = k % 5 === 0;
           const baseAlpha = (mode === 1 ? (isIndex ? 0.86 : 0.54) : isIndex ? 0.7 : 0.46) * terrainVis;
           if (baseAlpha < 0.015) continue;
-          ctx.strokeStyle = isIndex
-            ? `rgba(232, 214, 160, ${baseAlpha.toFixed(3)})`
-            : `rgba(138, 178, 156, ${baseAlpha.toFixed(3)})`;
+          ctx.strokeStyle = cyber
+            ? (isIndex
+              ? `rgba(255, 170, 44, ${baseAlpha.toFixed(3)})`
+              : `rgba(60, 242, 230, ${baseAlpha.toFixed(3)})`)
+            : (isIndex
+              ? `rgba(232, 214, 160, ${baseAlpha.toFixed(3)})`
+              : `rgba(138, 178, 156, ${baseAlpha.toFixed(3)})`);
           ctx.lineWidth = isIndex ? 1.0 : 0.58;
           ctx.beginPath();
           for (const [a, b] of segments) {
@@ -326,9 +337,13 @@
             const sp = projectAscent([cx, cy, height(cx, cy)], p);
             if (sp[1] > h + 40) return;
             const active = i === selected;
-            ctx.fillStyle = active
-              ? `rgba(235, 214, 156, ${stAlpha.toFixed(3)})`
-              : `rgba(167, 190, 174, ${(stAlpha * 0.8).toFixed(3)})`;
+            ctx.fillStyle = cyber
+              ? (active
+                ? `rgba(255, 59, 107, ${stAlpha.toFixed(3)})`
+                : `rgba(60, 242, 230, ${(stAlpha * 0.8).toFixed(3)})`)
+              : (active
+                ? `rgba(235, 214, 156, ${stAlpha.toFixed(3)})`
+                : `rgba(167, 190, 174, ${(stAlpha * 0.8).toFixed(3)})`);
             ctx.beginPath();
             ctx.arc(sp[0], sp[1], active ? 4.8 : 3.1, 0, Math.PI * 2);
             ctx.fill();
@@ -341,15 +356,24 @@
       if (mistWave > 0.01) {
         const bandY = h * (0.28 + p * 0.58);
         const mistGrad = ctx.createLinearGradient(0, bandY - h * 0.45, 0, bandY + h * 0.45);
-        mistGrad.addColorStop(0, 'rgba(182, 206, 198, 0)');
-        mistGrad.addColorStop(0.45, `rgba(174, 202, 194, ${(mistWave * 0.22).toFixed(3)})`);
-        mistGrad.addColorStop(0.62, `rgba(218, 224, 208, ${(mistWave * 0.16).toFixed(3)})`);
-        mistGrad.addColorStop(1, 'rgba(12, 24, 26, 0)');
+        if (cyber) {
+          mistGrad.addColorStop(0, 'rgba(60, 242, 230, 0)');
+          mistGrad.addColorStop(0.45, `rgba(60, 242, 230, ${(mistWave * 0.16).toFixed(3)})`);
+          mistGrad.addColorStop(0.62, `rgba(130, 214, 248, ${(mistWave * 0.12).toFixed(3)})`);
+          mistGrad.addColorStop(1, 'rgba(6, 9, 15, 0)');
+        } else {
+          mistGrad.addColorStop(0, 'rgba(182, 206, 198, 0)');
+          mistGrad.addColorStop(0.45, `rgba(174, 202, 194, ${(mistWave * 0.22).toFixed(3)})`);
+          mistGrad.addColorStop(0.62, `rgba(218, 224, 208, ${(mistWave * 0.16).toFixed(3)})`);
+          mistGrad.addColorStop(1, 'rgba(12, 24, 26, 0)');
+        }
         ctx.fillStyle = mistGrad;
         ctx.fillRect(0, 0, w, h);
 
         // Soft drifting cloud veil flecks passing downward
-        ctx.fillStyle = `rgba(226, 234, 220, ${(mistWave * 0.26).toFixed(3)})`;
+        ctx.fillStyle = cyber
+          ? `rgba(160, 244, 248, ${(mistWave * 0.24).toFixed(3)})`
+          : `rgba(226, 234, 220, ${(mistWave * 0.26).toFixed(3)})`;
         for (let i = 0; i < 90; i++) {
           const [du, dv, ds] = dust[i];
           const mx = du * w;
@@ -365,9 +389,13 @@
           const [su, sv, ss] = dust[i];
           const sy = (sv - (1 - starReveal) * 0.08) * h;
           const sa = starReveal * (0.22 + ss * 0.58);
-          ctx.fillStyle = ss > 0.65
-            ? `rgba(248, 232, 186, ${sa.toFixed(3)})`
-            : `rgba(196, 226, 246, ${sa.toFixed(3)})`;
+          ctx.fillStyle = cyber
+            ? (ss > 0.65
+              ? `rgba(255, 170, 44, ${sa.toFixed(3)})`
+              : `rgba(120, 246, 244, ${sa.toFixed(3)})`)
+            : (ss > 0.65
+              ? `rgba(248, 232, 186, ${sa.toFixed(3)})`
+              : `rgba(196, 226, 246, ${sa.toFixed(3)})`);
           ctx.beginPath();
           ctx.arc(su * w, sy, 0.7 + ss * 1.2, 0, Math.PI * 2);
           ctx.fill();
@@ -387,10 +415,13 @@
     }
 
     function drawDotGrid(alphaDot, alphaCross) {
+      const cyber = isCyber();
       const step = w < 640 ? 28 : 34;
       const ox = (w % step) * 0.5;
       const oy = (h % step) * 0.5;
-      ctx.fillStyle = `rgba(174, 212, 192, ${alphaDot})`;
+      ctx.fillStyle = cyber
+        ? `rgba(60, 242, 230, ${alphaDot})`
+        : `rgba(174, 212, 192, ${alphaDot})`;
       let col = 0;
       for (let gx = ox; gx < w; gx += step, col++) {
         let row = 0;
@@ -399,7 +430,9 @@
           ctx.fillRect(gx - 0.6, gy - 0.6, 1.2, 1.2);
         }
       }
-      ctx.strokeStyle = `rgba(224, 210, 162, ${alphaCross})`;
+      ctx.strokeStyle = cyber
+        ? `rgba(255, 170, 44, ${alphaCross})`
+        : `rgba(224, 210, 162, ${alphaCross})`;
       ctx.lineWidth = 0.7;
       ctx.beginPath();
       col = 0;
@@ -418,14 +451,21 @@
     }
 
     function lineLayer(raised, muted) {
+      const cyber = isCyber();
       ctx.lineJoin = 'round';
       for (const [k, segments] of levels) {
         const isIndex = k % 5 === 0;
-        ctx.strokeStyle = raised
-          ? isIndex ? 'rgba(232, 214, 160, 0.88)' : 'rgba(138, 178, 156, 0.56)'
-          : muted
-          ? isIndex ? 'rgba(84, 108, 92, 0.48)' : 'rgba(54, 74, 62, 0.36)'
-          : isIndex ? 'rgba(182, 198, 162, 0.68)' : 'rgba(92, 122, 104, 0.46)';
+        ctx.strokeStyle = cyber
+          ? (raised
+            ? isIndex ? 'rgba(255, 170, 44, 0.88)' : 'rgba(60, 242, 230, 0.56)'
+            : muted
+            ? isIndex ? 'rgba(48, 96, 114, 0.48)' : 'rgba(28, 60, 78, 0.34)'
+            : isIndex ? 'rgba(60, 242, 230, 0.72)' : 'rgba(38, 134, 158, 0.48)')
+          : (raised
+            ? isIndex ? 'rgba(232, 214, 160, 0.88)' : 'rgba(138, 178, 156, 0.56)'
+            : muted
+            ? isIndex ? 'rgba(84, 108, 92, 0.48)' : 'rgba(54, 74, 62, 0.36)'
+            : isIndex ? 'rgba(182, 198, 162, 0.68)' : 'rgba(92, 122, 104, 0.46)');
         ctx.lineWidth = isIndex ? 0.95 : 0.55;
         ctx.beginPath();
         for (const [a, b] of segments) {
@@ -461,7 +501,8 @@
     }
 
     function buildBase() {
-      ctx.fillStyle = '#0f1b15';
+      const cyber = isCyber();
+      ctx.fillStyle = cyber ? '#06090f' : '#0f1b15';
       ctx.fillRect(0, 0, w, h);
       drawDotGrid(0.085, 0.14);
       lineLayer(false, mode === 1);
@@ -476,7 +517,7 @@
         ctx.beginPath();
         perimeter.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
         ctx.closePath();
-        ctx.fillStyle = '#16261d';
+        ctx.fillStyle = cyber ? '#0a101b' : '#16261d';
         ctx.fill();
 
         for (let y = 0; y < rows; y++) {
@@ -489,7 +530,9 @@
             const shade = Math.round(
               24 + 24 * a[2] + Math.max(-12, Math.min(18, 175 * (b[2] - a[2]) - 125 * (c[2] - a[2])))
             );
-            ctx.fillStyle = `rgb(${shade}, ${shade + 16}, ${shade + 9})`;
+            ctx.fillStyle = cyber
+              ? `rgb(${Math.max(8, shade - 10)}, ${shade + 2}, ${shade + 16})`
+              : `rgb(${shade}, ${shade + 16}, ${shade + 9})`;
             ctx.beginPath();
             [a, b, d, c].forEach((pt, idx) => {
               const pr = project(pt, true);
@@ -509,9 +552,9 @@
         const innerR = Math.min(w, h) * 0.28;
         const outerR = Math.max(w, h) * (w >= 900 ? 0.44 : portrait ? 0.54 : 0.62);
         const edgeFade = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
-        edgeFade.addColorStop(0, 'rgba(15, 27, 21, 0)');
-        edgeFade.addColorStop(0.75, 'rgba(15, 27, 21, 0.28)');
-        edgeFade.addColorStop(1, 'rgba(15, 27, 21, 0.84)');
+        edgeFade.addColorStop(0, cyber ? 'rgba(6, 9, 15, 0)' : 'rgba(15, 27, 21, 0)');
+        edgeFade.addColorStop(0.75, cyber ? 'rgba(6, 9, 15, 0.28)' : 'rgba(15, 27, 21, 0.28)');
+        edgeFade.addColorStop(1, cyber ? 'rgba(6, 9, 15, 0.86)' : 'rgba(15, 27, 21, 0.84)');
         ctx.fillStyle = edgeFade;
         ctx.fillRect(0, 0, w, h);
       }
@@ -559,8 +602,9 @@
       }
 
       ctx.drawImage(base, 0, 0, w, h);
+      const cyber = isCyber();
 
-      // Bidirectional Scroll-Scrubbed Warm-Brass Topology Survey Band (scroll-mesh-survey)
+      // Bidirectional Scroll-Scrubbed Topology Survey Band (scroll-mesh-survey)
       if (surveyEnergy > 0.006 && !isMotionBlocked()) {
         const bandY = surveyFront * h;
         const bandH = Math.max(46, h * 0.13);
@@ -570,11 +614,12 @@
         ctx.rect(0, bandY - bandH, w, bandH * 2);
         ctx.clip();
 
-        // Warm brass & pale ink vertical survey wash centered on wavefront
+        // Survey wash centered on wavefront
         const grad = ctx.createLinearGradient(0, bandY - bandH, 0, bandY + bandH);
-        grad.addColorStop(0, 'rgba(230, 211, 156, 0)');
-        grad.addColorStop(0.5, `rgba(230, 211, 156, ${(alpha * 0.22).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(230, 211, 156, 0)');
+        const washRgb = cyber ? '60, 242, 230' : '230, 211, 156';
+        grad.addColorStop(0, `rgba(${washRgb}, 0)`);
+        grad.addColorStop(0.5, `rgba(${washRgb}, ${(alpha * 0.22).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${washRgb}, 0)`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, bandY - bandH, w, bandH * 2);
 
@@ -586,11 +631,13 @@
           ctx.moveTo(flatSegs[i], py);
           ctx.lineTo(flatSegs[i + 2], flatSegs[i + 3]);
         }
-        ctx.strokeStyle = `rgba(235, 214, 156, ${(alpha * 0.92).toFixed(3)})`;
+        ctx.strokeStyle = cyber
+          ? `rgba(60, 242, 230, ${(alpha * 0.92).toFixed(3)})`
+          : `rgba(235, 214, 156, ${(alpha * 0.92).toFixed(3)})`;
         ctx.lineWidth = 1.05;
         ctx.stroke();
 
-        // Hairline brass survey scan axis & fine tick graduations
+        // Hairline survey scan axis & fine tick graduations
         ctx.beginPath();
         ctx.moveTo(0, bandY);
         ctx.lineTo(w, bandY);
@@ -599,7 +646,7 @@
           ctx.moveTo(tx, bandY - 3.5);
           ctx.lineTo(tx, bandY + 3.5);
         }
-        ctx.strokeStyle = `rgba(230, 211, 156, ${(alpha * 0.55).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${washRgb}, ${(alpha * 0.55).toFixed(3)})`;
         ctx.lineWidth = 0.75;
         ctx.stroke();
         ctx.restore();
@@ -618,8 +665,8 @@
         ctx.clip();
         drawDotGrid(0.24, 0.36);
         const glow = ctx.createRadialGradient(aim.x, aim.y, 0, aim.x, aim.y, glowR);
-        glow.addColorStop(0, 'rgba(235, 214, 156, 0.92)');
-        glow.addColorStop(1, 'rgba(235, 214, 156, 0)');
+        glow.addColorStop(0, cyber ? 'rgba(60, 242, 230, 0.94)' : 'rgba(235, 214, 156, 0.92)');
+        glow.addColorStop(1, cyber ? 'rgba(60, 242, 230, 0)' : 'rgba(235, 214, 156, 0)');
         ctx.beginPath();
         for (let i = 0; i < flatSegs.length; i += 4) {
           const px = flatSegs[i];
@@ -646,7 +693,7 @@
           if (i === 0) ctx.moveTo(sx, sy);
           else ctx.lineTo(sx, sy);
         });
-        ctx.strokeStyle = 'rgba(218, 212, 180, 0.58)';
+        ctx.strokeStyle = cyber ? 'rgba(60, 242, 230, 0.46)' : 'rgba(218, 212, 180, 0.58)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -661,10 +708,10 @@
             // Spatial AR reticle brackets + subtle halo (design-spatial-ar-readouts)
             ctx.beginPath();
             ctx.arc(sx, sy, 15, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(230, 211, 156, 0.14)';
+            ctx.fillStyle = cyber ? 'rgba(255, 59, 107, 0.16)' : 'rgba(230, 211, 156, 0.14)';
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(235, 214, 156, 0.62)';
+            ctx.strokeStyle = cyber ? 'rgba(255, 59, 107, 0.76)' : 'rgba(235, 214, 156, 0.62)';
             ctx.lineWidth = 0.95;
             const br = 11;
             const arm = 4.2;
@@ -676,14 +723,18 @@
             ctx.stroke();
           }
 
-          ctx.fillStyle = active ? '#ebd69c' : '#a7beae';
+          ctx.fillStyle = cyber
+            ? (active ? '#ff3b6b' : '#6ed8da')
+            : (active ? '#ebd69c' : '#a7beae');
           ctx.beginPath();
           ctx.arc(sx, sy, active ? 4.8 : 3.2, 0, Math.PI * 2);
           ctx.fill();
 
           const fontSize = Math.max(13, Math.min(24, w * 0.021));
           ctx.font = `${active ? '500' : '400'} ${fontSize}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = active ? '#f8f2de' : '#a1b4a6';
+          ctx.fillStyle = cyber
+            ? (active ? '#e8ffff' : '#7fa4b0')
+            : (active ? '#f8f2de' : '#a1b4a6');
           ctx.fillText(st.year, sx - fontSize * 1.15, sy - 16);
         });
       }
@@ -705,10 +756,17 @@
         ctx.save();
         if (r > rimW) {
           const trailGrad = ctx.createRadialGradient(wx, wy, Math.max(0, r - rimW * 2.8), wx, wy, r + rimW * 0.6);
-          trailGrad.addColorStop(0, 'rgba(138, 206, 188, 0)');
-          trailGrad.addColorStop(0.58, `rgba(142, 204, 186, ${(0.14 * fade).toFixed(3)})`);
-          trailGrad.addColorStop(0.86, `rgba(235, 214, 156, ${(0.24 * fade).toFixed(3)})`);
-          trailGrad.addColorStop(1, 'rgba(235, 214, 156, 0)');
+          if (cyber) {
+            trailGrad.addColorStop(0, 'rgba(60, 242, 230, 0)');
+            trailGrad.addColorStop(0.58, `rgba(60, 242, 230, ${(0.14 * fade).toFixed(3)})`);
+            trailGrad.addColorStop(0.86, `rgba(232, 255, 255, ${(0.24 * fade).toFixed(3)})`);
+            trailGrad.addColorStop(1, 'rgba(60, 242, 230, 0)');
+          } else {
+            trailGrad.addColorStop(0, 'rgba(138, 206, 188, 0)');
+            trailGrad.addColorStop(0.58, `rgba(142, 204, 186, ${(0.14 * fade).toFixed(3)})`);
+            trailGrad.addColorStop(0.86, `rgba(235, 214, 156, ${(0.24 * fade).toFixed(3)})`);
+            trailGrad.addColorStop(1, 'rgba(235, 214, 156, 0)');
+          }
           ctx.fillStyle = trailGrad;
           ctx.beginPath();
           ctx.arc(wx, wy, r + rimW * 0.6, 0, Math.PI * 2);
@@ -731,12 +789,16 @@
           ctx.moveTo(px, py);
           ctx.lineTo(flatSegs[i + 2], flatSegs[i + 3]);
         }
-        ctx.strokeStyle = `rgba(244, 228, 176, ${(0.78 * fade).toFixed(3)})`;
+        ctx.strokeStyle = cyber
+          ? `rgba(232, 255, 255, ${(0.82 * fade).toFixed(3)})`
+          : `rgba(244, 228, 176, ${(0.78 * fade).toFixed(3)})`;
         ctx.lineWidth = 1.15;
         ctx.stroke();
 
         // Crisp leading rim circle
-        ctx.strokeStyle = `rgba(238, 220, 166, ${(0.62 * fade).toFixed(3)})`;
+        ctx.strokeStyle = cyber
+          ? `rgba(60, 242, 230, ${(0.72 * fade).toFixed(3)})`
+          : `rgba(238, 220, 166, ${(0.62 * fade).toFixed(3)})`;
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(wx, wy, Math.max(r, 0), 0, Math.PI * 2);
@@ -754,7 +816,9 @@
           const wake = Math.exp(-(((lag - 34) / 28) ** 2));
           const shift = (rim * (11 + s * 20) - wake * 5) / Math.max(d, 1);
           ctx.globalAlpha = (rim + 0.34 * wake) * (0.42 + 0.58 * s) * fade;
-          ctx.fillStyle = s > 0.58 ? '#ebd69c' : '#9ed8c4';
+          ctx.fillStyle = cyber
+            ? (s > 0.62 ? '#ffaa2c' : '#3cf2e6')
+            : (s > 0.58 ? '#ebd69c' : '#9ed8c4');
           ctx.fillRect(wx + dx * (1 + shift), wy + dy * (1 + shift), 1.2 + s, 1.2 + s);
         }
         ctx.globalAlpha = 1;
@@ -969,6 +1033,13 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) wave = null;
       else schedule();
+    });
+
+    window.addEventListener('garden:theme', () => {
+      if (w <= 1 || h <= 1) return;
+      buildBase();
+      if (ascent > 0.0005) drawAscendingFrame(ascent);
+      else draw(performance.now());
     });
 
     updateReadout(false);

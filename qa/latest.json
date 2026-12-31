@@ -1,13 +1,13 @@
 {
-  "date": "2026-12-31T12:30:54.067Z",
+  "date": "2026-12-31T13:27:34.262Z",
   "pavilion": {
     "perf": {
-      "fps": 152,
+      "fps": 177,
       "drawCalls": 386,
       "triangles": 94198,
-      "geometries": 198,
+      "geometries": 214,
       "textures": 42,
-      "programs": 47,
+      "programs": 48,
       "mobile": false,
       "shadowRes": 2048,
       "resMode": "auto",
@@ -15,16 +15,16 @@
       "hdrPost": true,
       "hdrSamples": 4,
       "loopActive": false,
-      "medianMs": 7.9,
-      "p90Ms": 12.7
+      "medianMs": 7.6,
+      "p90Ms": 10.5
     },
     "woodScore": {
       "metrics": {
         "clipPct": 0.0001,
         "crushPct": 0.0093,
         "p1": 5.75,
-        "p50": 34.75,
-        "p99": 140.75,
+        "p50": 34.5,
+        "p99": 140.5,
         "rangeStops": 7.1924,
         "grainContrast": 0.1214,
         "grainAniso": 1.9881,
@@ -379,12 +379,13 @@
   },
   "mainSite": {
     "desktop": {
-      "domContentLoadedMs": 414,
-      "loadMs": 538,
-      "initialScriptCount": 15,
+      "domContentLoadedMs": 430,
+      "loadMs": 448,
+      "initialScriptCount": 16,
       "scripts": [
         "./scripts/vendor/garden.js",
         "./data/site-config.js",
+        "./scripts/theme.js",
         "./scripts/garden-audio.js",
         "./scripts/fire-paper-loader.js",
         "./scripts/flashlight.js",
@@ -404,7 +405,7 @@
       "offscreenSleepingAtTop": 4,
       "computedBackdropFilterEls": 10,
       "computedWillChangeEls": 0,
-      "focusableCount": 101
+      "focusableCount": 102
     },
     "rafCheck": {
       "rafCallsDuringPaused350ms": 0

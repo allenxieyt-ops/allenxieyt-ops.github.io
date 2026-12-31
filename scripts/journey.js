@@ -1234,6 +1234,11 @@
   add('3D', '京都茶阁 3D 展馆', '平面图 折纸 建筑 漫游 茶室 Three.js', () => {
     window.location.href = './pavilion.html';
   });
+  add('氛围', '新京都赛博朋克主题（切换）', '主题 赛博 赛博朋克 暗夜 激光 静谧 切换 皮肤 theme cyberpunk', () => {
+    window.GardenRevealNav?.();
+    window.GardenTheme?.toggle?.();
+    $('theme-toggle')?.focus({ preventScroll: true });
+  });
   add('氛围', '京都夜雨氛围（切换）', '夜雨 下雨 雨丝 雨滴 玻璃水珠 雨声 氛围 开关', () => {
     window.GardenRevealNav?.();
     if (window.GardenToggleRain) window.GardenToggleRain();

@@ -1097,6 +1097,19 @@
     }
   }
 
+  const themeToggle = document.getElementById('theme-toggle');
+  if (themeToggle && window.GardenTheme) {
+    window.GardenTheme.bindButton(themeToggle, {
+      gardenLabel: '赛',
+      cyberLabel: '境',
+      gardenTitle: '切换至新京都赛博朋克主题',
+      cyberTitle: '切回东方静谧花园主题',
+    });
+    window.GardenTheme.onChange(() => {
+      requestAnimationFrame(() => scheduleDockNav(true));
+    });
+  }
+
   const motionToggle = document.getElementById('motion-toggle');
   if (motionToggle) {
     let userPaused = false;

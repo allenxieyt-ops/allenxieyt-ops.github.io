@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <script>try{if(localStorage.getItem('qg-theme')==='cyberpunk'){document.documentElement.dataset.theme='cyberpunk';var _m=document.querySelector('meta[name="color-scheme"]');if(_m)_m.content='dark';}}catch(e){}</script>
   <meta name="asset-version" content="">
   <meta name="description" content="静谧花园 · xingsu 的数字花园 — 收录人际复盘与边界思考、木吉他与 P 系列 OST、踢球与曼城、以及和 AI 共创的 Vibe Coding 记录。">
   <link rel="canonical" href="https://allenxieyt-ops.github.io/">
@@ -30,6 +31,7 @@
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/main.css">
   <link rel="stylesheet" href="./styles/journey.css">
+  <link rel="stylesheet" href="./styles/theme-cyberpunk.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -63,6 +65,9 @@
         </button>
         <button type="button" class="dock-motion-btn glass-press" id="rain-toggle" aria-pressed="false" aria-label="开启或关闭京都夜雨氛围">
           <strong data-ink="雨">雨</strong>
+        </button>
+        <button type="button" class="dock-motion-btn glass-press" id="theme-toggle" aria-pressed="false" aria-label="切换至新京都赛博朋克主题">
+          <strong data-ink="赛">赛</strong>
         </button>
         <button type="button" class="dock-motion-btn glass-press" id="motion-toggle" aria-label="暂停背景与交互动效">
           <strong data-ink="静">静</strong>
@@ -670,6 +675,7 @@
   </dialog>
   <script defer src="./scripts/vendor/garden.js"></script>
   <script defer src="./data/site-config.js"></script>
+  <script defer src="./scripts/theme.js"></script>
   <script defer src="./scripts/garden-audio.js"></script>
   <script defer src="./scripts/fire-paper-loader.js"></script>
   <script defer src="./scripts/flashlight.js"></script>

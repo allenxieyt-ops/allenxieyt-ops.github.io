@@ -12,6 +12,16 @@
     return reducedMotion.matches || document.documentElement.classList.contains('motion-paused');
   }
 
+  function isCyber() {
+    return !!(window.GardenTheme && window.GardenTheme.isCyber());
+  }
+
+  // Neo-Kyoto Dither Laser restrained palette (static strings: zero per-frame allocation)
+  const CYBER_PARTICLE_CYAN = 'rgba(60, 242, 230, 1)';
+  const CYBER_PARTICLE_ICE = 'rgba(232, 255, 255, 1)';
+  const CYBER_PARTICLE_AMBER = 'rgba(255, 170, 44, 1)';
+  const CYBER_PARTICLE_VERMILION = 'rgba(255, 59, 107, 1)';
+
   function seeded(index) {
     const x = Math.sin(index * 9283.13) * 43758.5453;
     return x - Math.floor(x);
@@ -145,9 +155,10 @@
       const dt = last ? Math.min(0.05, (time - last) / 1000) : 0;
       last = time;
       const blocked = isMotionBlocked();
+      const cyber = isCyber();
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Ambient woodland sunlit motes
+      // 1. Ambient woodland sunlit motes / Neo-Kyoto data motes
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (!blocked && dt) {
@@ -178,11 +189,28 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rotation);
-        ctx.globalAlpha = p.alpha * (p.x < width * 0.5 ? 0.48 : 1);
-        ctx.fillStyle = i % 5 === 0 ? '#f4e4b5' : i % 3 === 0 ? '#cfe0b7' : '#f7f5e8';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * 0.42, p.size, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (cyber) {
+          ctx.globalAlpha = Math.min(1, p.alpha * (p.x < width * 0.5 ? 0.48 : 1) * 1.25);
+          ctx.fillStyle =
+            i % 17 === 0 ? CYBER_PARTICLE_VERMILION :
+            i % 7 === 0 ? CYBER_PARTICLE_AMBER :
+            i % 3 === 0 ? CYBER_PARTICLE_ICE :
+            CYBER_PARTICLE_CYAN;
+          // Crisp faceted data diamond instead of soft organic mote
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size);
+          ctx.lineTo(p.size * 0.44, 0);
+          ctx.lineTo(0, p.size);
+          ctx.lineTo(-p.size * 0.44, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.globalAlpha = p.alpha * (p.x < width * 0.5 ? 0.48 : 1);
+          ctx.fillStyle = i % 5 === 0 ? '#f4e4b5' : i % 3 === 0 ? '#cfe0b7' : '#f7f5e8';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 0.42, p.size, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -205,11 +233,23 @@
           g.x += g.vx * dt;
           g.y += g.vy * dt;
 
-          ctx.globalAlpha = fade * 0.62;
-          ctx.fillStyle = g.hue > 0.45 ? '#f5e2a8' : '#d6e7c4';
-          ctx.beginPath();
-          ctx.arc(g.x, g.y, g.size * (0.7 + 0.45 * (1 - t)), 0, Math.PI * 2);
-          ctx.fill();
+          const radius = g.size * (0.7 + 0.45 * (1 - t));
+          if (cyber) {
+            ctx.globalAlpha = fade * 0.72;
+            ctx.fillStyle =
+              g.hue > 0.96 ? CYBER_PARTICLE_VERMILION :
+              g.hue > 0.84 ? CYBER_PARTICLE_AMBER :
+              g.hue > 0.45 ? CYBER_PARTICLE_ICE :
+              CYBER_PARTICLE_CYAN;
+            // Tiny pixel-pulse trail grain
+            ctx.fillRect(g.x - radius, g.y - radius, radius * 2, radius * 2);
+          } else {
+            ctx.globalAlpha = fade * 0.62;
+            ctx.fillStyle = g.hue > 0.45 ? '#f5e2a8' : '#d6e7c4';
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -307,6 +347,10 @@
       } else {
         start();
       }
+    });
+    window.addEventListener('garden:theme', () => {
+      // Immediate palette refresh even while idle / reduced-motion still frame
+      draw(0);
     });
 
     window.GardenParticlesControl = { start, stop };

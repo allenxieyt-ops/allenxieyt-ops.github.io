@@ -779,11 +779,305 @@ async function runGroup3(port, baseUrl) {
   }
 }
 
+async function runGroup4(port, baseUrl) {
+  const handle = await newPage(port);
+  const { page } = handle;
+  const allConsoleErrors = [];
+  const allPageErrors = [];
+  const harvestErrors = () => {
+    if (page.consoleErrors.length) {
+      allConsoleErrors.push(...page.consoleErrors);
+      page.consoleErrors = [];
+    }
+    if (page.pageErrors.length) {
+      allPageErrors.push(...page.pageErrors);
+      page.pageErrors = [];
+    }
+  };
+  const waitIndexReady = () => waitFor(
+    page,
+    `(() => {
+      const toggle = document.getElementById('theme-toggle');
+      const split = document.getElementById('atlas-split');
+      return Boolean(
+        window.GardenTheme &&
+        window.SITE_CONFIG &&
+        toggle &&
+        split &&
+        typeof split.springTo === 'function'
+      );
+    })()`,
+    { timeout: 12000, label: 'index GardenTheme + #theme-toggle + #atlas-split ready' }
+  );
+  try {
+    await page.setViewport(1440, 900, 1, false);
+    await page.goto(`${baseUrl}/index.html`);
+    await page.eval(`localStorage.removeItem('qg-theme')`);
+    harvestErrors();
+    await page.goto(`${baseUrl}/index.html`);
+    await waitIndexReady();
+    await sleep(350);
+
+    await runTest('4', '4.1', '主站主题切换与 Shadow DOM 联动', async () => {
+      const initial = await page.eval(`(() => {
+        const raw = document.documentElement.dataset.theme;
+        return {
+          raw: raw == null ? null : raw,
+          effective: raw || 'garden',
+          pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+        };
+      })()`);
+      assert(initial.effective === 'garden', `expected default dataset.theme='garden' (or absent => garden), got ${JSON.stringify(initial.raw)}`);
+      assert(initial.pressed === 'false', `expected #theme-toggle aria-pressed="false", got ${JSON.stringify(initial.pressed)}`);
+
+      await page.eval(`document.getElementById('theme-toggle').click()`);
+      await waitFor(
+        page,
+        `(() => {
+          const split = document.getElementById('atlas-split');
+          return Boolean(
+            document.documentElement.dataset.theme === 'cyberpunk' &&
+            localStorage.getItem('qg-theme') === 'cyberpunk' &&
+            document.getElementById('theme-toggle')?.getAttribute('aria-pressed') === 'true' &&
+            split && split.getAttribute('theme') === 'cyberpunk'
+          );
+        })()`,
+        { timeout: 6000, label: 'cyberpunk theme + storage + aria-pressed + #atlas-split[theme]' }
+      );
+      const after = await page.eval(`({
+        theme: document.documentElement.dataset.theme,
+        stored: localStorage.getItem('qg-theme'),
+        pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed'),
+        splitTheme: document.getElementById('atlas-split').getAttribute('theme'),
+      })`);
+      assert(after.theme === 'cyberpunk', `expected dataset.theme=cyberpunk, got ${JSON.stringify(after.theme)}`);
+      assert(after.stored === 'cyberpunk', `expected localStorage qg-theme=cyberpunk, got ${JSON.stringify(after.stored)}`);
+      assert(after.pressed === 'true', `expected #theme-toggle aria-pressed="true", got ${JSON.stringify(after.pressed)}`);
+      assert(after.splitTheme === 'cyberpunk', `expected #atlas-split[theme]=cyberpunk, got ${JSON.stringify(after.splitTheme)}`);
+      return `garden -> cyberpunk; storage=${after.stored}, aria-pressed=${after.pressed}, #atlas-split[theme]=${after.splitTheme}`;
+    });
+
+    await runTest('4', '4.2', '刷新持久化、防吞墨样式与零常驻 will-change', async () => {
+      harvestErrors();
+      await page.goto(`${baseUrl}/index.html`);
+      await waitIndexReady();
+      await waitFor(page, `document.documentElement.dataset.theme === 'cyberpunk'`, {
+        timeout: 4000,
+        label: 'persisted cyberpunk theme after reload',
+      });
+      await sleep(350);
+      const info = await page.eval(`(() => {
+        const bodyBg = getComputedStyle(document.body).backgroundColor;
+        const nums = bodyBg.match(/[0-9.]+/g);
+        const rgb = nums ? nums.slice(0, 3).map(Number) : [];
+        const ink = document.querySelector('.ink-drawing');
+        const inkBlend = ink ? getComputedStyle(ink).mixBlendMode : null;
+        let willChangeCount = 0;
+        const willChangeSamples = [];
+        const all = document.querySelectorAll('*');
+        for (const el of all) {
+          const wc = getComputedStyle(el).willChange;
+          if (wc && wc !== 'auto') {
+            willChangeCount += 1;
+            if (willChangeSamples.length < 5) {
+              willChangeSamples.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + ':' + wc);
+            }
+          }
+        }
+        return {
+          theme: document.documentElement.dataset.theme,
+          bodyBg,
+          rgb,
+          inkCount: document.querySelectorAll('.ink-drawing').length,
+          inkBlend,
+          willChangeCount,
+          willChangeSamples,
+        };
+      })()`);
+      assert(info.theme === 'cyberpunk', `expected persisted cyberpunk after reload, got ${JSON.stringify(info.theme)}`);
+      assert(info.rgb.length === 3, `could not parse body background-color: ${info.bodyBg}`);
+      assert(
+        info.rgb.every((v) => Number.isFinite(v) && v < 45),
+        `body background is not dark enough: ${info.bodyBg} rgb=${JSON.stringify(info.rgb)}`
+      );
+      assert(info.inkCount > 0, '.ink-drawing not found');
+      assert(info.inkBlend === 'screen', `expected .ink-drawing mixBlendMode=screen, got ${JSON.stringify(info.inkBlend)}`);
+      assert(
+        info.willChangeCount === 0,
+        `expected 0 persistent will-change elements, got ${info.willChangeCount}: ${info.willChangeSamples.join(', ')}`
+      );
+      return `theme persisted=cyberpunk, bodyBg=${info.bodyBg}, .ink-drawing blend=${info.inkBlend}, will-change=${info.willChangeCount}`;
+    });
+
+    await runTest('4', '4.3', '全站搜索命中「赛博」与京都茶阁 3D 跨页同步', async () => {
+      await page.eval(`document.getElementById('find-open').click()`);
+      await waitFor(page, `document.getElementById('finder')?.open === true`, {
+        timeout: 3000,
+        label: '#finder open',
+      });
+      await page.eval(`(() => {
+        const q = document.getElementById('query');
+        q.value = '赛博';
+        q.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitFor(
+        page,
+        `[...document.querySelectorAll('#hits > *')].some((el) => (el.textContent || '').includes('赛博'))`,
+        { timeout: 3000, label: '#hits contains 赛博 match' }
+      );
+      const searchInfo = await page.eval(`(() => {
+        const hits = document.getElementById('hits');
+        const items = [...hits.children].map((el) => (el.textContent || '').trim());
+        const matching = items.filter((t) => t.includes('赛博'));
+        return {
+          count: items.length,
+          matching: matching.length,
+          preview: matching[0] || '',
+          stored: localStorage.getItem('qg-theme'),
+        };
+      })()`);
+      assert(searchInfo.count >= 1, `expected >=1 search hit for 赛博, got ${searchInfo.count}`);
+      assert(searchInfo.matching >= 1, `expected a search hit containing 赛博, got ${JSON.stringify(searchInfo)}`);
+      assert(searchInfo.stored === 'cyberpunk', `expected localStorage qg-theme=cyberpunk before cross-page, got ${JSON.stringify(searchInfo.stored)}`);
+      await page.eval(`document.getElementById('find-close').click()`);
+      await waitFor(page, `document.getElementById('finder')?.open === false`, {
+        timeout: 3000,
+        label: '#finder closed',
+      });
+
+      harvestErrors();
+      await page.goto(`${baseUrl}/pavilion.html?skipIntro=1`);
+      await waitFor(page, `typeof window.__sceneDebug?.state === 'function'`, {
+        timeout: 20000,
+        label: 'pavilion __sceneDebug.state ready',
+      });
+      await waitFor(
+        page,
+        `(() => {
+          const pressed = document.getElementById('pav-theme')?.getAttribute('aria-pressed');
+          return Boolean(
+            document.documentElement.dataset.theme === 'cyberpunk' &&
+            pressed === 'true' &&
+            window.__sceneDebug.state().theme === 'cyberpunk'
+          );
+        })()`,
+        { timeout: 8000, label: 'pavilion inherits cyberpunk theme' }
+      );
+      const pavInherited = await page.eval(`({
+        theme: document.documentElement.dataset.theme,
+        stored: localStorage.getItem('qg-theme'),
+        pressed: document.getElementById('pav-theme').getAttribute('aria-pressed'),
+        sceneTheme: window.__sceneDebug.state().theme,
+      })`);
+      assert(pavInherited.theme === 'cyberpunk', `expected pavilion dataset.theme=cyberpunk, got ${JSON.stringify(pavInherited.theme)}`);
+      assert(pavInherited.stored === 'cyberpunk', `expected pavilion localStorage qg-theme=cyberpunk, got ${JSON.stringify(pavInherited.stored)}`);
+      assert(pavInherited.pressed === 'true', `expected #pav-theme aria-pressed=true, got ${JSON.stringify(pavInherited.pressed)}`);
+      assert(pavInherited.sceneTheme === 'cyberpunk', `expected __sceneDebug state.theme=cyberpunk, got ${JSON.stringify(pavInherited.sceneTheme)}`);
+
+      await page.eval(`document.getElementById('pav-theme').click()`);
+      await waitFor(
+        page,
+        `(() => {
+          const raw = document.documentElement.dataset.theme;
+          const effective = raw || 'garden';
+          const stored = localStorage.getItem('qg-theme') || 'garden';
+          return Boolean(
+            effective === 'garden' &&
+            stored === 'garden' &&
+            document.getElementById('pav-theme')?.getAttribute('aria-pressed') === 'false' &&
+            window.__sceneDebug.state().theme === 'garden'
+          );
+        })()`,
+        { timeout: 5000, label: 'pavilion #pav-theme switched back to garden' }
+      );
+      const pavAfter = await page.eval(`(() => {
+        const raw = document.documentElement.dataset.theme;
+        return {
+          raw: raw == null ? null : raw,
+          effective: raw || 'garden',
+          stored: localStorage.getItem('qg-theme'),
+          pressed: document.getElementById('pav-theme').getAttribute('aria-pressed'),
+          sceneTheme: window.__sceneDebug.state().theme,
+        };
+      })()`);
+      assert(pavAfter.effective === 'garden', `expected dataset.theme='garden' (or absent => garden), got ${JSON.stringify(pavAfter.raw)}`);
+      assert((pavAfter.stored || 'garden') === 'garden', `expected localStorage qg-theme='garden' (or removed => garden), got ${JSON.stringify(pavAfter.stored)}`);
+      assert(pavAfter.pressed === 'false', `expected #pav-theme aria-pressed=false, got ${JSON.stringify(pavAfter.pressed)}`);
+      assert(pavAfter.sceneTheme === 'garden', `expected __sceneDebug state.theme=garden, got ${JSON.stringify(pavAfter.sceneTheme)}`);
+      return `search hits=${searchInfo.count} (赛博 match=${searchInfo.matching}, preview="${searchInfo.preview}"); pavilion inherited cyberpunk then #pav-theme -> garden`;
+    });
+
+    await runTest('4', '4.4', '移动端 390×844 赛博主题零溢出与触控区 ≥ 36×36px + 零异常', async () => {
+      harvestErrors();
+      await page.goto(`${baseUrl}/index.html`);
+      await waitIndexReady();
+      await page.eval(`document.getElementById('theme-toggle').click()`);
+      await waitFor(
+        page,
+        `(() => {
+          return document.documentElement.dataset.theme === 'cyberpunk' &&
+            localStorage.getItem('qg-theme') === 'cyberpunk' &&
+            !document.documentElement.hasAttribute('data-theme-vt');
+        })()`,
+        { timeout: 6000, label: 'main site re-enters cyberpunk before mobile layout' }
+      );
+      await page.setViewport(390, 844, 2, true);
+      await sleep(800);
+      const info = await page.eval(`(() => {
+        const doc = document.documentElement;
+        const all = [...document.querySelectorAll('.field-dock a, .dock-motion-btn')];
+        const visible = all.filter((el) => {
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        });
+        const rects = visible.map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            label: el.id || (el.textContent || '').trim().slice(0, 12),
+            width: Math.round(r.width * 100) / 100,
+            height: Math.round(r.height * 100) / 100,
+          };
+        });
+        const tooSmall = rects.filter((r) => r.width < 35.5 || r.height < 35.5);
+        return {
+          theme: document.documentElement.dataset.theme,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          scrollWidth: doc.scrollWidth,
+          candidateCount: all.length,
+          visibleCount: visible.length,
+          tooSmall,
+          minWidth: rects.length ? Math.min(...rects.map((r) => r.width)) : 0,
+          minHeight: rects.length ? Math.min(...rects.map((r) => r.height)) : 0,
+        };
+      })()`);
+      assert(info.theme === 'cyberpunk', `expected cyberpunk during mobile check, got ${JSON.stringify(info.theme)}`);
+      assert(info.innerWidth === 390, `expected mobile innerWidth=390, got ${info.innerWidth}`);
+      assert(
+        info.scrollWidth <= info.innerWidth,
+        `horizontal overflow: scrollWidth=${info.scrollWidth} > innerWidth=${info.innerWidth}`
+      );
+      assert(info.visibleCount > 0, `no visible dock buttons matched, candidates=${info.candidateCount}`);
+      assert(info.tooSmall.length === 0, `dock touch targets < 36x36px: ${JSON.stringify(info.tooSmall)}`);
+      await page.eval(`localStorage.removeItem('qg-theme')`);
+      await sleep(150);
+      harvestErrors();
+      assert(allConsoleErrors.length === 0, `Group 4 consoleErrors=${JSON.stringify(allConsoleErrors)}`);
+      assert(allPageErrors.length === 0, `Group 4 pageErrors=${JSON.stringify(allPageErrors)}`);
+      return `390x844 theme=cyberpunk, scrollWidth=${info.scrollWidth}<=${info.innerWidth}, visible targets=${info.visibleCount} min=${info.minWidth}x${info.minHeight}px, consoleErrors=0, pageErrors=0`;
+    });
+  } finally {
+    await handle.dispose();
+  }
+}
+
 function printSummary(report) {
   const groups = [
     ['1', '静态语法与 file:// 离线健壮性'],
     ['2', '主站 index.html（HTTP 1440×900）'],
     ['3', '京都茶阁 pavilion.html（HTTP 1440×900）'],
+    ['4', '赛博朋克主题联动、持久化、跨页继承与移动端适配'],
   ];
   console.log('\n================ SMOKE REGRESSION SUMMARY ================');
   console.log(`Date: ${report.date}`);
@@ -816,6 +1110,8 @@ async function main() {
     await runGroup2(chrome.port, baseUrl);
     console.log('— Group 3: 京都茶阁 pavilion.html（HTTP 1440×900）交互回归');
     await runGroup3(chrome.port, baseUrl);
+    console.log('— Group 4: 赛博朋克主题联动、持久化、跨页继承与移动端适配');
+    await runGroup4(chrome.port, baseUrl);
   } catch (err) {
     fatal = err?.stack || String(err);
     results.push({
