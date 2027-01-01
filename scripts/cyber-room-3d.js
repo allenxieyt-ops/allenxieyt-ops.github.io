@@ -21,7 +21,7 @@
 
   let renderer;
   try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: !isCompact, powerPreference: 'high-performance' });
+    renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   } catch {
     if (loaderEl) loaderEl.textContent = 'WEBGL UNAVAILABLE';
     return;
@@ -249,7 +249,7 @@
   trainLight.position.set(-6, 1.7, -3.2);
   scene.add(trainLight);
 
-  scene.add(new T.HemisphereLight(0xaccaff, 0x735840, 0.98));
+  scene.add(new T.HemisphereLight(0xaccaff, 0x735840, .62));
 
   const lights = { windowLight, serviceTubeLight, deskLampLight, consoleAccentLight, consoleWarmWash, guitarAccentLight, trainLight };
 
@@ -287,6 +287,7 @@
 
   if (loaderBar) loaderBar.style.transform = 'scaleX(0.60)';
 
+  // Layer 0 is the main view, 1 supplies floor reflections and 2 caches the skyline.
   const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
 
   ['tokyo', 'ring', 'spire', 'crown', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
@@ -305,6 +306,46 @@
       }
     }
   });
+
+  // Approximate first-bounce irradiance from the desk, lamp wall and two sides
+  // of the glazing. Evaluate the broad lobes per vertex in world space.
+  const bounceMaterials = new Set();
+  const bounceTime = {value:0};
+  scene.traverse(mesh => {
+    const mat = mesh.material;
+    if(mesh.layers.isEnabled(1) && mat?.isMeshBasicMaterial && mat.fog) parts.atmosphere(T,mat);
+    if (!mat?.isMeshStandardMaterial || bounceMaterials.has(mat)) return;
+    bounceMaterials.add(mat);
+    const before = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey();
+    mat.customProgramCacheKey = () => key + ':room-bounce';
+    mat.onBeforeCompile = function(shader, renderer) {
+      before.call(this, shader, renderer);
+      shader.uniforms.railBounce = bounceTime;
+      const declaration = 'varying vec3 roomFill;\n';
+      shader.vertexShader = declaration + `
+        uniform float railBounce;
+        float patchWeight(vec3 delta, vec3 n, float size) {
+          float weight = size / (size + dot(delta, delta));
+          return weight * max(0., .32 + .68 * dot(n, delta) * inversesqrt(.04+dot(delta,delta)));
+        }
+      ` + shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec3 wp = (mvPosition.xyz * mat3(viewMatrix)) + cameraPosition;
+        vec3 wn = normalize(transformedNormal * mat3(viewMatrix));
+        roomFill = vec3(.58,.227,.076)*patchWeight(vec3(-1.18,.79,-.74)-wp,wn,.65);
+        roomFill += vec3(.5,.19,.052)*patchWeight(vec3(2.25,1.13,-1.26)-wp,wn,.57);
+        roomFill += vec3(.34,.046,.18)*patchWeight(vec3(-1.28,1.44,-2.18)-wp,wn,1.55);
+        roomFill += (vec3(.063,.21,.47)+railBounce*vec3(.062,.096,.15))*patchWeight(vec3(.82,.86,-2.22)-wp,wn,2.35);
+      `);
+      shader.fragmentShader = declaration + shader.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight += roomFill * diffuseColor.rgb * (1.-.76*metalnessFactor);
+        #include <opaque_fragment>
+      `);
+    };
+  });
+  scopeScreen.bind(matCache.get('desk-screen-scope'));
+  scopeScreen.bind(matCache.get('rack-crt-scope-screen'));
 
   if (!interactiveGroups.has('window')) {
     addInteractive({
@@ -417,6 +458,7 @@
   // ── 5. Pointer Orbit + Unified Solid-Occluded Raycast Picking ──
   const raycaster = new T.Raycaster();
   const ndc = new T.Vector2();
+  let hoverAt = -Infinity;
   let dragging = false, moved = false;
   let lastX = 0, lastY = 0;
 
@@ -458,6 +500,8 @@
       requestFrame();
       return;
     }
+    if (e.timeStamp - hoverAt < 32) return;
+    hoverAt = e.timeStamp;
     const hit = pickInteractive(e);
     canvas.style.cursor = hit ? 'pointer' : 'grab';
     window.CyberRoomHUD?.setHoverHint?.(hit ? `[点击交互] ${hit.title}` : null);
@@ -480,16 +524,40 @@
   let rafId = 0;
   let clock = 0;
   let lastTs = 0;
-  let scopeAccum = 0;
+
   let clockAccum = 0;
   let fpsAvg = 60;
   let firstFrame = false;
   const rayAnchor = new T.Vector3(0, 1.78, -2.25);
 
+  // Change render resolution only after sustained pressure. Ignore startup, single
+  // spikes and background-tab gaps. Keep the HTML controls at native resolution.
+  let renderScale = 1, sampled = 0, sampleSeconds = 0, slowWindows = 0, fastWindows = 0;
+  function tuneResolution(interval) {
+    if (interval <= 0 || interval > .25 || document.hidden) return;
+    sampleSeconds += interval;
+    sampled++;
+    if (sampleSeconds < 1.5) return;
+    const average = sampleSeconds / sampled;
+    sampled = 0;
+    sampleSeconds = 0;
+    slowWindows = average > .023 ? slowWindows + 1 : 0;
+    fastWindows = average < .0169 ? fastWindows + 1 : 0;
+    let next = renderScale;
+    if (slowWindows >= 2) next = Math.max(.7,renderScale - .15);
+    if (fastWindows >= 7) next = Math.min(1,renderScale + .15);
+    if (next !== renderScale && !dragging && ctx.viewStable) {
+      renderScale = next;
+      slowWindows = fastWindows = 0;
+      resize();
+    }
+  }
+
   function resize() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1.25 : 1.75);
+    // Bound the full-screen HDR allocation independently of browser zoom.
+    const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1.35 : 1.65, Math.sqrt(3400000/(w*h))) * renderScale;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     if (post && typeof post.setSize === 'function') post.setSize(w, h, dpr);
@@ -510,11 +578,13 @@
   const tmpProj = new T.Vector3();
   function tick(now) {
     rafId = 0;
-    const dt = Math.min(0.05, Math.max(0.001, (now - (lastTs || now)) * 0.001));
+    const interval = (now - (lastTs || now)) * 0.001;
+    const dt = Math.min(.1, Math.max(.001, interval));
     lastTs = now;
-    if (dt > 0.002) fpsAvg = fpsAvg * 0.92 + (1 / dt) * 0.08;
+    if (interval > .002) fpsAvg = 1 / (.92 / fpsAvg + .08 * interval);
 
     const blocked = isBlocked();
+    if (!blocked) tuneResolution(interval);
     const simDt = blocked ? 0 : dt;
     clock += simDt;
 
@@ -522,6 +592,8 @@
     const kCam = blocked ? 1 : 1 - Math.exp(-5.5 * dt);
     curPos.lerp(goalPos, kCam);
     curTarget.lerp(goalTarget, kCam);
+    if (curPos.distanceToSquared(goalPos)<1e-8) curPos.copy(goalPos);
+    if (curTarget.distanceToSquared(goalTarget)<1e-8) curTarget.copy(goalTarget);
     camera.position.copy(curPos);
 
     lookVec.copy(curTarget).sub(curPos);
@@ -538,6 +610,8 @@
       curPos.z + Math.cos(ny) * Math.cos(np) * dist
     );
 
+    camera.updateMatrixWorld();
+
     // Passing elevated train clock (drives Tokyo viaduct train + synced interior specular sweep)
     const trainPhase = ((clock + 5.8) % 14) / 14;
     const trainX = -9 + trainPhase * 18;
@@ -545,6 +619,7 @@
     trainLight.position.x = Math.max(-4.0, Math.min(4.0, trainX * 0.35));
     const nearWindow = Math.exp(-Math.pow((trainX + 1.2) / 2.9, 2));
     sharedState.trainNearWindow = nearWindow;
+    bounceTime.value = nearWindow;
     trainLight.intensity = 0.05 + nearWindow * 0.54;
     windowLight.intensity = .84 + nearWindow * .22;
 
@@ -557,12 +632,7 @@
       animateCallbacks[i](clock, simDt, sharedState);
     }
 
-    // Throttle oscilloscope & desk clock canvas uploads
-    scopeAccum += simDt;
-    if (scopeAccum > 0.085) {
-      scopeAccum = 0;
-      scopeScreen.update(clock, sharedState.rainActive);
-    }
+    scopeScreen.update(clock, sharedState.rainActive);
     clockAccum += dt;
     if (clockAccum > 0.5) {
       clockAccum = 0;
@@ -571,6 +641,7 @@
 
     ctx.mirrorCalls = 0;
     ctx.updateReflection?.(clock, blocked);
+    ctx.viewStable = curPos.equals(goalPos) && curTarget.equals(goalTarget) && !dragging;
     const activeStationCfg = STATIONS[curStation] || STATIONS[0];
     if (post && typeof post.render === 'function') {
       post.render(scene, camera, simDt, {
@@ -617,7 +688,7 @@
     }
 
     if (!blocked && !document.hidden) {
-      rafId = requestAnimationFrame(tick);
+      requestFrame();
     }
   }
 
@@ -633,6 +704,7 @@
       userPaused = !userPaused;
       document.documentElement.classList.toggle('motion-paused', userPaused);
       window.CyberRoomHUD?.syncMotion?.(userPaused);
+      lastTs = 0;
       if (!userPaused) requestFrame();
     },
     onCloseInspector: () => selectObject(null),
@@ -654,6 +726,7 @@
 
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => {
+    lastTs = 0;
     if (!document.hidden && !isBlocked()) requestFrame();
   });
 
@@ -668,6 +741,7 @@
       const pState = post ? post.getState() : { hdrEnabled: false, supported: false };
       return {
         fps: Math.round(fpsAvg),
+        renderScale,
         drawCalls: (pState.drawCalls || renderer.info.render.calls) + (ctx.mirrorCalls || 0),
         triangles: pState.triangles || renderer.info.render.triangles,
         geometries: renderer.info.memory.geometries,

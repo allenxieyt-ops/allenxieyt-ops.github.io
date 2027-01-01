@@ -413,7 +413,27 @@
     const tex = new T.CanvasTexture(c);
     tex.colorSpace = T.SRGBColorSpace;
 
+    // Only the printed grid and captions need a canvas. Sweep the trace on the GPU.
+    const phase={value:0};
+    let previousRain;
+    function bind(material) {
+      material.onBeforeCompile = shader => {
+        shader.uniforms.uSweep = phase;
+        shader.fragmentShader='uniform float uSweep;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          vec2 scope=vec2(vMapUv.x,1.-vMapUv.y)*512.;
+          float x=(scope.x-24.)/464.;
+          float y=205.+sin(x*18.8+uSweep*2.8)*48.+cos(x*31.-uSweep*4.2)*14.;
+          float aa=max(fwidth(scope.y-y),1.);
+          float trace=1.-smoothstep(.7,1.6+aa,abs(scope.y-y));
+          diffuseColor.rgb+=vec3(.035,.89,.8)*trace*step(0.,x)*step(x,1.);
+        `);
+      };
+    }
     function update(t, rainOn) {
+      phase.value=t;
+      if (previousRain===rainOn) return;
+      previousRain=rainOn;
       g.fillStyle = '#040810';
       g.fillRect(0, 0, 512, 512);
       g.strokeStyle = 'rgba(60, 242, 230, 0.14)';
@@ -422,15 +442,7 @@
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
         g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
       }
-      g.strokeStyle = '#3cf2e6';
-      g.lineWidth = 3;
-      g.beginPath();
-      for (let x = 24; x <= 488; x += 6) {
-        const nx = (x - 24) / 464;
-        const y = 205 + Math.sin(nx * 18.8 + t * 2.8) * 48 + Math.cos(nx * 31 - t * 4.2) * 14;
-        if (x === 24) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.stroke();
+
 
       g.fillStyle = '#ffaa2c';
       g.font = '600 18px "JetBrains Mono", monospace';
@@ -446,7 +458,7 @@
     }
 
     update(0, true);
-    return { texture: tex, update };
+    return { texture: tex, update, bind };
   }
 
   // Live Holographic Desk Clock ("23:40" real local clock on beveled smoked glass, NB-02!)

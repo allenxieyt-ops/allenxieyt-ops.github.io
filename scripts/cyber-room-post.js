@@ -50,7 +50,7 @@
     }
 
     const maxSamples = (renderer.capabilities && renderer.capabilities.maxSamples) || 0;
-    const desiredSamples = isCompact ? Math.min(2, maxSamples) : Math.min(4, maxSamples);
+    const desiredSamples = Math.min(2, maxSamples);
 
     let sceneRT = null;
     try {
@@ -324,16 +324,79 @@
       const rw = Math.max(2, Math.floor(w * dpr));
       const rh = Math.max(2, Math.floor(h * dpr));
       sceneRT.setSize(rw, rh);
-      const scale = isCompact ? 6 : 4;
+      const scale = Math.max(isCompact ? 6 : 4, rw / 420);
       glowTargets.forEach(rt => rt.setSize(Math.ceil(rw/scale),Math.ceil(rh/scale)));
-      const dw = Math.max(2, Math.floor(rw * (isCompact ? 0.38 : 0.5)));
-      const dh = Math.max(2, Math.floor(rh * (isCompact ? 0.38 : 0.5)));
+      const dw = Math.max(2, Math.floor(rw * (isCompact ? 0.32 : 0.38)));
+      const dh = Math.max(2, Math.floor(rh * (isCompact ? 0.32 : 0.38)));
       dropRT.setSize(dw, dh);
       const aspect = Math.max(0.25, w / Math.max(1, h));
       dropUniforms.uFieldSize.value.set(dw, dh);
       dropUniforms.uAspect.value = aspect;
       postUniforms.uAspect.value = aspect;
       postUniforms.uTexel.value.set(1 / rw, 1 / rh);
+    }
+
+    // Hold static city colour AND depth. A new pose renders geometry directly during
+    // motion. The train, rain, traffic, animated screens and interiors remain live.
+    const cityCamera = new T.PerspectiveCamera();
+    cityCamera.layers.set(2);
+    const cityRT = new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType, depthTexture: new T.DepthTexture(1,1,T.UnsignedIntType),
+      minFilter:T.NearestFilter, magFilter:T.NearestFilter
+    });
+    const copy = new T.ShaderMaterial({
+      uniforms:{colorMap:{value:cityRT.texture},depthMap:{value:cityRT.depthTexture}},
+      vertexShader:'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader:`
+        uniform sampler2D colorMap;
+        uniform sampler2D depthMap;
+        void main(){
+          ivec2 p=ivec2(gl_FragCoord.xy);
+          gl_FragColor=texelFetch(colorMap,p,0);
+          gl_FragDepth=texelFetch(depthMap,p,0).r;
+        }`,
+      toneMapped:false
+    });
+    const backdrop=new T.Mesh(quadGeo,copy);
+    backdrop.renderOrder=-1000;
+    backdrop.frustumCulled=false;
+    backdrop.visible=false;
+    let cityParts=null, version=-1, valid=false;
+    function prepareCity(scene,camera) {
+      if(!cityParts){
+        cityParts=[];
+        scene.traverse(obj=>{
+          if(obj.layers.isEnabled(1) && obj.material && !obj.userData.liveAd){
+            obj.layers.enable(2);
+            cityParts.push(obj);
+          }
+        });
+        scene.add(backdrop);
+      }
+      const revision=ctx.cityRevision||0;
+      const changed=!cityCamera.matrixWorld.equals(camera.matrixWorld)
+        || !cityCamera.projectionMatrix.equals(camera.projectionMatrix)
+        || cityRT.width!==sceneRT.width || cityRT.height!==sceneRT.height || revision!==version;
+      if (changed) valid=false;
+      if (!ctx.viewStable || ctx.isBlocked()) return 0;
+      let captured=0;
+      if(!valid){
+        cityCamera.position.copy(camera.position);
+        cityCamera.quaternion.copy(camera.quaternion);
+        cityCamera.projectionMatrix.copy(camera.projectionMatrix);
+        cityRT.setSize(sceneRT.width,sceneRT.height);
+        const shadow=renderer.shadowMap.enabled;
+        renderer.shadowMap.enabled=false;
+        renderer.setRenderTarget(cityRT);
+        renderer.render(scene,cityCamera);
+        captured=renderer.info.render.calls;
+        renderer.shadowMap.enabled=shadow;
+        valid=true;
+        version=revision;
+      }
+      for(const obj of cityParts) obj.layers.disable(0);
+      backdrop.visible=true;
+      return captured;
     }
 
     const tmpProj = new T.Vector3();
@@ -373,10 +436,15 @@
       // 1. Render linear HDR scene into MSAA HalfFloat target (no double tone-mapping)
       const prevTM = renderer.toneMapping;
       renderer.toneMapping = T.NoToneMapping;
+      const cityCalls = prepareCity(scene,camera);
       renderer.setRenderTarget(sceneRT);
-      renderer.clear(true, true, false);
+
       renderer.render(scene, camera);
-      const sceneCalls = renderer.info.render.calls;
+      if(backdrop.visible){
+        backdrop.visible=false;
+        for(const obj of cityParts) obj.layers.enable(0);
+      }
+      const sceneCalls = renderer.info.render.calls+cityCalls;
       const sceneTris = renderer.info.render.triangles;
 
       // 2. Render half-res raindrop slope/height field only when active
@@ -435,6 +503,8 @@
         };
       },
       dispose() {
+        cityRT.dispose();
+        copy.dispose();
         sceneRT.dispose();
         dropRT.dispose();
         quadGeo.dispose();

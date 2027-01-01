@@ -40,6 +40,11 @@
       D = { p: [], c: [], i: [] },
       N = { p: [], c: [], i: [] },
       reds = [];
+    // All stations and their mirrored views stay within four metres of the origin.
+    function backFacing(ax,az,bx,bz) {
+      const dx=bx-ax,dz=bz-az;
+      return ax*dz-az*dx < -5*Math.hypot(dx,dz);
+    }
     function fbox(cx, cz, yb, yt, w, d, yaw, u0, bay, v0, dir, rgb) {
       var cs = C(yaw),
         sn = S(yaw),
@@ -62,6 +67,7 @@
           m = f[5],
           ub = u0 + (f[4] / bay) * dir,
           b = FP.length / 3;
+        if(backFacing(ax,az,bx,bz)) continue;
         var r0 = rgb[0] * m * 0.9,
           g0 = rgb[1] * m * 0.9,
           b0 = rgb[2] * m * 0.9,
@@ -96,6 +102,7 @@
           bx = x + f[2] * cs + f[3] * sn,
           bz = z - f[2] * sn + f[3] * cs,
           b = o.p.length / 3;
+        if(backFacing(ax,az,bx,bz)) continue;
         o.p.push(ax, yb, az, bx, yb, bz, bx, yt, bz, ax, yt, az);
         o.c.push(
           side[0] * m,
@@ -113,6 +120,7 @@
         );
         o.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
       }
+      if(yt>2) return;
       var b = o.p.length / 3;
       o.p.push(
         x - hw * cs + hd * sn,
@@ -269,6 +277,29 @@
             y0 = Math.max(base + 8, sh - rr(10, 19));
           if (y1 - y0 > 4) boxTo(N, nx, (y0 + y1) / 2, nz, sw, y1 - y0, 0.06, yaw, nc, nc);
         }
+        // Silhouette detail on the first two blocks of towers. Share the existing
+        // batches and keep the procedural random stream independent of device quality.
+        if (r<50 && top>1.5) {
+          const chrome = mul(trim,1.4);
+          const accent = count%4===0 ? [.15,.72,1.24] : [1.14,.18,.36];
+          const lamp = count%3===2 ? [.94,.48,.12] : [.49,.79,1.04];
+          const fx0=fx+sn*(fd*.5+.018), fz0=fz+cs*(fd*.5+.018);
+          for (let j=-1;j<=1;j++) {
+            const u=j*fw*.42;
+            dbox(fx0+cs*u,top-.69,fz0-sn*u,.034,1.4,.054,yaw,chrome);
+          }
+          for(let i=0;i<4;i++)
+            dbox(fx0,top-.23-i*.112,fz0,fw*.97,.049,.044,yaw,roof);
+          boxTo(N,fx0,top-.095,fz0,fw*.92,.032,.034,yaw,lamp);
+          if(count%3===0){
+            const side=fw*.45;
+            boxTo(N,fx0-side*cs,top-1.1,fz0+side*sn,.038,2,.072,yaw,accent);
+          }
+          const tip=eb+.74+(count%5)*.17;
+          const x0=fx-fw*.37*cs,z0=fz+fw*.37*sn;
+          dbox(x0,(tip+eb)/2,z0,.032,tip-eb,.032,yaw,chrome);
+          reds.push([x0,tip,z0,.058]);
+        }
         count++;
       }
     }
@@ -277,14 +308,39 @@
       g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
       g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
       if (extra) g.setAttribute('uv', new T.Float32BufferAttribute(extra, 2));
-      g.setIndex(idx);
+      // Sort by bearing once. Duplicate only the indices at the wraparound,
+      // so a view crossing north is still one draw, without rebuilding buffers.
+      const sectors=72, step=2*PI/sectors;
+      const buckets=Array.from({length:sectors},()=>[]);
+      for(let i=0;i<idx.length;i+=3){
+        const v=idx[i]*3;
+        const sector=Math.floor((Math.atan2(p[v],-p[v+2])+2*PI)/step)%sectors;
+        buckets[sector].push(idx[i],idx[i+1],idx[i+2]);
+      }
+      const offsets=[0], ordered=[];
+      for(let i=0;i<sectors*2;i++){
+        for(const index of buckets[i%sectors])ordered.push(index);
+        offsets.push(ordered.length);
+      }
+      const fullCount=idx.length;
+      g.setIndex(ordered);
       var m = new T.Mesh(g, mat);
       m.frustumCulled = false;
+      m.onBeforeRender = function(renderer, scene, camera) {
+        const e=camera.matrixWorld.elements, proj=camera.projectionMatrix.elements;
+        const nearEdge=Math.hypot(e[8],e[10])-Math.abs(e[9])/proj[5];
+        if(nearEdge<=.01){g.setDrawRange(0,fullCount);return;}
+        const half=Math.atan2(1/proj[0],nearEdge)+.34;
+        const center=Math.atan2(-e[8],e[10]);
+        const start=Math.floor((center-half+2*PI)/step)%sectors;
+        const end=start+Math.ceil(2*half/step)+1;
+        g.setDrawRange(offsets[start],offsets[end]-offsets[start]);
+      };
       if (order) m.renderOrder = order;
       scene.add(m);
     }
     if (FP.length)
-      build(FP, FC, FI, FU, new T.MeshBasicMaterial({ map: skyGlass, vertexColors: true, fog: true }));
+      build(FP, FC, FI, FU, window.CyberRoomParts.distant(T, skyGlass));
     if (D.p.length) build(D.p, D.c, D.i, null, new T.MeshBasicMaterial({ vertexColors: true, fog: true }));
     if (reds.length) {
       var im = new T.InstancedMesh(

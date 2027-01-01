@@ -165,6 +165,7 @@
         anisotropy: 4,
         onLoad() {
           dirty = true;
+          ctx.cityRevision = (ctx.cityRevision || 0) + 1;
           ctx.requestFrame();
         },
         onError() {
@@ -369,6 +370,42 @@
     office(-1.8, -24.55, 3.6, 3.4, 2.0, 0.35);
     office(-10, -10, 4.8, 5, -3.55, 0.35);
     office(12, -9, 5, 6, -2.25, -0.41);
+    // Two distinct stepped silhouettes on the far bank, framed between the LED towers.
+    const trimBands=[], litBands=[];
+    function arcTower(x,z,top,radius,faces,twist) {
+      const levels=[[-28,1], [top-5,1], [top-4.94,.88], [top-1.15,.88], [top-1.1,.7], [top,.7]];
+      const p=[], uv=[], index=[];
+      for (const [y,scale] of levels){
+        for(let i=0;i<=faces;i++){
+          const a=(i/faces)*Math.PI*2+twist*(y-top);
+          p.push(x+radius*scale*Math.sin(a), y, z+radius*scale*Math.cos(a));
+          uv.push(i/faces*2,(y+28)/7);
+        }
+      }
+      for(let k=0;k<levels.length-1;k++) for(let i=0;i<faces;i++){
+        const a=k*(faces+1)+i,b=a+faces+1;
+        index.push(a,a+1,b,b,a+1,b+1);
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(index);
+      addSolid(city,geo,cladding,0,0,0,still);
+      for(const [y,scale] of levels.slice(1)) {
+        const r=radius*scale+.028;
+        trimBands.push(matrix(x,y,z,r,.092,r));
+      }
+      for(const s of [-1,1]){
+        equipment.push(matrix(x+s*.42,top+.24,z,.46,.5,.53));
+        slabs.push(matrix(x+s*.42,top+.7,z,.028,1.16,.028));
+        litBands.push(matrix(x+s*.42,top+1.3,z,.086,.11,.086));
+      }
+      spill(x+.42,top+1.3,z+.04,.96,.96,0xff1545,.54);
+    }
+    arcTower(-4.74,-33.75,6.3,1.42,20,.011);
+    arcTower(4.37,-34.4,8.2,1.60,8,-.046);
+    addInstanced(city,new T.CylinderGeometry(1,1,1,24),new T.MeshBasicMaterial({color:0x416486}),trimBands,still);
+    addInstanced(city,unit,new T.MeshBasicMaterial({color:new T.Color(4,.028,.06)}),litBands,still);
     // Mechanical penthouses, exhaust boxes, cable trays, safety rails and access ladders.
     addInstanced(city, unit, graphite, slabs, still);
     addInstanced(city, unit, new T.MeshBasicMaterial({ color: 0x27344c }), equipment, still);
@@ -425,6 +462,8 @@
     const pools = addInstanced(city, new T.PlaneGeometry(), haze, spills, still);
     spillColors.forEach((c, i) => pools.setColorAt(i, c));
     city.traverse((obj) => obj.layers.enable(1));
+    // Keep the two animated LEDs out of the skyline cache.
+    signs.forEach(s => { s.userData.liveAd = true; });
     ctx.animateCallbacks.push((t) =>
       signs.forEach((s, i) => s.material.color.setScalar(0.73 + 0.05 * Math.sin(t + i))),
     );
@@ -480,11 +519,20 @@
         );
     };
     block(floor, 0, -0.04, 0, 4.6, 0.08, 4.2);
+    // Static city, projected with the capture matrix. Reuse the reflection at rest.
     let last = -1;
+    const reflectedFrom=new T.Vector3(), reflectedDir=new T.Vector3();
+    let reflectedAspect=0;
     ctx.updateReflection = (t, paused) => {
       camera.getWorldDirection(direction);
       if (direction.z > -0.1 || camera.position.z < -2.1) return;
-      if (!dirty && !paused && t - last < (ctx.isCompact ? 0.23 : 0.1)) return;
+      if (!dirty && reflectedAspect===camera.aspect) {
+        if (reflectedFrom.distanceToSquared(camera.position)<.00001 && reflectedDir.dot(direction)>.99999) return;
+        if (!paused && t-last < (ctx.isCompact ? .13 : .066)) return;
+      }
+      reflectedAspect=camera.aspect;
+      reflectedFrom.copy(camera.position);
+      reflectedDir.copy(direction);
       dirty = false;
       last = t;
       mirror.position.copy(camera.position);
