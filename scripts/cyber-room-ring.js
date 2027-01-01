@@ -154,42 +154,47 @@
         dz = pz - az - vz * t;
       return dx * dx + dz * dz;
     }
-    // Omit the distant rings on narrow screens; the skyline texture continues beyond them.
-    var maxRadius = isCompact ? 59 : 83,
-      count = 0;
-    for (var r = 34; r <= maxRadius; r += 5.2) {
-      var n = Math.round((2 * PI * r) / 4.16),
-        off = rr(0, 2 * PI);
-      for (var j = 0; j < n; j++) {
-        var ang = off + ((j + rr(-0.16, 0.16)) * 2 * PI) / n,
-          rad = Math.min(97, Math.max(34, r + rr(-0.62, 0.62)));
-        var x = rad * S(ang),
-          z = -3 - rad * C(ang);
-        if (rnd() < 0.18 || (Math.abs(z + 17.5) < 3 && Math.abs(x) < 46)) continue;
-        var w = rnd() < 0.12 ? rr(3, 3.86) : rnd() < 0.1 ? rr(1.65, 2) : rr(2, 3);
-        var d = rnd() < 0.1 ? rr(3, 3.86) : rr(1.95, 3),
-          fr = Math.sqrt(w * w + d * d) / 2;
+    // Streets run along the river at an oblique angle. Lots on either side
+    // share a bearing, keeping long sight lines down the avenues.
+    var count=0;
+    const heading=.32, ct=C(heading), st=S(heading);
+    const lots=[];
+    for(let row=-18;row<=18;row++) for(let col=-18;col<=18;col++) {
+      const east=5.1*col+1.55*Math.floor(col/3)+2.7;
+      const north=4.65*row+1.9*Math.floor(row/2)+.8;
+      const x=east*ct+north*st,z=north*ct-east*st-3;
+      const r=Math.hypot(x,z+3);
+      if (r<32 || r>89 || Math.abs(east)<2.8 || Math.abs(north)<2.8)continue;
+      if(Math.abs(z+17.5)<3 && Math.abs(x)<46)continue;
+      lots.push({x,z,r,row,col});
+    }
+    lots.sort((a,b)=>a.r-b.r);
+    for(const lot of lots){
+        const {row,col,r}=lot;
+        if(isCompact && r>63) break;
+        const x=lot.x+rr(-.3,.3),z=lot.z+rr(-.26,.26);
+        if(rnd()<.095) continue;
+        var w=rr(1.65,3.84),d=rr(1.95,3.69),fr=Math.hypot(w,d)/2;
         var tdx = x - 14,
           tdz = z + 46;
         if (tdx * tdx + tdz * tdz < (6 + fr) * (6 + fr)) continue;
         var clr = (3.3 + fr) * (3.3 + fr);
         if (seg2(x, z, 0, 1.7, 14, -46) < clr || seg2(x, z, 0, -3.4, 14, -46) < clr) continue;
         var zc = z + 3,
-          inner = Math.atan2(-x, -zc),
-          yaw = inner + rr(-0.3, 0.3),
+          yaw = heading + Math.PI*.5*Math.round((Math.atan2(-x,-zc)-heading)/(Math.PI*.5)),
           cs = C(yaw),
           sn = S(yaw),
           a = Math.abs(Math.atan2(x, -zc));
         var top;
         if (a < 0.9) {
-          top = -5 + 15 * Math.pow(rnd(), 1.18);
+          top = -3 + 15 * Math.pow(rnd(), 1.55);
           if (rnd() < 0.075) top += rr(3, 9);
           if (a > 0.58 && rnd() < 0.38) {
             top = rr(1, 17) + Math.pow(rnd(), 1.6) * 8;
             if (rnd() < 0.12) top += rr(4, 10);
           }
         } else if (a < 2.05) {
-          top = rr(-7, 6) + Math.pow(rnd(), 3) * 10;
+          top = rr(-9, 5) + Math.pow(rnd(), 3) * (r<49?8:16);
           if (rnd() < 0.13) top += rr(4, 12);
         } else {
           top = rr(-8, 10) + Math.pow(rnd(), 2) * 10;
@@ -279,7 +284,7 @@
         }
         // Silhouette detail on the first two blocks of towers. Share the existing
         // batches and keep the procedural random stream independent of device quality.
-        if (r<50 && top>1.5) {
+        if (r<61 && top>1.5) {
           const chrome = mul(trim,1.4);
           const accent = count%4===0 ? [.15,.72,1.24] : [1.14,.18,.36];
           const lamp = count%3===2 ? [.94,.48,.12] : [.49,.79,1.04];
@@ -300,8 +305,13 @@
           dbox(x0,(tip+eb)/2,z0,.032,tip-eb,.032,yaw,chrome);
           reds.push([x0,tip,z0,.058]);
         }
+        // Broad podiums and skybridges occur along the block grid.
+        const podium=Math.min(-5,top-2)-((row+col+72)%5);
+        if(r<57){
+          fbox(x,z,base,podium,4.3,4.02,heading,u0,5.4,v0,dir,tint);
+          cap(x,z,podium,4.3,4.02,heading,trim,roof);
+        }
         count++;
-      }
     }
     function build(p, c, idx, extra, mat, order) {
       var g = new T.BufferGeometry();

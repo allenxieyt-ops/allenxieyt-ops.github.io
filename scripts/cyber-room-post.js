@@ -200,6 +200,10 @@
     // Pass 2: HDR Composite — lens raindrop refraction + soft window volumetric bloom shafts + single ACES + dither
     const postUniforms = {
       tScene: { value: sceneRT.texture },
+      tPane: {value:null},
+      paneEye: {value:new T.Vector3()},
+      paneRay: {value:new T.Matrix3()},
+      paneWet: {value:0},
       tGlow: { value: glowTargets[1].texture },
       tField: { value: dropRT.texture },
       uAspect: { value: 16 / 9 },
@@ -224,6 +228,10 @@
         'precision highp float;',
         'varying vec2 vUv;',
         'uniform sampler2D tScene;',
+        'uniform sampler2D tPane;',
+        'uniform mat3 paneRay;',
+        'uniform vec3 paneEye;',
+        'uniform float paneWet;',
         'uniform sampler2D tGlow;',
         'uniform sampler2D tField;',
         'uniform float uAspect;',
@@ -267,6 +275,18 @@
         '      vec2 bend = slope * vec2(1.0 / uAspect, 1.0) * uDropBend * amt;',
         '      uv = clamp(vUv + bend, 0.0, 1.0);',
         '      glint = max(0.0, dot(slope, vec2(-0.58, 0.81))) * fd.b * amt * 0.11;',
+        '    }',
+        '  }',
+        // Project into the actual glazing. Keep the droplet fixed on the glass when the eye turns.
+        '  if(paneWet>0.) {',
+        '    vec3 ray = paneRay * vec3(2.*vUv-1.,1.);',
+        '    float travel=(paneEye.z+2.091)/max(.001,-ray.z);',
+        '    vec2 windowUV=(paneEye.xy+travel*ray.xy-vec2(0.,1.57))/vec2(4.6,3.16)+.5;',
+        '    float bead=texture2D(tPane,windowUV).a;',
+        '    vec2 curve=vec2(dFdx(bead),dFdy(bead));',
+        '    if(ray.z<0. && all(lessThan(abs(windowUV-.5),vec2(.5)))) {',
+        '      uv+=clamp(curve*10.,-3.,3.)*uTexel*paneWet;',
+        '      glint+=max(0.,curve.y-curve.x)*.38*paneWet;',
         '    }',
         '  }',
         '  vec3 hdr = texture2D(tScene, uv).rgb;',
@@ -470,6 +490,15 @@
       }
 
       // 3. Final HDR -> ACES -> sRGB composite with lens raindrop refraction + window shafts
+      postUniforms.tPane.value=ctx.beadTex;
+      postUniforms.paneWet.value=rainOn && ctx.state.curStation===4 && camera.position.z>-2.05 ? 1 : 0;
+      postUniforms.paneEye.value.copy(camera.position);
+      const proj=camera.projectionMatrix.elements;
+      postUniforms.paneRay.value.setFromMatrix4(camera.matrixWorld);
+      const axes=postUniforms.paneRay.value.elements;
+      for(let i=0;i<3;i++){
+        axes[i]/=proj[0]; axes[i+3]/=proj[5]; axes[i+6]*=-1;
+      }
       postUniforms.uDropAmount.value = dropAmt;
       postUniforms.uDropBend.value = opts.balcony ? 0.0032 : 0.0026;
       postUniforms.uDropMaskY.value = typeof opts.dropMaskY === 'number' ? opts.dropMaskY : 0.0;

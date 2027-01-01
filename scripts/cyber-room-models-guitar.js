@@ -590,6 +590,31 @@
     const grille = addDetail(ampGrp, roundedBoxGeo(0.33, 0.18, 0.008, 0.012, 0.003), grilleMat, false);
     grille.position.set(0, 0.108, 0.1275);
 
+    // Fret cloth, edge piping and four fixing screws.
+    const fabric = document.createElement('canvas');
+    fabric.width=512; fabric.height=256;
+    const cloth=fabric.getContext('2d');
+    cloth.fillStyle='#120f10';cloth.fillRect(0,0,512,256);
+    for(let x=0;x<512;x+=4){
+      cloth.fillStyle=x%8?'#7d6852':'#594d3f';cloth.fillRect(x,0,2,256);
+    }
+    for(let y=0;y<256;y+=4){
+      cloth.fillStyle=y%8?'#2e2a25':'#38322a';cloth.fillRect(0,y,512,2);
+    }
+    const webbing=new T.CanvasTexture(fabric);
+    webbing.colorSpace=T.SRGBColorSpace;
+    webbing.anisotropy=4;
+    const weave = addDetail(ampGrp,new T.PlaneGeometry(.319,.166),new T.MeshStandardMaterial({
+      map:webbing,roughness:.83,bumpMap:webbing,bumpScale:.0009
+    }),false);
+    weave.position.set(0,.108,.132);
+    const pins=[];
+    for(const side of [-1,1]){
+      pins.push(makeMatrix(0,.108+side*.084,.133,0,0,0,.32,.002,.002));
+      pins.push(makeMatrix(side*.16,.108,.133,0,0,0,.002,.17,.002));
+      for(const other of [-1,1])pins.push(makeMatrix(side*.153,.108+other*.077,.134,0,0,0,.006,.006,.002));
+    }
+    ctx.addInstanced(ampGrp,unitBox,ctx.materials.get('gold-pin'),pins,{cast:false});
     // 3.4 Brushed-aluminium top control plate (1 DrawCall)
     const panel = addDetail(ampGrp, roundedBoxGeo(0.33, 0.008, 0.074, 0.006, 0.002), ampMetalMat, false);
     panel.position.set(0, 0.364, 0.070);

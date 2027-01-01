@@ -229,7 +229,7 @@
   serviceTubeLight.position.set(-1.96, 1.82, 0.15);
   scene.add(serviceTubeLight);
 
-  const deskLampLight = new T.PointLight(0xffad54, 3.5, 1.62, 1.88);
+  const deskLampLight = new T.PointLight(0xffb465, 4.2, 1.68, 1.88);
   deskLampLight.position.set(-1.05, 1.23, -1.43);
   scene.add(deskLampLight);
 
@@ -290,14 +290,14 @@
   // Layer 0 is the main view, 1 supplies floor reflections and 2 caches the skyline.
   const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
 
-  ['tokyo', 'ring', 'spire', 'crown', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
+  ['tokyo', 'ring', 'spire', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
     if (typeof parts[name] !== 'function') {
       console.error('[CyberRoom] Missing part', name);
     } else {
       try {
         const first = scene.children.length;
         const res = parts[name](ctx);
-        if (name === 'spire' || name === 'ring' || name === 'crown') {
+        if (name === 'spire' || name === 'ring') {
           scene.children.slice(first).forEach(group => group.traverse(obj => obj.layers.enable(1)));
         }
         if (res) moduleHooks.push(res);
@@ -564,6 +564,10 @@
     camera.aspect = w / h;
     camera.fov = camera.aspect < 0.8 ? 68 : 48;
     camera.updateProjectionMatrix();
+    // Keep the outer speakers inside the portrait crop without changing the desktop lens.
+    const shelfDistance = Math.min(3.4, Math.max(1.79, .766 / (camera.aspect * Math.tan(camera.fov*Math.PI/360))));
+    STATIONS[2].pos.set(2.06-shelfDistance,1.36,.04);
+    if(curStation===2)goalPos.copy(STATIONS[2].pos);
     if (sitMode) frameTerminal();
     for (let i = 0; i < moduleHooks.length; i++) {
       if (typeof moduleHooks[i].resize === 'function') moduleHooks[i].resize(w, h, dpr);

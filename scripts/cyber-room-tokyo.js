@@ -366,7 +366,7 @@
     office(-15.9, -21.8, 5.3, 5.5, 6.7, 0.19);
     office(18.3, -14, 5.8, 5.9, 11.6, -0.26);
     office(-18.6, -10.4, 6.6, 6.7, 1.7, 0.22);
-    office(10.4, -29.8, 3.8, 3.5, 0.36, -0.27);
+    office(11.8, -29.8, 3.8, 3.5, -2.24, -0.27);
     office(-1.8, -24.55, 3.6, 3.4, 2.0, 0.35);
     office(-10, -10, 4.8, 5, -3.55, 0.35);
     office(12, -9, 5, 6, -2.25, -0.41);
@@ -406,6 +406,56 @@
     arcTower(4.37,-34.4,8.2,1.60,8,-.046);
     addInstanced(city,new T.CylinderGeometry(1,1,1,24),new T.MeshBasicMaterial({color:0x416486}),trimBands,still);
     addInstanced(city,unit,new T.MeshBasicMaterial({color:new T.Color(4,.028,.06)}),litBands,still);
+    // Lower mixed-use blocks frame the expressway without hiding the tower.
+    office(-4.76,-26.42,2.36,2.7,-4.2,.32);
+    office(2.65,-21.9,2.94,2.15,-6.55,.32);
+    office(21.4,-4.1,4.12,4.4,-3.84,.32);
+    // Raised rail-side walkways with individual glazed bays and a service spine.
+    for(const [x,z,y,length,angle] of [[-11.52,-23.19,1.6,7.76,.34],[-.18,-34.07,2.88,7.55,.071]]){
+      for(const dy of [-.24,.24]) slabs.push(matrix(x,y+dy,z,length,.074,.63,angle));
+      const cs=Math.cos(angle), sn=Math.sin(angle);
+      for(let u=-length/2;u<length/2;u+=.25){
+        equipment.push(matrix(x+u*cs,y,z-u*sn,.03,.48,.58,angle));
+        if(u+.23<length/2){
+          const t=u+.125;
+          const v=(Math.cos(17*t)>.22);
+          (v?edge:slabs).push(matrix(x+t*cs,y+.04,z-t*sn,.21,.22,.31,angle));
+        }
+      }
+    }
+    // Weatherproof fan decks with intake rings, recessed rotor blades and safety grilles.
+    const collars=[],wells=[], louvers=[];
+    for(const [x,z,w,rot,top] of [[-10,-10,4.8,.35,-3.55],[12,-9,5,-.41,-2.25],[-1.8,-24.55,3.6,.35,2],[11.8,-29.8,3.8,-.27,-2.24]]){
+      // Drainage curb, conduit loops and an array of heat-exchanger fins.
+      const local=(u,y,v,a,b,c)=>matrix(x+Math.cos(rot)*u+Math.sin(rot)*v,top+y,z-Math.sin(rot)*u+Math.cos(rot)*v,a,b,c,rot);
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++)louvers.push(local(0,.13+j*.078,s*1.83,w*.91,.052,.045));
+        for(let i=-6;i<=6;i++)slabs.push(local(i*w/14,.17,s*1.83,.035,.34,.038));
+      }
+      for(let j=-2;j<=2;j++){
+        for(let f=-5;f<=5;f++){
+          const u=j*w/7+f*w*.008;
+          louvers.push(local(u,.684,.12+1.05*.84,.011,.33,.03));
+          louvers.push(local(j*w/7+w*.051,.684,.12+f*.153,.018,.33,.024));
+        }
+        const a=x+Math.cos(rot)*j*w/7, b=z-Math.sin(rot)*j*w/7, r=w*.039;
+        for(const k of [-1,1]){
+          const ax=a+Math.sin(rot)*(.12+k*.34),az=b+Math.cos(rot)*(.12+k*.34);
+          collars.push(matrix(ax,top+.992,az,r,1,r));
+          wells.push(matrix(ax,top+.972,az,r,.022,r));
+          for(let v=-3;v<=3;v++){
+            const t=v*r*.24;
+            louvers.push(matrix(ax+t,top+1.01,az,.011,.012,2*Math.sqrt(r*r-t*t)));
+          }
+        }
+        for(let n=0;n<5;n++) slabs.push(matrix(a+Math.sin(rot)*1.07,top+.53+.079*n,b+Math.cos(rot)*1.07,w*.087,.026,.025,rot));
+      }
+    }
+    const zinc = new T.MeshBasicMaterial({color:0x586478});
+    addInstanced(city,new T.TorusGeometry(1,.064,5,22).rotateX(Math.PI/2),zinc,
+      collars.map(m=>m.scale(new T.Vector3(1,.2,1))),still);
+    addInstanced(city,new T.CylinderGeometry(1,1,1,22),graphite,wells,still);
+    addInstanced(city,unit,new T.MeshBasicMaterial({color:0x43586a}),louvers,still);
     // Mechanical penthouses, exhaust boxes, cable trays, safety rails and access ladders.
     addInstanced(city, unit, graphite, slabs, still);
     addInstanced(city, unit, new T.MeshBasicMaterial({ color: 0x27344c }), equipment, still);
@@ -419,11 +469,11 @@
     }
     blade(-5.27, -0.85, -21.6, '夜行線', '#ff2a89', 0.69, 3.54);
     blade(-2.94, -1.1, -22.1, '東京電鉄', '#56deff', 0.62, 3.25);
-    blade(8.17, -2, -27.13, '星空酒場', '#ff3f97', 0.77, 4);
+    blade(10.33, -4.4, -27.13, '星空酒場', '#ff3f97', 0.77, 4);
     blade(12.33, -1, -21.4, '未来百貨', '#40dbff', 0.73, 3.64);
     for (const [x, z, y] of [
       [-2, -24.55, 2],
-      [10.4, -29.8, 0.36],
+      [11.8, -29.8, -2.24],
       [-15.9, -21.8, 6.7],
       [14.1, -25.3, 7.1],
     ]) {
@@ -504,7 +554,7 @@
           }
           vec3 toward = normalize(floorPos - cameraPosition);
           float aperture = 1. - smoothstep(2.12,2.36,abs(floorPos.x + toward.x * (floorPos.z+2.1) / max(.001,-toward.z)));
-          outgoingLight = diffuseColor.rgb * .33 + min(outgoingLight, vec3(.14)) * .18 + cityLight * aperture * (.106 + grain*.022) * smoothstep(.2,.8,-toward.z);
+          outgoingLight = diffuseColor.rgb * .33 + min(outgoingLight, vec3(.14)) * .18 + cityLight * aperture * (.155 + grain*.032) * smoothstep(.2,.8,-toward.z);
           // Broad reflections of the table lamp and paper globe on satin floorboards.
           vec2 reflected = vec2(toward.x,-toward.y)/max(.001,-toward.z);
           vec2 deskRay = (vec2(-1.08,1.49)-floorPos.xy)/max(.001, floorPos.z+1.24);
@@ -512,7 +562,15 @@
           vec2 dLamp=(reflected-deskRay)*vec2(9.,2.2);
           vec2 dGlobe=(reflected-globeRay)*vec2(8.,1.8);
           float glint=exp(-dot(dLamp,dLamp))+exp(-dot(dGlobe,dGlobe));
-          outgoingLight += vec3(.18,.075,.022)*glint*(1.+.18*grain);
+          outgoingLight += vec3(.26,.108,.036)*glint*(1.+.18*grain);
+          // The rough varnish stretches neon highlights along the grain.
+          vec2 R = vec2(toward.x, -toward.y) / max(.01,-toward.z);
+          float spread = R.x+.013*grain;
+          float rose = exp(-abs(spread+.30)*20.) + .54*exp(-abs(spread-.53)*30.);
+          float blue = exp(-abs(spread-.29)*37.)+.64*exp(-abs(spread+.06)*53.);
+          float warm = exp(-abs(spread-.127)*36.)+.35*exp(-abs(spread+.13)*24.);
+          outgoingLight += (vec3(.28,.027,.094)*rose + vec3(.023,.133,.24)*blue + vec3(.21,.099,.037)*warm)
+            * aperture * (.68+.32*grain) * smoothstep(.45,.89,-toward.z) * exp(-max(floorPos.z+2.,0.)*.78);
           outgoingLight *= .52 + .48*smoothstep(0.,.024,board);
           outgoingLight += vec3(.009,.005,.002) * smoothstep(.97,1.,board);
           #include <opaque_fragment>`,
@@ -568,7 +626,7 @@
     });
     const patch = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const shadows = [
-      [1.47, -1.73, 0.73, 0.69],
+      [1.31, -1.73, 0.73, 0.69],
       [1.43, -1.12, 0.75, 0.53],
       [1.88, -0.94, 0.72, 0.58],
       [-1.28, -0.83, 1.92, 2.55],
@@ -652,7 +710,12 @@
       g.ellipse(x, y, r, r * 1.38, 0, 0, 2 * Math.PI);
       g.fill();
       g.fillStyle = 'rgba(182,223,255,.76)';
-      g.fillRect(x - 0.55 * r, y + 0.36 * r, r * 1.05, 0.88 * r);
+      g.beginPath();
+      g.ellipse(x-.07*r,y+.72*r,.65*r,.36*r,-.29,0,Math.PI*2);
+      g.fill();
+      g.strokeStyle='rgba(185,218,254,.26)';
+      g.lineWidth=.68;
+      g.beginPath();g.arc(x,y-r*.33,r*.86,3.42,5.61);g.stroke();
       if (r > 2.75) {
         const length = rand() * 94;
         const grad = g.createLinearGradient(x, y - length, x, y);
@@ -669,10 +732,11 @@
     }
     const beadTex = new T.CanvasTexture(beads);
     beadTex.colorSpace = T.SRGBColorSpace;
+    ctx.beadTex=beadTex;
     const paneRain = addSolid(
       shell,
       new T.PlaneGeometry(4.6, 3.16),
-      new T.MeshBasicMaterial({ map: beadTex, transparent: true, opacity: 0.8, depthWrite: false }),
+      new T.MeshBasicMaterial({ map: beadTex, transparent: true, opacity: 0.58, depthWrite: false }),
       0,
       1.57,
       -2.091,

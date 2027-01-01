@@ -333,6 +333,16 @@
     }
     addDetail(consoleRoot, mergeGeos(darkDetailParts), darkDetailMat, false);
 
+    // Split shell at the port line, countersunk fittings and a knurled dial.
+    const hardware=[makeMatrix(0,24,87.1,0,0,0,231,1.3,1)];
+    for(const side of [-1,1]){
+      hardware.push(makeMatrix(122.9*side,24,0,0,0,0,1,1.3,162));
+      for(let i=0;i<11;i++) hardware.push(makeMatrix(side*116,43,-57+i*11,0,0,0,14,3,4));
+    }
+    ctx.addInstanced(consoleRoot,unitBox,darkDetailMat,hardware,{cast:false});
+    const knobs=[makeMatrix(65,34,89,Math.PI/2,0,0,8.2,7,8.2)];
+    for(const x of [-107,107])for(const h of [9,41])knobs.push(makeMatrix(x,h,87.5,Math.PI/2,0,0,2,1,2));
+    ctx.addInstanced(consoleRoot,new T.CylinderGeometry(1,1,1,20),goldPinMat,knobs,{cast:false});
     // 2.6 Long cyan power strip + single crimson status lamp (2 DrawCalls)
     const powerBar = addDetail(consoleRoot, new T.BoxGeometry(100, 5.5, 3.2), powerCyanMat, false);
     powerBar.position.set(-50, 35, 87.8);
@@ -415,29 +425,78 @@
     }
     ctx.addInstanced(rackGrp, unitBox, consoleMat, sockets, { interact: 'console', pick: true });
 
-    // Fluted speaker cabinets, brass rings and recessed drivers.
-    const cases = [], rings = [], cones = [], books = [], bindings = [];
-    for (const z of [-.53, .53]) {
-      cases.push(makeMatrix(-.015, 1.074, z, 0, 0, 0, .29, .35, .20));
-      for (const [y,r] of [[1.014,.075],[1.17,.035]]) {
-        rings.push(makeMatrix(.136, y, z, 0, Math.PI/2, 0, r, r, r));
-        cones.push(makeMatrix(.137, y, z, 0, Math.PI/2, 0, r, r, r));
-      }
+    // The embedded monitor GLB has one untransformed mesh. Its float attributes
+    // are tightly packed, with uint16 indices and baked cavity shading in COLOR_0.
+    const bytes = Uint8Array.from(atob(window.RoomMonitorGLB), ch => ch.charCodeAt(0));
+    const jsonSize = new DataView(bytes.buffer).getUint32(12, true);
+    const model = JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+jsonSize)));
+    const read = index => {
+      const accessor=model.accessors[index], view=model.bufferViews[accessor.bufferView];
+      const data = accessor.componentType===5123 ? Uint16Array : Float32Array;
+      const width = accessor.type==='VEC3' ? 3 : 1;
+      return new T.BufferAttribute(new data(bytes.buffer,28+jsonSize+view.byteOffset,accessor.count*width),width);
+    };
+    const centres=[-.535,.535];
+    const front=centres.map(z=>makeMatrix(.135,1.074,z,0,Math.PI/2,0,1,1,1));
+    const cabinet=roundedBoxGeo(.286,.347,.194,.014,.005);
+    const wood=new T.MeshStandardMaterial({map:ctx.walnut, roughness:.46,color:0x8a7666});
+    ctx.addInstanced(rackGrp,cabinet,wood,centres.map(z=>makeMatrix(-.015,1.074,z,0,0,0,1,1,1)),{interact:'console',pick:true});
+    ctx.addInstanced(rackGrp,roundedBoxGeo(.009,.341,.188,.004,.001),consoleMat,
+      centres.map(z=>makeMatrix(.13,1.074,z,0,0,0,1,1,1)),{cast:false});
+    for(const prim of model.meshes[0].primitives){
+      const geo=new T.BufferGeometry();
+      geo.setIndex(read(prim.indices));
+      geo.setAttribute('position',read(prim.attributes.POSITION));
+      geo.setAttribute('normal',read(prim.attributes.NORMAL));
+      geo.setAttribute('color',read(prim.attributes.COLOR_0));
+      const {metallicFactor,roughnessFactor}=model.materials[prim.material].pbrMetallicRoughness;
+      const finish=new T.MeshStandardMaterial({metalness:metallicFactor,roughness:roughnessFactor,vertexColors:true,side:T.DoubleSide});
+      ctx.addInstanced(rackGrp,geo,finish,front,{cast:false});
     }
-    ctx.addInstanced(rackGrp, unitBox, consoleMat, cases, { interact: 'console', pick: true });
-    ctx.addInstanced(rackGrp, new T.TorusGeometry(1,.037,6,36), goldPinMat, rings, { cast:false });
-    ctx.addInstanced(rackGrp, new T.SphereGeometry(1,24,12), ventMat,
-      cones.map(m => m.scale(new T.Vector3(.94,.94,.14))), { cast:false });
-    for (let i = 0; i < 32; i++) {
-      const z = -.59 + i*.038;
-      const h = .26 + Math.sin(i*5.1)*.032;
-      books.push(makeMatrix(.045, .403 + h/2, z, 0,0,0,.28,h,.035));
-      bindings.push(makeMatrix(.186, .415 + h*.7, z, 0,0,0,.002,.009,.033));
+    const weave=document.createElement('canvas');weave.width=weave.height=16;
+    const meshInk=weave.getContext('2d');
+    meshInk.fillStyle='#141217';
+    meshInk.fillRect(0,0,16,3);meshInk.fillRect(0,0,3,16);
+    const grilleMap=new T.CanvasTexture(weave);
+    grilleMap.wrapS=grilleMap.wrapT=T.RepeatWrapping;
+    grilleMap.repeat.set(30,30);
+    grilleMap.colorSpace=T.SRGBColorSpace;
+    const grilleGeo=new T.CircleGeometry(.059,40);
+    grilleGeo.translate(0,-.041,.013);
+    ctx.addInstanced(rackGrp,grilleGeo,new T.MeshBasicMaterial({map:grilleMap,transparent:true,depthWrite:false}),front,{cast:false});
+    // Printed cloth jackets and paper blocks share a single spine atlas.
+    const atlas=document.createElement('canvas');
+    atlas.width=2048;atlas.height=512;
+    const print=atlas.getContext('2d');
+    const books=[],pages=[],covers=[],spines=[];
+    const inks=['#223344','#6a372b','#bd9e73','#151f25','#672d25','#343735','#51423b'];
+    const titles=['SHIBUYA','都市の夜','TYPE','光と影','ARCHIVE','TOKYO','音楽','深夜便'];
+    for(let i=0;i<32;i++){
+      const z=-.59+i*.038,h=.252+Math.sin(i*3.9)*.03, x=.173+.011*Math.sin(i*1.6);
+      const tone=inks[(i*3+Math.floor(i/3))%7];
+      pages.push(makeMatrix(x-.143,.403+h*.5,z,0,0,0,.267,h-.012,.027));
+      for(const side of [-1,1])covers.push(makeMatrix(x-.14,.403+h*.5,z+side*.015,0,0,0,.28,h,.003));
+      books.push(new T.Color(tone));
+      const face=new T.PlaneGeometry(.034,h);
+      const u=face.attributes.uv;
+      for(let j=0;j<4;j++)u.setX(j,(i+.01+.98*u.getX(j))/32);
+      spines.push({geo:face,matrix:makeMatrix(x,.403+h/2,z,0,Math.PI/2,0,1,1,1)});
+      print.save();print.translate(i*64,0);
+      print.fillStyle=tone;print.fillRect(0,0,64,512);
+      print.fillStyle=tone==='#bd9e73'?'#412716':'#d7c3a1';
+      print.fillRect(4,20,56,3);print.fillRect(4,456,56,3);
+      print.font='bold 21px serif';print.textAlign='center';
+      print.fillText(String(i+1).padStart(2,'0'),32,488);
+      print.translate(32,236);print.rotate(-Math.PI/2);
+      print.font='bold 24px serif';print.fillText(titles[i%8],0,8);
+      print.restore();
     }
-    const vinyl = ctx.addInstanced(rackGrp, unitBox, new T.MeshStandardMaterial({roughness:.71}), books, {cast:false});
-    const inks = [0x26334b, 0xb47753, 0xdebf8c, 0x192631, 0x9c3b28, 0x314241, 0x52455b];
-    books.forEach((_,i) => vinyl.setColorAt(i, new T.Color(inks[(i*i+3*i)%inks.length])));
-    ctx.addInstanced(rackGrp, unitBox, goldPinMat, bindings, {cast:false});
+    const jackets=ctx.addInstanced(rackGrp,unitBox,new T.MeshStandardMaterial({roughness:.74}),covers,{cast:false});
+    covers.forEach((_,i)=>jackets.setColorAt(i,books[i>>1]));
+    ctx.addInstanced(rackGrp,unitBox,new T.MeshStandardMaterial({color:0xbda785,roughness:.93}),pages,{cast:false});
+    const atlasTex=new T.CanvasTexture(atlas);
+    atlasTex.colorSpace=T.SRGBColorSpace;atlasTex.anisotropy=4;
+    addDetail(rackGrp,mergeGeos(spines),new T.MeshStandardMaterial({map:atlasTex,roughness:.67}),false);
     addDetail(rackGrp, roundedBoxGeo(.44,.045,1.35,.008,.003), shelfMat, false).position.y = .38;
 
     // 4.1 Stepped, beveled cartridge shells (6 Instanced, 1 DrawCall)

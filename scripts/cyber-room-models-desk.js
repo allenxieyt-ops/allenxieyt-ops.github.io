@@ -251,12 +251,26 @@
     ctx.scene.add(deskGrp);
 
     // 1.1 Walnut worktop (2.18 × 0.048 × 0.80, top y = 0.764)
+    // Baked ambient occlusion on the slab, in the same local coordinates as its props.
+    const bake=document.createElement('canvas');bake.width=1024;bake.height=512;
+    const g=bake.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1024,512);
+    g.scale(1024,512);
+    for(const [x,z,w,d] of [[-.06,-1.69,.29,.16],[-.755,-1.445,.18,.12],[.88,-1.48,.18,.18],[.62,-1.52,.16,.16],[-.53,-1.18,.07,.07],[-.756,-1.101,.22,.15],[-.014,-1.165,.77,.36],[.4,-1.36,.15,.06],[.8,-1.08,.31,.16]]){
+      const u=.5+(x+.05)/2.2, v=.5+(z+1.35)*.92-.024;
+      g.fillStyle='#523e31';
+      g.shadowColor='rgba(27,17,11,.83)';
+      for(const softness of [6,22]) {
+        g.shadowBlur=softness;
+        g.fillRect(u-w/4.4,v-d*.46,w/2.2,d*.92);
+      }
+    }
+    const bakedAO = new T.CanvasTexture(bake);
     const desktopGeo = roundedBoxGeo(2.18, 0.048, 0.80, 0.022, 0.007);
     // Planar grain across the slab, with the bevel wrapping into the edge.
     const pos = desktopGeo.attributes.position;
     const uv = desktopGeo.attributes.uv;
     for (let i=0;i<pos.count;i++) uv.setXY(i, .5+pos.getX(i)/2.2, .5-pos.getZ(i)*.92+pos.getY(i));
-    ctx.addSolid(deskGrp, desktopGeo, new T.MeshStandardMaterial({ map: ctx.walnut, color: 0xffe1bd, roughness: .57, bumpMap: ctx.walnut, bumpScale: .0012 }), -0.05, 0.74, -1.35, {
+    ctx.addSolid(deskGrp, desktopGeo, new T.MeshStandardMaterial({ map: ctx.walnut, aoMap:bakedAO, aoMapIntensity:.75, color: 0xffe1bd, roughness: .48, bumpMap: ctx.walnut, bumpScale: .0012 }), -0.05, 0.74, -1.35, {
       pick: true, interact: 'terminal', cast: true, receive: true,
     });
 
@@ -292,6 +306,13 @@
     pushSteel(-0.749, 1.075, -1.452, 0.045, 0.045, 0.06, 0, 0.36, 0);
     ctx.addInstanced(deskGrp, unitBox, darkSteel, steelMats, { pick: false, cast: false });
 
+    const brass = ctx.materials.get('gold-pin');
+    const lips=[makeMatrix(-.05,.728,-.949,0,0,0,2.14,.002,.002)];
+    for(const x of legX)for(const z of [-1.65,-1.05]){
+      lips.push(makeMatrix(x,.066,z,0,0,0,.049,.012,.049));
+      lips.push(makeMatrix(x,.688,z,0,0,0,.052,.008,.052));
+    }
+    ctx.addInstanced(deskGrp,unitBox,brass,lips,{cast:false});
     // 1.3 Two braided TubeGeometry cable bundles draped down the rear wall (merged → 1 DrawCall)
     const wallCablePaths = [
       {
@@ -338,6 +359,20 @@
     const scopePlane = addDetail(scopeGrp, new T.PlaneGeometry(0.31, 0.34), scopeMat, false);
     scopePlane.position.set(0, 0.025, 0.0205);
 
+    // Monitor lower bezel with a flush control wheel, status lens and cooling slots.
+    const bezel=[makeMatrix(-.06,.855,-1.536,0,0,0,.93,.01,.003)];
+    for(let i=0;i<40;i++)bezel.push(makeMatrix(-.43+i*.018,1.334,-1.561,0,0,0,.011,.002,.019));
+    for(let i=0;i<4;i++)bezel.push(makeMatrix(.287+i*.022,.844,-1.551,0,0,0,.014,.004,.009));
+    ctx.addInstanced(deskGrp,unitBox,darkSteel,bezel,{pick:false,cast:false});
+    addDetail(deskGrp,new T.BoxGeometry(.008,.002,.002),cyanEmissive,false).position.set(.392,.855,-1.533);
+    // Recessed under-desk drawer with routed handle and brass hardware.
+    const drawerShell = roundedBoxGeo(.47,.098,.60,.012,.004);
+    const veneer=new T.MeshStandardMaterial({color:0x774333,map:ctx.walnut,roughness:.52});
+    addDetail(deskGrp,drawerShell,veneer,true).position.set(-.707,.664,-1.304);
+    const drawerTrim=[];
+    for(const x of [-.78,-.64])drawerTrim.push(makeMatrix(x,.668,-.994,0,0,0,.012,.014,.023));
+    drawerTrim.push(makeMatrix(-.71,.668,-.979,0,0,0,.159,.012,.009));
+    ctx.addInstanced(deskGrp,unitBox,brass,drawerTrim,{cast:false});
     // 1.6 Pull the chair off axis, leaving the keyboard in reach.
     const chairGrp = new T.Group();
     chairGrp.position.set(-.19, 0, -.56);
@@ -545,6 +580,17 @@
     const springCurve = new T.CatmullRomCurve3(springPts, false, 'centripetal');
     addDetail(deskGrp, new T.TubeGeometry(springCurve, 150, 0.0026, 5, false), springSteelMat, false);
 
+    // Double-sided hinge bosses lock the two arm pairs to the shade.
+    const pivots=[];
+    for(const p of [P0,P1,P2]){
+      for(const sign of [-1,1]){
+        pivots.push(makeMatrix(p.x,p.y,p.z+.021*sign,Math.PI/2,0,0,.014,.008,.014));
+      }
+    }
+    ctx.addInstanced(deskGrp,new T.CylinderGeometry(1,1,1,16),brass,pivots,{cast:false});
+    const cord = new T.CatmullRomCurve3([P2,new T.Vector3(.45,1.419,-1.41),P1,
+      new T.Vector3(.87,1.02,-1.48),P0,new T.Vector3(.94,.779,-1.58),new T.Vector3(.96,.776,-1.75),new T.Vector3(.96,.66,-1.79)]);
+    addDetail(deskGrp,new T.TubeGeometry(cord,56,.003,5),cableBraidMat,false);
     // Warm amber diffuser strip under the lamp head
     const stripGeo = new T.CylinderGeometry(.121,.121,.008,36);
     stripGeo.applyMatrix4(headM.clone().multiply(new T.Matrix4().makeTranslation(0, -0.056, 0)));

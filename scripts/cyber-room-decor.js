@@ -1018,7 +1018,7 @@
       clearcoat: 0.55, clearcoatRoughness: 0.28, envMapIntensity: 0.9,
     }));
     const leafMat = P('decor-foliage', () => new T.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.40, metalness: 0.02, side: T.DoubleSide, envMapIntensity: 0.7,
+      vertexColors: true, roughness: 0.61, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.46,
     }));
     const matteMat = P('decor-matte-vc', () => new T.MeshStandardMaterial({
       vertexColors: true, roughness: 0.87, metalness: 0.02, envMapIntensity: 0.45,
@@ -1269,7 +1269,7 @@
         const s = Math.sin(Math.PI * Math.pow(v, 0.86));
         return W * Math.pow(Math.max(0, s), 0.62);
       }
-      function midY(v) { return L * (0.095 * Math.sin(Math.PI * v) - 0.062 * v * v); }
+      function midY(v) { return L * (0.15 * Math.sin(Math.PI * v) - 0.18 * v * v); }
       function surfY(v, u) {
         const au = Math.min(1.25, Math.abs(u));
         const vc = clamp(v, 0, 1);
@@ -1353,7 +1353,7 @@
       if (split) {
         const centers = [0.15, 0.31, 0.47, 0.63, 0.79];
         const uStart = 0.105;
-        const delta = 0.079;
+        const delta = 0.082;
         for (let side = -1; side <= 1; side += 2) {
           for (let k = 0; k < centers.length; k++) {
             const vc = centers[k];
@@ -1369,7 +1369,7 @@
               const s = b * 2 - 1;
               const u = uStart + a * (1 - uStart);
               const t = (u - uStart) / (1 - uStart);
-              const vRaw = vc + 0.007 * t + s * delta * (1 - 0.33 * t);
+              const vRaw = vc + (.035+.026*Math.sin(seed+k))*t + s * delta * (1 - .75 * Math.pow(t,4));
               const v = clamp(vRaw, 0.02, 0.986);
               const su = side * u;
               const edge = Math.pow(Math.abs(s), 5);
@@ -1519,7 +1519,7 @@
     // 1. MONSTERA DELICIOSA IN STRIPED BEIGE STONEWARE POT
     //    world anchor (1.84, 0, -1.73), finished height 1.55, canopy Ø 0.73
     // ══════════════════════════════════════════════════════════════════════
-    const PLANT_X = 1.47, PLANT_Z = -1.73;
+    const PLANT_X = 1.31, PLANT_Z = -1.73;
 
     // saucer
     addLathe(potBucket, [
@@ -1557,9 +1557,9 @@
 
     const MONSTERA = [
       // ax, ay, az, yaw(deg), tilt, roll, length, palette, splits, lobes
-      { ax: 0.070, ay: 1.515, az: -0.050, yaw: -35, tilt: 0.160, roll: 0.05, L: 0.420, pal: PAL_MATURE_A, split: true },
-      { ax: 0.100, ay: 1.370, az: 0.020, yaw: -138, tilt: -0.100, roll: -0.04, L: 0.400, pal: PAL_MATURE_B, split: true },
-      { ax: -0.100, ay: 1.310, az: 0.030, yaw: 148, tilt: -0.040, roll: 0.03, L: 0.410, pal: PAL_MATURE_A, split: true },
+      { ax: 0.070, ay: 1.55, az: -0.050, yaw: -26, tilt: 0.160, roll: 0.05, L: 0.420, pal: PAL_MATURE_A, split: true },
+      { ax: 0.100, ay: 1.42, az: 0.020, yaw: 43, tilt: -0.100, roll: -0.04, L: 0.400, pal: PAL_MATURE_B, split: true },
+      { ax: -0.100, ay: 1.31, az: 0.030, yaw: -66, tilt: -0.040, roll: 0.03, L: 0.410, pal: PAL_MATURE_A, split: true },
       { ax: -0.030, ay: 1.170, az: 0.040, yaw: 88, tilt: 0.270, roll: -0.05, L: 0.420, pal: PAL_MATURE_B, split: true },
       { ax: -0.070, ay: 1.090, az: -0.040, yaw: 22, tilt: 0.360, roll: 0.04, L: 0.360, pal: PAL_MATURE_A, split: true },
       { ax: 0.060, ay: 1.060, az: -0.080, yaw: -18, tilt: 0.400, roll: -0.03, L: 0.390, pal: PAL_MATURE_B, split: true },
@@ -1598,14 +1598,15 @@
 
       const geo = makeLeafGeometry({
         length: sp.L,
-        width: sp.L * (sp.split ? 0.64 : 0.50),
+        width: sp.L * (sp.split ? 0.56 : 0.46),
         palette: sp.pal,
         split: sp.split,
         seed: 11 + i * 7,
         cup: sp.split ? 0.145 : 0.10,
         ruffle: sp.split ? 0.012 : 0.008,
       });
-      const lm = leafMatrix(sp.ax, sp.ay, sp.az, yawR, sp.tilt, sp.roll);
+      const tilt = [.91,.66,.85,1.19,.96,.56,1.07,.84,.65,.94,.81,.65,1.05];
+      const lm = leafMatrix(sp.ax, sp.ay, sp.az, yawR, tilt[i%tilt.length], sp.roll + Math.sin(i*3.9)*.36);
       leafLocal.append(geo, lm, null, { useVertexColors: true });
       geo.dispose();
     }
@@ -1625,8 +1626,8 @@
         const r = Math.sqrt(x * x + z * z);
         if (r > maxR) maxR = r;
       }
-      const sy = (1.55 - LEAF_BASE_Y) / Math.max(0.1, maxY - LEAF_BASE_Y);
-      const sxz = 0.365 / Math.max(0.05, maxR);
+      const sy = (1.48 - LEAF_BASE_Y) / Math.max(0.1, maxY - LEAF_BASE_Y);
+      const sxz = 0.354 / Math.max(0.05, maxR);
       const plantM = new T.Matrix4().makeTranslation(PLANT_X, LEAF_BASE_Y, PLANT_Z)
         .multiply(new T.Matrix4().makeScale(sxz, sy, sxz))
         .multiply(new T.Matrix4().makeTranslation(0, -LEAF_BASE_Y, 0));
