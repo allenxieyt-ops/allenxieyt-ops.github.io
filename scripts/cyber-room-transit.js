@@ -1,1815 +1,826 @@
-/**
- * Future Tokyo Transit — Elevated Shinkansen + Rain-Slick Curved Interchange (Three.js r188)
- * Classic zero-build IIFE (100% file:// compatible).
- * Registers window.CyberRoomParts.transit = buildTransit.
- *
- * Design contract:
- *   - World Y up. Door camera (0, 1.4, 1.7) looks toward -Z, balcony camera (0, 1.55, -3.5) orbits.
- *   - Train: 5 cars, 3.9 m pitch, height 0.68, centre y = -1.35, z = -17.5, driven by ctx.state.trainX * 4.
- *   - Interchange: wet black elevated expressway arcing from (6, -5, -14) to (-7, -5, -31),
- *     dense animated red/white traffic, dynamic wet-road reflection overlay.
- *   - Budget: 11 draw calls for this module, zero lights, zero shadow casters/receivers, no imports/exports.
- */
+/* Room 07 · curved elevated rail, five-car commuter train, street traffic and pedestrians. */
 (function () {
   'use strict';
 
-  const T = window.THREE;
-  if (!T) return;
-
   function buildTransit(ctx) {
-    const scene = ctx && ctx.scene;
-    if (!scene) return null;
+    var T = ctx.T, scene = ctx.scene, state = ctx.state || {};
+    var L = window.CyberRoomLayout;
+    if (!L || !T) return { name: 'transit' };
+    var PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs;
+    var root = new T.Group();
+    root.name = 'neo-tokyo-transit';
+    root.position.set(0, L.yBase, L.zBase);
+    root.scale.setScalar(L.k);
+    scene.add(root);
 
-    const state = ctx.state || {};
-    const renderer = ctx.renderer || null;
-    const isCompact = !!ctx.isCompact;
-    const maxAniso = Math.min(8, renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy
-      ? renderer.capabilities.getMaxAnisotropy()
-      : 4);
-
-
-    const ZERO2 = [0, 0];
-    const clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
-    function smoothstep(a, b, x) {
-      const t = clamp((x - a) / (b - a), 0, 1);
-      return t * t * (3 - 2 * t);
-    }
-    function sgn(v) { return v < 0 ? -1 : 1; }
-    function makeRand(seed) {
-      let s = seed >>> 0;
+    // ------------------------------------------------------------ RNG
+    function mulberry(seed) {
+      var a = seed >>> 0;
       return function () {
-        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-        return s / 4294967296;
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
-    function makeTexture(canvas, opts) {
-      const o = opts || {};
-      const tex = new T.CanvasTexture(canvas);
-      tex.colorSpace = T.SRGBColorSpace;
-      tex.anisotropy = Math.min(o.aniso || 4, maxAniso);
-      if (o.repeat) {
-        tex.wrapS = T.RepeatWrapping;
-        tex.wrapT = T.RepeatWrapping;
-      }
-      tex.needsUpdate = true;
-      return tex;
-    }
+    function rr(r, a, b) { return a + (b - a) * r(); }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Merged buffer builder (positions + optional uv + optional HDR colors)
-    // ─────────────────────────────────────────────────────────────────────
-    function Builder(useUV, useColor) {
-      this.pos = [];
-      this.uv = useUV ? [] : null;
-      this.col = useColor ? [] : null;
+    // ------------------------------------------------------- Batch helper
+    function Batch(useUV, useColor) {
+      this.p = []; this.u = []; this.c = [];
+      this.useUV = useUV !== false; this.useColor = useColor !== false;
     }
-    Builder.prototype.vert = function (p, u, v, c) {
-      this.pos.push(p[0], p[1], p[2]);
-      if (this.uv) this.uv.push(u || 0, v || 0);
-      if (this.col) this.col.push(c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1);
+    Batch.prototype.tri = function (a, b, c, ua, ub, uc, col) {
+      this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      if (this.useUV) {
+        var u0 = ua || [0, 0], u1 = ub || u0, u2 = uc || u0;
+        this.u.push(u0[0], u0[1], u1[0], u1[1], u2[0], u2[1]);
+      }
+      if (this.useColor) {
+        if (Array.isArray(col[0])) this.c.push(col[0][0], col[0][1], col[0][2], col[1][0], col[1][1], col[1][2], col[2][0], col[2][1], col[2][2]);
+        else for (var i = 0; i < 3; i++) this.c.push(col[0], col[1], col[2]);
+      }
     };
-    Builder.prototype.tri = function (p0, p1, p2, u0, v0, u1, v1, u2, v2, c0, c1, c2) {
-      this.vert(p0, u0, v0, c0);
-      this.vert(p1, u1, v1, c1);
-      this.vert(p2, u2, v2, c2);
+    Batch.prototype.quad = function (a, b, c, d, ua, ub, uc, ud, col) {
+      if (Array.isArray(col[0])) {
+        this.tri(a, b, c, ua, ub, uc, [col[0], col[1], col[2]]);
+        this.tri(a, c, d, ua, uc, ud, [col[0], col[2], col[3]]);
+      } else {
+        this.tri(a, b, c, ua, ub, uc, col);
+        this.tri(a, c, d, ua, uc, ud, col);
+      }
     };
-    Builder.prototype.quad = function (p0, p1, p2, p3, uv0, uv1, uv2, uv3, c0, c1, c2, c3) {
-      const a = uv0 || ZERO2, b = uv1 || ZERO2, c = uv2 || ZERO2, d = uv3 || ZERO2;
-      this.tri(p0, p1, p2, a[0], a[1], b[0], b[1], c[0], c[1], c0, c1, c2);
-      this.tri(p0, p2, p3, a[0], a[1], c[0], c[1], d[0], d[1], c0, c2, c3);
-    };
-    Builder.prototype.geometry = function () {
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
-      if (this.uv) g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
-      if (this.col) g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
+    Batch.prototype.geometry = function () {
+      var g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
+      if (this.useUV) g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2));
+      if (this.useColor) g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
       g.computeBoundingSphere();
       return g;
     };
+    function mulC(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
 
-    function addOrientedBox(b, center, ax, ay, az, hx, hy, hz, cTop, cSideTop, cSideBot, cBottom, tile) {
-      const cx = center[0], cy = center[1], cz = center[2];
-      function P(sx, sy, sz) {
-        return [
-          cx + ax[0] * sx * hx + ay[0] * sy * hy + az[0] * sz * hz,
-          cy + ax[1] * sx * hx + ay[1] * sy * hy + az[1] * sz * hz,
-          cz + ax[2] * sx * hx + ay[2] * sy * hy + az[2] * sz * hz,
-        ];
-      }
-      const inv = tile ? 1 / tile : 0;
-      function UV(a, c) { return inv ? [a * inv, c * inv] : ZERO2; }
-      // +Y / -Y
-      b.quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1),
-        UV(-hx, -hz), UV(-hx, hz), UV(hx, hz), UV(hx, -hz), cTop, cTop, cTop, cTop);
-      b.quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1),
-        UV(-hx, -hz), UV(hx, -hz), UV(hx, hz), UV(-hx, hz), cBottom, cBottom, cBottom, cBottom);
-      // +X / -X
-      b.quad(P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), P(1, -1, -1),
-        UV(-hz, hy), UV(hz, hy), UV(hz, -hy), UV(-hz, -hy), cSideTop, cSideTop, cSideBot, cSideBot);
-      b.quad(P(-1, 1, -1), P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1),
-        UV(-hz, hy), UV(-hz, -hy), UV(hz, -hy), UV(hz, hy), cSideTop, cSideBot, cSideBot, cSideTop);
-      // +Z / -Z
-      b.quad(P(1, 1, 1), P(-1, 1, 1), P(-1, -1, 1), P(1, -1, 1),
-        UV(hx, hy), UV(-hx, hy), UV(-hx, -hy), UV(hx, -hy), cSideTop, cSideTop, cSideBot, cSideBot);
-      b.quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1),
-        UV(hx, -hy), UV(-hx, -hy), UV(-hx, hy), UV(hx, hy), cSideBot, cSideBot, cSideTop, cSideTop);
+    function boxN(B, x0, x1, y0, y1, z0, z1, col, topCol) {
+      var top = topCol || mulC(col, 1.08);
+      B.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], null, null, null, null, mulC(col, 0.94));
+      B.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], null, null, null, null, mulC(col, 0.86));
+      B.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], null, null, null, null, col);
+      B.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], null, null, null, null, mulC(col, 0.68));
+      B.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], null, null, null, null, top);
+      B.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], null, null, null, null, mulC(col, 0.5));
     }
-
-    const AX_X = [1, 0, 0], AX_Y = [0, 1, 0], AX_Z = [0, 0, 1];
-    function addBox(b, cx, cy, cz, sx, sy, sz, cTop, cSideTop, cSideBot, cBottom, tile) {
-      addOrientedBox(b, [cx, cy, cz], AX_X, AX_Y, AX_Z, sx * 0.5, sy * 0.5, sz * 0.5,
-        cTop, cSideTop, cSideBot, cBottom, tile);
+    function boxT(B, x0, x1, y0, y1, z0, z1, col, tile, topCol) {
+      var top = topCol || mulC(col, 1.08);
+      var U = tile || 4;
+      function uv(u, v) { return [u / U, v / U]; }
+      B.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], uv(0, 0), uv(x1 - x0, 0), uv(x1 - x0, y1 - y0), uv(0, y1 - y0), mulC(col, 0.94));
+      B.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], uv(0, 0), uv(x1 - x0, 0), uv(x1 - x0, y1 - y0), uv(0, y1 - y0), mulC(col, 0.86));
+      B.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], uv(0, 0), uv(z1 - z0, 0), uv(z1 - z0, y1 - y0), uv(0, y1 - y0), col);
+      B.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], uv(0, 0), uv(z1 - z0, 0), uv(z1 - z0, y1 - y0), uv(0, y1 - y0), mulC(col, 0.68));
+      B.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], uv(0, 0), uv(x1 - x0, 0), uv(x1 - x0, z1 - z0), uv(0, z1 - z0), top);
     }
-
-    function addBar(b, p0, p1, r, c, tile) {
-      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
-      const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (len < 1e-6) return;
-      const ax = [dx / len, dy / len, dz / len];
-      const ref = Math.abs(ax[1]) > 0.92 ? AX_X : AX_Y;
-      let az = [
-        ax[1] * ref[2] - ax[2] * ref[1],
-        ax[2] * ref[0] - ax[0] * ref[2],
-        ax[0] * ref[1] - ax[1] * ref[0],
-      ];
-      const zl = Math.sqrt(az[0] * az[0] + az[1] * az[1] + az[2] * az[2]) || 1;
-      az = [az[0] / zl, az[1] / zl, az[2] / zl];
-      const ay = [
-        az[1] * ax[2] - az[2] * ax[1],
-        az[2] * ax[0] - az[0] * ax[2],
-        az[0] * ax[1] - az[1] * ax[0],
-      ];
-      const center = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5];
-      addOrientedBox(b, center, ax, ay, az, len * 0.5, r, r, c, c, c, c, tile || 0);
+    function boxRot(B, cx, cy, cz, ry, w, h, d, col, topCol) {
+      var c = cos(ry), s = sin(ry);
+      function pt(lx, ly, lz) { return [cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c]; }
+      var hx = w / 2, hy = h / 2, hz = d / 2;
+      var p000 = pt(-hx, -hy, -hz), p100 = pt(hx, -hy, -hz), p010 = pt(-hx, hy, -hz), p110 = pt(hx, hy, -hz);
+      var p001 = pt(-hx, -hy, hz), p101 = pt(hx, -hy, hz), p011 = pt(-hx, hy, hz), p111 = pt(hx, hy, hz);
+      B.quad(p001, p101, p111, p011, null, null, null, null, mulC(col, 0.94));
+      B.quad(p100, p000, p010, p110, null, null, null, null, mulC(col, 0.86));
+      B.quad(p101, p100, p110, p111, null, null, null, null, col);
+      B.quad(p000, p001, p011, p010, null, null, null, null, mulC(col, 0.68));
+      B.quad(p011, p111, p110, p010, null, null, null, null, topCol || mulC(col, 1.08));
     }
-
-    function addCylinderY(b, cx, cz, topY, botY, radius, segs, cTop, cTopSide, cBotSide, cCap, tile) {
-      const ringTop = [], ringBot = [];
-      for (let j = 0; j < segs; j++) {
-        const ang = (j / segs) * Math.PI * 2;
-        const x = cx + Math.cos(ang) * radius;
-        const z = cz + Math.sin(ang) * radius;
-        ringTop.push([x, topY, z]);
-        ringBot.push([x, botY, z]);
-      }
-      const inv = tile ? 1 / tile : 0;
-      for (let j = 0; j < segs; j++) {
-        const k = (j + 1) % segs;
-        const uvA = inv ? [j * radius * 1.4 * inv, topY * inv] : ZERO2;
-        const uvB = inv ? [(j + 1) * radius * 1.4 * inv, topY * inv] : ZERO2;
-        const uvC = inv ? [(j + 1) * radius * 1.4 * inv, botY * inv] : ZERO2;
-        const uvD = inv ? [j * radius * 1.4 * inv, botY * inv] : ZERO2;
-        b.quad(ringTop[j], ringTop[k], ringBot[k], ringBot[j], uvA, uvB, uvC, uvD,
-          cTopSide, cTopSide, cBotSide, cBotSide);
-      }
-      const topC = [cx, topY, cz];
-      const botC = [cx, botY, cz];
-      for (let j = 0; j < segs; j++) {
-        const k = (j + 1) % segs;
-        b.tri(topC, ringTop[j], ringTop[k], 0, 0, 0, 0, 0, 0, cCap, cCap, cCap);
-        b.tri(botC, ringBot[k], ringBot[j], 0, 0, 0, 0, 0, 0, cBotSide, cBotSide, cBotSide);
-      }
-    }
-
-    function addCylinderZ(b, cx, cy, cz, radius, halfLen, segs, cSide, cCap) {
-      const ringA = [], ringB = [];
-      for (let j = 0; j < segs; j++) {
-        const ang = (j / segs) * Math.PI * 2;
-        const x = cx + Math.cos(ang) * radius;
-        const y = cy + Math.sin(ang) * radius;
-        ringA.push([x, y, cz - halfLen]);
-        ringB.push([x, y, cz + halfLen]);
-      }
-      for (let j = 0; j < segs; j++) {
-        const k = (j + 1) % segs;
-        b.quad(ringA[j], ringA[k], ringB[k], ringB[j], null, null, null, null, cSide, cSide, cSide, cSide);
-      }
-      const cA = [cx, cy, cz - halfLen], cB = [cx, cy, cz + halfLen];
-      for (let j = 0; j < segs; j++) {
-        const k = (j + 1) % segs;
-        b.tri(cA, ringA[k], ringA[j], null, null, null, null, null, null, cCap, cCap, cCap);
-        b.tri(cB, ringB[j], ringB[k], null, null, null, null, null, null, cCap, cCap, cCap);
-      }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // Procedural texture atlas: Shinkansen body (wrap v) + sweeping nose region
-    // ─────────────────────────────────────────────────────────────────────
-    function createTrainAtlas() {
-      const W = 2048, H = 1024;
-      const cvs = document.createElement('canvas');
-      cvs.width = W; cvs.height = H;
-      const g = cvs.getContext('2d');
-
-      const halfStops = [
-        [0.000, '#05070a'], [0.038, '#0a0d12'], [0.072, '#1a222b'], [0.102, '#2c3641'],
-        [0.118, '#4d5865'], [0.150, '#8f9ba8'], [0.190, '#c3ccd6'], [0.219, '#dce4eb'],
-        [0.225, '#163a70'], [0.245, '#0a2450'], [0.282, '#0d2d60'], [0.312, '#15417c'],
-        [0.326, '#123568'], [0.332, '#0b2248'], [0.336, '#7f8d9d'], [0.350, '#bcc7d2'],
-        [0.400, '#d7dfe7'], [0.445, '#bcc6d0'], [0.480, '#909ca8'], [0.500, '#7e8a97'],
-      ];
-      const stops = [];
-      for (let i = 0; i < halfStops.length; i++) stops.push({ v: halfStops[i][0], c: halfStops[i][1] });
-      for (let i = halfStops.length - 2; i >= 0; i--) stops.push({ v: 1 - halfStops[i][0], c: halfStops[i][1] });
-
-      // Canvas linear gradient runs from bottom (v=0) to top (v=1).
-      const grad = g.createLinearGradient(0, H, 0, 0);
-      for (let i = 0; i < stops.length; i++) grad.addColorStop(clamp(stops[i].v, 0, 1), stops[i].c);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, H);
-
-      const noseStart = Math.round(W * 0.74);
-      const rnd = makeRand(1337);
-      function vPx(v) { return (1 - v) * H; }
-
-      // Brushed aluminium streaks in the silver zones only.
-      const silverRanges = [[0.122, 0.219], [0.338, 0.500], [0.500, 0.662], [0.781, 0.878]];
-      for (let i = 0; i < 720; i++) {
-        const rg = silverRanges[Math.floor(rnd() * silverRanges.length)];
-        const v = rg[0] + rnd() * (rg[1] - rg[0]);
-        const y = vPx(v);
-        const x = rnd() * W;
-        const len = 24 + rnd() * 300;
-        const light = rnd() < 0.55;
-        g.fillStyle = light
-          ? 'rgba(255,255,255,' + (0.025 + rnd() * 0.07).toFixed(3) + ')'
-          : 'rgba(0,6,14,' + (0.025 + rnd() * 0.06).toFixed(3) + ')';
-        g.fillRect(x, y, len, 1 + rnd() * 2);
-      }
-
-      // Crisp livery highlights hugging both edges of the deep-blue window band.
-      g.fillStyle = 'rgba(120,180,250,0.24)';
-      g.fillRect(0, vPx(0.3335), noseStart, 2);
-      g.fillRect(0, vPx(0.6665), noseStart, 2);
-      g.fillStyle = 'rgba(4,10,20,0.30)';
-      g.fillRect(0, vPx(0.2245), noseStart, 2);
-      g.fillRect(0, vPx(0.7755), noseStart, 2);
-
-      // Car-body panel seams and door outlines (u fraction along one car body).
-      function seam(u, vTop, vBot, alpha) {
-        const x = u * noseStart;
-        const yT = vPx(vTop), yB = vPx(vBot);
-        g.fillStyle = 'rgba(4,8,14,' + alpha + ')';
-        g.fillRect(x - 1, yT, 2, yB - yT);
-        g.fillStyle = 'rgba(255,255,255,0.11)';
-        g.fillRect(x + 1, yT, 1, yB - yT);
-      }
-      [0.092, 0.188, 0.812, 0.908].forEach(function (u) { seam(u, 0.442, 0.102, 0.52); });
-      // Door upper/lower frames.
-      [0.092, 0.812].forEach(function (uL) {
-        const uR = uL + 0.096;
-        const x0 = uL * noseStart, w = (uR - uL) * noseStart;
-        g.fillStyle = 'rgba(4,8,14,0.42)';
-        g.fillRect(x0, vPx(0.442), w, 2);
-        g.fillRect(x0, vPx(0.102), w, 2);
+    function beam(B, p0, p1, r, col) {
+      var dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+      var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (len < 1e-5) return;
+      dx /= len; dy /= len; dz /= len;
+      var ux, uy, uz;
+      if (Math.abs(dy) < 0.92) { ux = -dz; uy = 0; uz = dx; }
+      else { ux = 0; uy = dz; uz = -dy; }
+      var ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+      ux = ux / ul * r; uy = uy / ul * r; uz = uz / ul * r;
+      var vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+      var A = [], C = [];
+      [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(function (s) {
+        A.push([p0[0] + s[0] * ux + s[1] * vx, p0[1] + s[0] * uy + s[1] * vy, p0[2] + s[0] * uz + s[1] * vz]);
+        C.push([p1[0] + s[0] * ux + s[1] * vx, p1[1] + s[0] * uy + s[1] * vy, p1[2] + s[0] * uz + s[1] * vz]);
       });
-      // Roof and belt-line seams.
-      [0.346, 0.654].forEach(function (v) {
-        g.fillStyle = 'rgba(4,8,14,0.22)';
-        g.fillRect(0, vPx(v), noseStart, 2);
-      });
-      [0.405, 0.595].forEach(function (v) {
-        g.fillStyle = 'rgba(8,14,22,0.18)';
-        g.fillRect(0, vPx(v), noseStart, 1);
-        g.fillStyle = 'rgba(255,255,255,0.10)';
-        g.fillRect(0, vPx(v) + 1, noseStart, 1);
-      });
-
-      // Nose atlas region: drape the blue band toward the top ridge + paint cockpit canopy.
-      const noseW = W - noseStart;
-      const img = g.getImageData(noseStart, 0, noseW, H);
-      const data = img.data;
-      for (let py = 0; py < H; py++) {
-        const v = 1 - (py + 0.5) / H;
-        const dv = Math.abs(v - 0.5);
-        for (let px = 0; px < noseW; px++) {
-          const idx = (py * noseW + px) * 4;
-          let r = data[idx], gg = data[idx + 1], bb = data[idx + 2];
-          const t = (px + 0.5) / noseW;
-
-          // Silver dorsal ridge sheen.
-          const ridge = 1 - smoothstep(0.010, 0.052, dv);
-          const rg = ridge * (0.20 - 0.08 * smoothstep(0.2, 0.8, t));
-          r += 62 * rg; gg += 66 * rg; bb += 70 * rg;
-
-          // Swept deep-blue band converging to the nose ridge.
-          const om = Math.max(0, 1 - t);
-          const c = 0.2215 * Math.pow(om, 1.35);
-          const hwv = 0.0535 * (1 - 0.25 * t);
-          const band = 1 - smoothstep(hwv - 0.004, hwv + 0.004, Math.abs(dv - c));
-          if (band > 0.001) {
-            const local = clamp((dv - (c - hwv)) / (2 * hwv + 1e-6), 0, 1);
-            const topness = 1 - local;
-            const t3 = topness * topness * topness;
-            const br = 6 + 18 * topness + 28 * t3;
-            const bg = 24 + 42 * topness + 42 * t3;
-            const bB = 56 + 68 * topness + 54 * t3;
-            const a = band * 0.96;
-            r = r * (1 - a) + br * a;
-            gg = gg * (1 - a) + bg * a;
-            bb = bb * (1 - a) + bB * a;
-          }
-
-          // Dark wraparound cockpit canopy (almond lens on both shoulders).
-          const tc = (t - 0.60) / 0.245;
-          const dc = (dv - 0.094) / 0.068;
-          const f = tc * tc + dc * dc;
-          if (f < 1.12) {
-            const inside = 1 - smoothstep(0.92, 1.01, f);
-            if (inside > 0.001) {
-              const depth = clamp((dv - 0.024) / 0.131, 0, 1);
-              const stripe = Math.pow(0.5 + 0.5 * Math.sin(t * 44 + dv * 150 + 0.7), 5);
-              const gr = 4 + 12 * (1 - depth) + 7 * stripe;
-              const g2 = 11 + 24 * (1 - depth) + 13 * stripe;
-              const b2 = 22 + 40 * (1 - depth) + 22 * stripe;
-              r = r * (1 - inside) + gr * inside;
-              gg = gg * (1 - inside) + g2 * inside;
-              bb = bb * (1 - inside) + b2 * inside;
-            }
-            const frame = smoothstep(0.90, 0.985, f) * (1 - smoothstep(1.03, 1.11, f));
-            if (frame > 0.001) {
-              const fa = frame * 0.82;
-              r = r * (1 - fa) + 150 * fa;
-              gg = gg * (1 - fa) + 178 * fa;
-              bb = bb * (1 - fa) + 206 * fa;
-            }
-          }
-
-          // Tail tip condenses into lacquer blue.
-          const tip = smoothstep(0.86, 1.0, t) * 0.62;
-          r = r * (1 - tip) + 8 * tip;
-          gg = gg * (1 - tip) + 36 * tip;
-          bb = bb * (1 - tip) + 82 * tip;
-
-          data[idx] = r; data[idx + 1] = gg; data[idx + 2] = bb;
-        }
+      for (var i = 0; i < 4; i++) {
+        var j = (i + 1) % 4;
+        B.quad(A[i], A[j], C[j], C[i], null, null, null, null, col);
       }
-      g.putImageData(img, noseStart, 0);
-
-      // Nose-base panel seam.
-      g.fillStyle = 'rgba(4,8,14,0.58)';
-      g.fillRect(noseStart - 2, 0, 3, H);
-      g.fillStyle = 'rgba(255,255,255,0.16)';
-      g.fillRect(noseStart + 1, 0, 2, H);
-
-      return {
-        tex: makeTexture(cvs, { aniso: isCompact ? 4 : 8 }),
-        bodyEnd: noseStart / W,
-      };
+    }
+    function cylY(B, cx, y, cz, r0, r1, h, segs, col) {
+      var y1 = y + h;
+      for (var i = 0; i < segs; i++) {
+        var a0 = i / segs * PI * 2, a1 = (i + 1) / segs * PI * 2;
+        B.quad(
+          [cx + r0 * cos(a0), y, cz + r0 * sin(a0)],
+          [cx + r0 * cos(a1), y, cz + r0 * sin(a1)],
+          [cx + r1 * cos(a1), y1, cz + r1 * sin(a1)],
+          [cx + r1 * cos(a0), y1, cz + r1 * sin(a0)],
+          null, null, null, null, col);
+      }
+    }
+    function discY(B, cx, y, cz, r, segs, col) {
+      for (var i = 0; i < segs; i++) {
+        var a0 = i / segs * PI * 2, a1 = (i + 1) / segs * PI * 2;
+        B.tri([cx, y, cz], [cx + r * cos(a1), y, cz + r * sin(a1)], [cx + r * cos(a0), y, cz + r * sin(a0)], null, null, null, col);
+      }
     }
 
-    function createConcreteTexture() {
-      const S = 512;
-      const cvs = document.createElement('canvas');
-      cvs.width = S; cvs.height = S;
-      const g = cvs.getContext('2d');
-      const rnd = makeRand(909);
-      g.fillStyle = '#8e979f';
-      g.fillRect(0, 0, S, S);
-
-      // Cloudy cement patches.
-      for (let i = 0; i < 30; i++) {
-        const x = rnd() * S, y = rnd() * S, r = 26 + rnd() * 90;
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        const light = rnd() < 0.45;
-        gr.addColorStop(0, light ? 'rgba(225,235,245,0.10)' : 'rgba(14,20,28,0.12)');
-        gr.addColorStop(1, light ? 'rgba(225,235,245,0)' : 'rgba(14,20,28,0)');
-        g.fillStyle = gr;
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
-      // Fine aggregate noise.
-      for (let i = 0; i < 5200; i++) {
-        const light = rnd() < 0.5;
-        g.fillStyle = light
-          ? 'rgba(235,242,250,' + (0.03 + rnd() * 0.06).toFixed(3) + ')'
-          : 'rgba(10,16,24,' + (0.04 + rnd() * 0.08).toFixed(3) + ')';
-        g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1 + rnd() * 2);
-      }
-      // Formwork panel seams.
-      for (let k = 0; k < 4; k++) {
-        const x = k * 128;
-        g.fillStyle = 'rgba(10,16,24,0.34)';
-        g.fillRect(x, 0, 2, S);
-        g.fillStyle = 'rgba(230,240,250,0.13)';
-        g.fillRect(x + 2, 0, 1, S);
-        const y = k * 128;
-        g.fillStyle = 'rgba(10,16,24,0.22)';
-        g.fillRect(0, y, S, 1);
-      }
-      // Tie holes.
-      for (let ix = 0; ix < 4; ix++) {
-        for (let iy = 0; iy < 4; iy++) {
-          const x = 64 + ix * 128 + (iy % 2 ? 30 : -24), y = 64 + iy * 128;
-          g.fillStyle = 'rgba(18,24,32,0.42)';
-          g.beginPath(); g.arc(x, y, 2.4, 0, Math.PI * 2); g.fill();
-          g.fillStyle = 'rgba(220,232,244,0.14)';
-          g.beginPath(); g.arc(x + 1, y + 1.4, 1.3, 0, Math.PI * 2); g.fill();
-        }
-      }
-      // Rain drips.
-      for (let i = 0; i < 28; i++) {
-        const x = rnd() * S, w = 4 + rnd() * 22, h = 70 + rnd() * 260, y = rnd() * 140 - 40;
-        const gr = g.createLinearGradient(0, y, 0, y + h);
-        gr.addColorStop(0, 'rgba(8,14,22,' + (0.16 + rnd() * 0.16).toFixed(3) + ')');
-        gr.addColorStop(0.55, 'rgba(8,14,22,0.07)');
-        gr.addColorStop(1, 'rgba(8,14,22,0)');
-        g.fillStyle = gr;
-        g.fillRect(x, y, w, h);
-      }
-      return makeTexture(cvs, { repeat: true, aniso: isCompact ? 2 : 4 });
+    // ------------------------------------------------------- Textures
+    function canvasTex(w, h, draw, clamp) {
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var g = c.getContext('2d'); draw(g, w, h);
+      var t = new T.CanvasTexture(c);
+      t.colorSpace = T.SRGBColorSpace;
+      t.wrapS = t.wrapT = clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping;
+      t.anisotropy = 4;
+      return t;
     }
-
-    function createGlowTexture() {
-      const S = 128;
-      const cvs = document.createElement('canvas');
-      cvs.width = S; cvs.height = S;
-      const g = cvs.getContext('2d');
-      const gr = g.createRadialGradient(S * 0.5, S * 0.5, 0, S * 0.5, S * 0.5, S * 0.5);
-      gr.addColorStop(0.0, 'rgba(255,255,255,1)');
-      gr.addColorStop(0.16, 'rgba(255,255,255,0.88)');
-      gr.addColorStop(0.38, 'rgba(255,255,255,0.36)');
-      gr.addColorStop(0.68, 'rgba(255,255,255,0.09)');
-      gr.addColorStop(1.0, 'rgba(255,255,255,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, S, S);
-      return makeTexture(cvs, { aniso: 1 });
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // Road texture: rain-black asphalt, worn lane paint, glossy wheel tracks
-    // ─────────────────────────────────────────────────────────────────────
-    function createRoadTexture() {
-      const W = 2048, H = 512;
-      const cvs = document.createElement('canvas');
-      cvs.width = W; cvs.height = H;
-      const g = cvs.getContext('2d');
-      const rnd = makeRand(4242);
-      const py = function (a) { return (1 - a) * H; };
-      g.fillStyle = '#070a0f';
-      g.fillRect(0, 0, W, H);
-
-      // Broad wet tonal streaks running along the carriageway.
-      for (let i = 0; i < 96; i++) {
-        const y = rnd() * H, hh = 4 + rnd() * 30;
-        const light = rnd() < 0.52;
-        const col = light ? '110,140,170' : '0,0,0';
-        const gr = g.createLinearGradient(0, y - hh, 0, y + hh);
-        gr.addColorStop(0, 'rgba(' + col + ',0)');
-        gr.addColorStop(0.5, 'rgba(' + col + ',' + (0.018 + rnd() * 0.035).toFixed(3) + ')');
-        gr.addColorStop(1, 'rgba(' + col + ',0)');
-        g.fillStyle = gr;
-        g.fillRect(0, y - hh, W, hh * 2);
+    var concreteTex = canvasTex(256, 256, function (g) {
+      var rnd = mulberry(6102);
+      g.fillStyle = '#586270'; g.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 900; i++) {
+        var v = 55 + Math.round(rnd() * 70);
+        g.fillStyle = 'rgba(' + v + ',' + (v + 8) + ',' + (v + 16) + ',' + (0.07 + rnd() * 0.2).toFixed(3) + ')';
+        g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 5, 1 + rnd() * 3);
       }
+      g.strokeStyle = 'rgba(20,26,34,0.42)'; g.lineWidth = 2;
+      g.strokeRect(1, 1, 254, 254);
+      g.beginPath(); g.moveTo(0, 128); g.lineTo(256, 128); g.moveTo(128, 0); g.lineTo(128, 256); g.stroke();
+      for (var s = 0; s < 12; s++) {
+        var x = rnd() * 256, y = rnd() * 120, h = 30 + rnd() * 120;
+        var gr = g.createLinearGradient(0, y, 0, y + h);
+        gr.addColorStop(0, 'rgba(10,16,22,0.28)'); gr.addColorStop(1, 'rgba(10,16,22,0)');
+        g.fillStyle = gr; g.fillRect(x, y, 1 + rnd() * 4, h);
+      }
+    });
+    var glowTex = canvasTex(64, 64, function (g) {
+      var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.18, 'rgba(255,255,255,0.7)');
+      gr.addColorStop(0.48, 'rgba(255,255,255,0.18)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    }, true);
 
-      // Twin polished wheel tracks with a wet sheen per lane.
-      [0.17, 0.345, 0.655, 0.83].forEach(function (ac) {
-        [-0.045, 0.045].forEach(function (off) {
-          const yc = py(ac + off), hh = H * 0.048;
-          const gr = g.createLinearGradient(0, yc - hh, 0, yc + hh);
-          gr.addColorStop(0, 'rgba(92,124,156,0)');
-          gr.addColorStop(0.5, 'rgba(108,146,180,0.13)');
-          gr.addColorStop(1, 'rgba(92,124,156,0)');
-          g.fillStyle = gr;
-          g.fillRect(0, yc - hh, W, hh * 2);
+    // ------------------------------------------------------ Static viaduct
+    var conc = new Batch(true, true);
+    var metal = new Batch(false, true);
+    (function buildViaduct() {
+      var D0 = 8, D1 = 156, step = 0.75;
+      function railAt(d) {
+        var dx = L.railDX(d), inv = 1 / Math.sqrt(dx * dx + 1);
+        // tangent along increasing D: (dx, -1)/n ; lateral right (+X) normal = (1, dx)/n
+        return { x: L.railX(d), z: -d, nx: inv, nz: dx * inv, tx: dx * inv, tz: -inv };
+      }
+      function pt(f, lat, y) { return [f.x + f.nx * lat, y, f.z + f.nz * lat]; }
+      var C = { top: [0.2, 0.23, 0.27], side: [0.32, 0.36, 0.41], low: [0.16, 0.19, 0.23], bot: [0.075, 0.09, 0.115], bal: [0.2, 0.23, 0.28] };
+      var tile = 4;
+      var prev = null;
+      for (var d = D0; d <= D1 + 1e-6; d += step) {
+        var dd = Math.min(d, D1);
+        var f = railAt(dd);
+        if (!prev) { prev = f; continue; }
+        var a = prev, b = f;
+        // deck slab: top y11.40, bottom y10.42, half width 3.15
+        var hw = 3.15, topY = 11.40, botY = 10.42;
+        // top
+        conc.quad(pt(a, -hw, topY), pt(b, -hw, topY), pt(b, hw, topY), pt(a, hw, topY),
+          [0, -dd / tile], [0, -dd / tile], [2 * hw / tile, -dd / tile], [2 * hw / tile, -dd / tile], C.top);
+        // sides & bottom
+        [-1, 1].forEach(function (side) {
+          var lat = side * hw;
+          var aT = pt(a, lat, topY), bT = pt(b, lat, topY), aB = pt(a, lat, botY), bB = pt(b, lat, botY);
+          if (side > 0) conc.quad(aT, aB, bB, bT, [0, 0], [0, 1], [1, 1], [1, 0], C.side);
+          else conc.quad(aB, aT, bT, bB, [0, 0], [0, 1], [1, 1], [1, 0], mulC(C.side, 0.82));
+          // low parapet wall on deck + steel guard rail
+          var pT = pt(a, lat, topY + 0.88), pB = pt(b, lat, topY + 0.88);
+          var pT0 = pt(a, lat, topY), pB0 = pt(b, lat, topY);
+          conc.quad(pT0, pB0, pB, pT, [0, 0], [0, 0], [0, 0], [0, 0], side > 0 ? C.bal : mulC(C.bal, 0.88));
+          // inner face
+          var inLat = side * (hw - 0.14);
+          var q0 = pt(a, inLat, topY), q1 = pt(b, inLat, topY), q2 = pt(b, inLat, topY + 0.88), q3 = pt(a, inLat, topY + 0.88);
+          conc.quad(q0, q1, q2, q3, [0, 0], [0, 0], [0, 0], [0, 0], mulC(C.bal, 0.7));
+          // handrail
+          beam(metal, pt(a, side * (hw - 0.07), topY + 1.32), pt(b, side * (hw - 0.07), topY + 1.32), 0.035, [0.16, 0.2, 0.24]);
         });
+        // bottom
+        conc.quad(pt(a, -hw, botY), pt(b, -hw, botY), pt(b, hw, botY), pt(a, hw, botY),
+          [0, 0], [1, 0], [1, 1], [0, 1], C.bot);
+        // rails (two) + bright railhead strip
+        [-0.535, 0.535].forEach(function (lat) {
+          var rw = 0.045;
+          // web/side
+          metal.quad(pt(a, lat - rw, 11.54), pt(b, lat - rw, 11.54), pt(b, lat - rw, 11.70), pt(a, lat - rw, 11.70), null, null, null, null, [0.08, 0.1, 0.12]);
+          metal.quad(pt(a, lat + rw, 11.70), pt(b, lat + rw, 11.70), pt(b, lat + rw, 11.54), pt(a, lat + rw, 11.54), null, null, null, null, [0.11, 0.13, 0.16]);
+          // polished top
+          metal.quad(pt(a, lat - rw, 11.70), pt(b, lat - rw, 11.70), pt(b, lat + rw, 11.70), pt(a, lat + rw, 11.70), null, null, null, null, [0.62, 0.7, 0.78]);
+        });
+        // sleeper every ~0.68m approximated by sampling step: add every segment (step .75 close enough)
+        var sBox = [0.085, 0.075, 0.065];
+        var sw = 1.18;
+        var a0 = pt(a, -sw, 11.40), a1 = pt(a, sw, 11.40), b0 = pt(b, -sw, 11.40), b1 = pt(b, sw, 11.40);
+        // sleeper top at 11.54: box per segment edge
+        var st = 11.54;
+        var sA0 = pt(a, -sw, st), sA1 = pt(a, sw, st), sB0 = pt(b, -sw, st), sB1 = pt(b, sw, st);
+        metal.quad(sA0, sA1, sB1, sB0, null, null, null, null, sBox);
+        metal.quad(pt(a, -sw, 11.40), pt(a, -sw, st), pt(a, sw, st), pt(a, sw, 11.40), null, null, null, null, mulC(sBox, 0.6));
+        prev = f;
+      }
+      // Catenary portals
+      var mastDs = [17, 35, 44, 62, 80, 98, 116, 134, 150];
+      mastDs.forEach(function (md) {
+        var f = railAt(md);
+        var baseY = 11.40, topY = 17.35;
+        var lat = 2.95;
+        [-1, 1].forEach(function (side) {
+          var b0 = pt(f, side * lat, baseY), t0 = pt(f, side * lat, topY);
+          beam(metal, b0, t0, 0.07, [0.055, 0.07, 0.085]);
+          // insulator
+          cylY(metal, b0[0], topY - 0.4, b0[2], 0.11, 0.11, 0.36, 6, [0.16, 0.2, 0.24]);
+          // cantilever to track center
+          var tip = pt(f, side * 0.35, 16.45);
+          beam(metal, [b0[0], topY - 0.25, b0[2]], tip, 0.035, [0.085, 0.105, 0.13]);
+          beam(metal, [b0[0], 16.3, b0[2]], [tip[0], 16.42, tip[2]], 0.025, [0.075, 0.09, 0.11]);
+        });
+        // portal cross beam
+        beam(metal, pt(f, -lat, topY), pt(f, lat, topY), 0.055, [0.07, 0.085, 0.105]);
       });
-
-      // Standing puddles with stretched cold/warm sky reflections.
-      for (let i = 0; i < 54; i++) {
-        const x = rnd() * W, y = rnd() * H, rx = 44 + rnd() * 150, ry = 8 + rnd() * 24;
-        g.save();
-        g.translate(x, y);
-        g.scale(1, ry / rx);
-        const cold = rnd() < 0.64;
-        const rgb = cold ? '86,122,158' : '150,118,78';
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-        gr.addColorStop(0, 'rgba(' + rgb + ',' + (0.07 + rnd() * 0.09).toFixed(3) + ')');
-        gr.addColorStop(0.55, 'rgba(' + rgb + ',' + (0.03 + rnd() * 0.04).toFixed(3) + ')');
-        gr.addColorStop(1, 'rgba(' + rgb + ',0)');
-        g.fillStyle = gr;
-        g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
-        g.restore();
+      // contact wire + messenger wire + droppers along the curve
+      var wireCol = [0.24, 0.28, 0.33], messCol = [0.15, 0.18, 0.21];
+      var pPrev = null, mPrev = null;
+      for (var wd = D0; wd <= D1; wd += 2.0) {
+        var fw = railAt(wd);
+        var cw = [fw.x, 16.05, fw.z];
+        if (pPrev) { beam(metal, pPrev, cw, 0.012, wireCol); }
+        pPrev = cw;
+        // messenger wire sag between mastDs
+        var nearest = 0;
+        for (var mi = 0; mi < mastDs.length - 1; mi++) { if (wd >= mastDs[mi] && wd <= mastDs[mi + 1]) { nearest = mi; break; } if (wd > mastDs[mastDs.length - 1]) nearest = mastDs.length - 2; }
+        var da = mastDs[nearest], db = mastDs[nearest + 1] || da + 18;
+        var t = Math.max(0, Math.min(1, (wd - da) / Math.max(1, db - da)));
+        var sag = 0.45 * Math.sin(t * PI);
+        var mw = [fw.x, 16.95 - sag, fw.z];
+        if (mPrev) beam(metal, mPrev, mw, 0.011, messCol);
+        mPrev = mw;
+        if (Math.round(wd) % 6 === 0) beam(metal, mw, cw, 0.008, [0.14, 0.17, 0.2]);
       }
-
-      // Fine wet aggregate speckle.
-      for (let i = 0; i < 3600; i++) {
-        g.fillStyle = rnd() < 0.5
-          ? 'rgba(200,218,236,0.05)'
-          : 'rgba(0,0,0,0.12)';
-        g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1);
-      }
-
-      // Dark centre median reservation.
-      g.fillStyle = 'rgba(2,4,8,0.80)';
-      g.fillRect(0, py(0.5) - H * 0.032, W, H * 0.064);
-
-      // Continuous edge lines.
-      g.fillStyle = 'rgba(188,200,212,0.40)';
-      g.fillRect(0, py(0.045) - 3, W, 6);
-      g.fillRect(0, py(0.955) - 3, W, 6);
-
-      // Dashed lane separators.
-      function dashes(across, phase) {
-        const y = py(across) - 3.5;
-        for (let x = phase; x < W; x += 82) {
-          g.fillStyle = 'rgba(202,210,218,0.60)';
-          g.fillRect(x, y, 34, 7);
-        }
-      }
-      dashes(0.2575, 12);
-      dashes(0.7425, 58);
-
-      // Faded double amber centre line.
-      g.fillStyle = 'rgba(190,164,102,0.46)';
-      g.fillRect(0, py(0.481) - 2.5, W, 5);
-      g.fillRect(0, py(0.519) - 2.5, W, 5);
-
-      // Worn paint: dark scuffs over markings.
-      [0.045, 0.2575, 0.7425, 0.955].forEach(function (ac, idx) {
-        for (let i = 0; i < 180; i++) {
-          const x = rnd() * W;
-          g.fillStyle = 'rgba(5,8,12,' + (0.16 + rnd() * 0.34).toFixed(3) + ')';
-          g.fillRect(x, py(ac) - 4 + (idx % 2) * 0.5, 4 + rnd() * 26, 8);
+      // Piers
+      var pierCol = [0.32, 0.36, 0.42], pierLow = [0.18, 0.22, 0.27], capCol = [0.36, 0.4, 0.47];
+      var pierDs = [18, 30, 40.2, 58.0, 68, 80, 92, 104, 116, 128, 142];
+      pierDs.forEach(function (pd) {
+        var f = railAt(pd);
+        var ang = Math.atan2(1, L.railDX(pd));
+        var px = f.x, pz = f.z;
+        // column base at ground, cap under deck
+        boxRot(conc, px, 2.25, pz, ang, 1.9, 4.5, 1.45, pierLow, [0.19, 0.22, 0.26]);
+        boxRot(conc, px, 6.8, pz, ang, 1.75, 4.6, 1.35, pierCol, [0.29, 0.33, 0.38]);
+        // chamfered cap beam
+        boxRot(conc, px, 9.75, pz, ang, 5.4, 0.9, 1.65, capCol, [0.32, 0.36, 0.42]);
+        boxRot(conc, px, 10.24, pz, ang, 4.6, 0.28, 1.35, mulC(capCol, 0.7));
+        // bearing blocks
+        [-1.3, 1.3].forEach(function (off) {
+          boxRot(metal, px + f.nx * off, 10.48, pz + f.nz * off, ang, 0.7, 0.16, 1.0, [0.045, 0.055, 0.07]);
+        });
+        // footing
+        boxRot(conc, px, 0.33, pz, ang, 2.7, 0.66, 2.2, [0.16, 0.19, 0.23]);
+        // hazard stripe near street piers (D ~40,58)
+        if (Math.abs(pd - 40.2) < 0.5 || Math.abs(pd - 58.0) < 0.5) {
+          for (var hz = 0; hz < 5; hz++) {
+            var yy = 1.05 + hz * 0.22;
+            boxRot(metal, px, yy, pz, ang, 1.93, 0.22, 1.47, hz % 2 ? [0.46, 0.38, 0.06] : [0.025, 0.03, 0.035]);
+          }
         }
       });
+    })();
 
-      // Expansion joints across the deck.
-      for (let x = 64; x < W; x += 170) {
-        g.fillStyle = 'rgba(0,0,0,0.34)';
-        g.fillRect(x, 0, 2, H);
-        g.fillStyle = 'rgba(150,172,194,0.07)';
-        g.fillRect(x + 2, 0, 1, H);
+    var concMat = new T.MeshBasicMaterial({ map: concreteTex, vertexColors: true, side: T.DoubleSide, color: new T.Color(2.05, 2.25, 2.55) });
+    var concMesh = new T.Mesh(conc.geometry(), concMat);
+    concMesh.name = 'transit-viaduct';
+    concMesh.castShadow = false; concMesh.receiveShadow = false; concMesh.layers.enable(1);
+    root.add(concMesh);
+    var metalMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    var metalMesh = new T.Mesh(metal.geometry(), metalMat);
+    metalMesh.name = 'transit-rail-metal';
+    metalMesh.castShadow = false; metalMesh.receiveShadow = false; metalMesh.layers.enable(1);
+    root.add(metalMesh);
+
+    // Warm maintenance lights along the viaduct edge + pier hazard lamps
+    (function () {
+      var pos = [], col = [];
+      for (var dd = 12; dd <= 150; dd += 11.5) {
+        var rx = L.railX(dd);
+        var dx = L.railDX(dd), inv = 1 / Math.sqrt(dx * dx + 1);
+        var side = (Math.round(dd / 11.5) % 2) ? 1 : -1;
+        var lat = 3.08 * side;
+        pos.push(rx + inv * lat, 10.28, -(dd + dx * inv * lat));
+        col.push(1.15, 0.78, 0.36);
       }
-
-      return makeTexture(cvs, { aniso: isCompact ? 4 : 8 });
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // Highway sign atlas (two weathered green boards, 1024 x 192)
-    // ─────────────────────────────────────────────────────────────────────
-    function createSignTexture() {
-      const W = 1024, H = 192;
-      const cvs = document.createElement('canvas');
-      cvs.width = W; cvs.height = H;
-      const g = cvs.getContext('2d');
-      function panel(x0, title, sub, arrow) {
-        const w = 512;
-        g.save();
-        g.beginPath(); g.rect(x0, 0, w, H); g.clip();
-        const gr = g.createLinearGradient(0, 0, 0, H);
-        gr.addColorStop(0, '#0f6242');
-        gr.addColorStop(1, '#073827');
-        g.fillStyle = gr;
-        g.fillRect(x0, 0, w, H);
-        g.strokeStyle = 'rgba(235,245,240,0.92)';
-        g.lineWidth = 7;
-        g.strokeRect(x0 + 12, 12, w - 24, H - 24);
-        g.fillStyle = '#f2f8f4';
-        g.textBaseline = 'middle';
-        g.textAlign = 'left';
-        g.font = '700 23px Arial, Helvetica, sans-serif';
-        g.fillText(sub, x0 + 34, 44);
-        g.font = '800 54px Arial, Helvetica, sans-serif';
-        g.fillText(title, x0 + 34, 106);
-        g.font = '700 22px Arial, Helvetica, sans-serif';
-        g.fillText(arrow, x0 + 34, 158);
-        // Small route shield on the right.
-        g.fillStyle = 'rgba(245,250,246,0.94)';
-        g.beginPath();
-        g.moveTo(x0 + w - 96, 46);
-        g.lineTo(x0 + w - 52, 38);
-        g.lineTo(x0 + w - 40, 80);
-        g.lineTo(x0 + w - 68, 112);
-        g.lineTo(x0 + w - 104, 92);
-        g.closePath();
-        g.fill();
-        g.fillStyle = '#0c5238';
-        g.font = '800 25px Arial, Helvetica, sans-serif';
-        g.textAlign = 'center';
-        g.fillText('07', x0 + w - 72, 80);
-        // Rain streaks / wear on the sign face.
-        const rnd = makeRand(x0 + 77);
-        for (let i = 0; i < 18; i++) {
-          g.fillStyle = 'rgba(0,10,6,' + (0.05 + rnd() * 0.09).toFixed(3) + ')';
-          g.fillRect(x0 + rnd() * w, rnd() * 30, 2 + rnd() * 8, 60 + rnd() * 120);
-        }
-        g.restore();
-      }
-      panel(0, 'SHIBUYA', 'EXPWY 07  ·  INNER LOOP', '↑  CITY CENTER   ↗  BAY LOOP');
-      panel(512, 'TOKYO BAY', 'BAY SHORE  ·  OVERHEAD', '↖  BAY BRIDGE   ↑  WATERFRONT');
-      return makeTexture(cvs, { aniso: 4 });
-    }
-
-    // ═════════════════════════════════════════════════════════════════════
-    // 1. ELEVATED SHINKANSEN
-    // ═════════════════════════════════════════════════════════════════════
-    const TRAIN_Z = -17.5;
-    const TRAIN_Y = -1.35;
-    const CAR_SPACING = 3.96;
-    const CAR_HALF = 1.92;
-    const NOSE_BASE = 1.25;
-    const NOSE_LEN = 0.95;
-    const NOSE_TIP = NOSE_BASE + NOSE_LEN; // 2.20
-    const BODY_HW = 0.33;
-    const BODY_HH = 0.34;
-    const BODY_E = 0.72;
-    const RING_N = 28;
-    const RAIL_TOP = TRAIN_Y - BODY_HH - 0.05; // -1.74: wheels sit exactly on rail head
-
-    const atlas = createTrainAtlas();
-    const BODY_UV_END = atlas.bodyEnd;
-    const NOSE_UV_LEN = 1 - BODY_UV_END;
-
-    const CAR_OFFSETS = [-2, -1, 0, 1, 2].map(function (k) { return k * CAR_SPACING; });
-    const cars = CAR_OFFSETS.map(function (center, ci) {
-      const isRear = ci === 0;
-      const isFront = ci === CAR_OFFSETS.length - 1;
-      const x0 = isRear ? center - NOSE_BASE : center - CAR_HALF;
-      const x1 = isFront ? center + NOSE_BASE : center + CAR_HALF;
-      return {
-        ci: ci,
-        center: center,
-        isRear: isRear,
-        isFront: isFront,
-        x0: x0,
-        x1: x1,
-        noseDir: isFront ? 1 : (isRear ? -1 : 0),
-        noseBaseX: isFront ? center + NOSE_BASE : (isRear ? center - NOSE_BASE : 0),
-      };
-    });
-
-    function noseShape(t) {
-      const hh = BODY_HH * Math.pow(Math.max(0, 1 - Math.pow(t, 1.55)), 0.70) + 0.009 * t;
-      const hw = BODY_HW * Math.pow(Math.max(0, 1 - Math.pow(t, 1.62)), 0.62) + 0.006 * t;
-      return {
-        hh: hh,
-        hw: hw,
-        cy: -BODY_HH * 0.46 * Math.pow(t, 1.75),
-        e: BODY_E + (0.94 - BODY_E) * t,
-      };
-    }
-
-    // --- 1a. Lofted shell (one merged, textured mesh) ---
-    const shell = new Builder(true, false);
-
-    function bodyRing(car, x, s, uFrac) {
-      const arr = [];
-      const hh = BODY_HH * s, hw = BODY_HW * s;
-      const u = uFrac * BODY_UV_END;
-      for (let j = 0; j <= RING_N; j++) {
-        const v = j / RING_N;
-        const phi = Math.PI * 2 * v;
-        const c = Math.cos(phi), sn = Math.sin(phi);
-        const y = -hh * sgn(c) * Math.pow(Math.abs(c), BODY_E);
-        const z = hw * sgn(sn) * Math.pow(Math.abs(sn), BODY_E);
-        arr.push({ p: [x, y, z], u: u, v: v });
-      }
-      return arr;
-    }
-
-    function noseRing(car, t) {
-      const arr = [];
-      const sh = noseShape(t);
-      const x = car.noseBaseX + car.noseDir * NOSE_LEN * t;
-      const u = BODY_UV_END + t * NOSE_UV_LEN;
-      for (let j = 0; j <= RING_N; j++) {
-        const v = j / RING_N;
-        const phi = Math.PI * 2 * v;
-        const c = Math.cos(phi), sn = Math.sin(phi);
-        const y = sh.cy - sh.hh * sgn(c) * Math.pow(Math.abs(c), sh.e);
-        const z = sh.hw * sgn(sn) * Math.pow(Math.abs(sn), sh.e);
-        arr.push({ p: [x, y, z], u: u, v: v });
-      }
-      return arr;
-    }
-
-    function addEndCap(cx, cy, cz, ring, sign, u0, v0) {
-      const center = [cx, cy, cz];
-      for (let j = 0; j < RING_N; j++) {
-        const A = ring[j].p, B = ring[j + 1].p;
-        if (sign < 0) shell.tri(center, A, B, u0, v0, u0, v0, u0, v0, null, null, null);
-        else shell.tri(center, B, A, u0, v0, u0, v0, u0, v0, null, null, null);
-      }
-    }
-
-    const NOSE_TS = [0.05, 0.11, 0.18, 0.26, 0.35, 0.45, 0.55, 0.65, 0.75, 0.84, 0.91, 0.96, 1.0];
-
-    cars.forEach(function (car) {
-      const len = car.x1 - car.x0;
-      const uf = function (x) { return (x - car.x0) / len; };
-      const rings = [];
-
-      if (car.isRear) {
-        for (let k = NOSE_TS.length - 1; k >= 0; k--) rings.push(noseRing(car, NOSE_TS[k]));
-        rings.push(noseRing(car, 0));
-        rings.push(bodyRing(car, car.x0, 1, 0));
-        rings.push(bodyRing(car, car.x1 - 0.075, 1, uf(car.x1 - 0.075)));
-        rings.push(bodyRing(car, car.x1 - 0.028, 0.975, uf(car.x1 - 0.028)));
-        rings.push(bodyRing(car, car.x1, 0.875, 1));
-      } else if (car.isFront) {
-        rings.push(bodyRing(car, car.x0, 0.875, 0));
-        rings.push(bodyRing(car, car.x0 + 0.028, 0.975, uf(car.x0 + 0.028)));
-        rings.push(bodyRing(car, car.x0 + 0.075, 1, uf(car.x0 + 0.075)));
-        rings.push(bodyRing(car, car.x1, 1, 1));
-        for (let k = 0; k < NOSE_TS.length; k++) rings.push(noseRing(car, NOSE_TS[k]));
-      } else {
-        rings.push(bodyRing(car, car.x0, 0.875, 0));
-        rings.push(bodyRing(car, car.x0 + 0.028, 0.975, uf(car.x0 + 0.028)));
-        rings.push(bodyRing(car, car.x0 + 0.075, 1, uf(car.x0 + 0.075)));
-        rings.push(bodyRing(car, car.x1 - 0.075, 1, uf(car.x1 - 0.075)));
-        rings.push(bodyRing(car, car.x1 - 0.028, 0.975, uf(car.x1 - 0.028)));
-        rings.push(bodyRing(car, car.x1, 0.875, 1));
-      }
-
-      for (let r = 0; r < rings.length - 1; r++) {
-        const A = rings[r], B = rings[r + 1];
-        for (let j = 0; j < RING_N; j++) {
-          const pA = A[j], pB = A[j + 1], pC = B[j + 1], pD = B[j];
-          shell.tri(pA.p, pD.p, pC.p, pA.u, pA.v, pD.u, pD.v, pC.u, pC.v, null, null, null);
-          shell.tri(pA.p, pC.p, pB.p, pA.u, pA.v, pC.u, pC.v, pB.u, pB.v, null, null, null);
-        }
-      }
-
-      // Dark gangway coupling caps + lacquer-blue nose tip caps.
-      if (!car.isRear) {
-        addEndCap(car.x0, 0, 0, bodyRing(car, car.x0, 0.875, 0), -1, 0.02, 0.10);
-      }
-      if (!car.isFront) {
-        addEndCap(car.x1, 0, 0, bodyRing(car, car.x1, 0.875, 1), 1, 0.02, 0.10);
-      }
-      if (car.isFront) {
-        const shTip = noseShape(1);
-        addEndCap(car.noseBaseX + NOSE_LEN + 0.006, shTip.cy, 0, noseRing(car, 1), 1, 0.992, 0.5);
-      }
-      if (car.isRear) {
-        const shTip = noseShape(1);
-        addEndCap(car.noseBaseX - NOSE_LEN - 0.006, shTip.cy, 0, noseRing(car, 1), -1, 0.992, 0.5);
-      }
-    });
-
-    // Surface helpers used by glow panels and strips.
-    function bodyPoint(car, side, u, v, zExtra) {
-      const x = car.x0 + (car.x1 - car.x0) * u;
-      const vv = side > 0 ? v : 1 - v;
-      const phi = Math.PI * 2 * vv;
-      const c = Math.cos(phi), sn = Math.sin(phi);
-      const y = -BODY_HH * sgn(c) * Math.pow(Math.abs(c), BODY_E);
-      const z = BODY_HW * sgn(sn) * Math.pow(Math.abs(sn), BODY_E);
-      return [x, y, z + side * (zExtra || 0)];
-    }
-
-    function noseSurface(car, t, v, extra) {
-      const sh = noseShape(t);
-      const phi = Math.PI * 2 * v;
-      const c = Math.cos(phi), sn = Math.sin(phi);
-      const x = car.noseBaseX + car.noseDir * NOSE_LEN * t;
-      const y0 = sh.cy - sh.hh * sgn(c) * Math.pow(Math.abs(c), sh.e);
-      const z0 = sh.hw * sgn(sn) * Math.pow(Math.abs(sn), sh.e);
-      const ny = (y0 - sh.cy) / Math.max(0.02, sh.hh);
-      return [x, y0 + ny * extra * 0.35, z0 + (z0 >= 0 ? 1 : -1) * extra];
-    }
-
-    // --- 1b. Roof hardware, bogies, wheels, bellows, pantograph (one merged mesh) ---
-    const hardware = new Builder(false, true);
-    const HW = {
-      dark: [0.024, 0.029, 0.037],
-      mid: [0.072, 0.089, 0.112],
-      steel: [0.15, 0.18, 0.215],
-      steelHi: [0.34, 0.39, 0.45],
-      roof: [0.20, 0.235, 0.275],
-      roofTop: [0.42, 0.48, 0.55],
-      rubber: [0.022, 0.025, 0.030],
-    };
-
-    cars.forEach(function (car) {
-      const c = car.center;
-      // Roof air-conditioning / traction packs.
-      const acX = (car.isFront || car.isRear) ? [c + (car.isFront ? -0.36 : 0.36)] : [c - 0.42, c + 0.42];
-      acX.forEach(function (bx) {
-        addBox(hardware, bx, 0.343, 0, 0.84, 0.014, 0.50, HW.mid, HW.mid, HW.dark, HW.dark, 0);
-        addBox(hardware, bx, 0.360, 0, 0.68, 0.036, 0.40, HW.roofTop, HW.roof, HW.mid, HW.dark, 0);
-        addBox(hardware, bx - 0.425, 0.354, 0, 0.075, 0.022, 0.30, HW.steel, HW.steel, HW.mid, HW.dark, 0);
-        addBox(hardware, bx + 0.36, 0.362, 0, 0.10, 0.026, 0.34, HW.steel, HW.steel, HW.mid, HW.dark, 0);
+      // soft warm light at piers next to the cross street
+      [[40.2, 2.0], [58.0, 2.0]].forEach(function (p) {
+        pos.push(L.railX(p[0]) - 0.95, p[1], -p[0]);
+        col.push(1.3, 0.86, 0.42);
       });
+      var g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      var pm = new T.PointsMaterial({
+        map: glowTex, size: 0.85, sizeAttenuation: true, vertexColors: true,
+        transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false
+      });
+      var pts = new T.Points(g, pm);
+      pts.name = 'transit-viaduct-lights';
+      pts.frustumCulled = false;
+      pts.layers.enable(1);
+      root.add(pts);
+    })();
 
-      // Bogie frames + wheelsets sitting on the rail head.
-      [c - CAR_HALF * 0.62, c + CAR_HALF * 0.62].forEach(function (bx) {
-        addBox(hardware, bx, -0.313, 0, 0.52, 0.068, 0.46, HW.mid, HW.mid, HW.dark, HW.dark, 0);
-        [-0.175, 0.175].forEach(function (dx) {
-          [-0.216, 0.216].forEach(function (z) {
-            addCylinderZ(hardware, bx + dx, -0.33, z, 0.06, 0.022, 10, [0.055, 0.064, 0.078], [0.125, 0.145, 0.17]);
-            addBox(hardware, bx + dx, -0.326, z * 1.2, 0.11, 0.055, 0.035, HW.steel, HW.steel, HW.dark, HW.dark, 0);
+    // ---------------------------------------------------------- Train
+    function buildCarGeometry(kind) {
+      // kind: 'front' | 'mid' | 'rear'
+      var rnd = mulberry(kind === 'front' ? 9101 : kind === 'rear' ? 9102 : 9103);
+      var B = new Batch(false, true);
+      var steel = [0.24, 0.27, 0.31], roof = [0.36, 0.4, 0.46], dark = [0.02, 0.026, 0.034];
+      var stripe = [0.95, 0.06, 0.035], glass = [0.014, 0.024, 0.04];
+      var warm = [1.3, 0.72, 0.25], warmDim = [0.42, 0.24, 0.085], amber = [1.6, 0.8, 0.15];
+      var head = [3.6, 2.9, 2.0], tail = [3.5, 0.08, 0.045];
+      var bodyBottom = 0.72, bodyTop = 3.22;
+      // lower body shell
+      boxN(B, -8.5, 8.5, bodyBottom, bodyTop, -1.44, 1.44, steel, mulC(steel, 1.05));
+      // roof arc
+      var rSeg = 4;
+      for (var r = 0; r < rSeg; r++) {
+        var z0 = -1.44 + (r / rSeg) * 2.88, z1 = -1.44 + ((r + 1) / rSeg) * 2.88;
+        // curved top approximated with 2 slopes per side; use straight slightly raised center
+        var y0 = 3.22, y1 = 3.22;
+        var zc0 = z0, zc1 = z1;
+        if (z0 < -0.9) { y0 = 3.22 + (-0.9 - z0) * 0.55; }
+        if (z1 < -0.9) { y1 = 3.22 + (-0.9 - z1) * 0.55; }
+        if (z0 > 0.9) { y0 = 3.22 + (z0 - 0.9) * 0.55; }
+        if (z1 > 0.9) { y1 = 3.22 + (z1 - 0.9) * 0.55; }
+        B.quad([-8.5, y1, z1], [8.5, y1, z1], [8.5, y0, z0], [-8.5, y0, z0], null, null, null, null, roof);
+      }
+      // underframe
+      boxN(B, -8.1, 8.1, 0.3, 0.72, -1.25, 1.25, [0.045, 0.055, 0.07]);
+      // skirts
+      boxN(B, -8.4, 8.4, 0.45, 0.72, -1.47, 1.47, [0.085, 0.1, 0.12]);
+      // bogies + wheels
+      [-6.1, 6.1].forEach(function (bx) {
+        boxN(B, bx - 1.35, bx + 1.35, 0.12, 0.62, -1.08, 1.08, [0.035, 0.045, 0.055]);
+        [-0.86, 0.86].forEach(function (wx) {
+          [-0.535, 0.535].forEach(function (wz) {
+            // wheel disk-ish block
+            boxN(B, bx + wx - 0.18, bx + wx + 0.18, 0.0, 0.84, wz - 0.11, wz + 0.11, [0.022, 0.026, 0.03]);
           });
         });
+        // suspension springs hints
+        boxN(B, bx - 1.0, bx + 1.0, 0.22, 0.4, 1.09, 1.16, [0.08, 0.095, 0.11]);
+        boxN(B, bx - 1.0, bx + 1.0, 0.22, 0.4, -1.16, -1.09, [0.08, 0.095, 0.11]);
       });
-
-      // Radio / antenna fins.
-      if (car.ci === 3) {
-        addBox(hardware, c - 0.3, 0.365, 0.06, 0.09, 0.055, 0.018, HW.steelHi, HW.steel, HW.mid, HW.dark, 0);
-        addBar(hardware, [c - 0.32, 0.385, 0.06], [c - 0.32, 0.50, 0.06], 0.010, HW.steel, 0);
-      }
-    });
-
-    // Car-to-car gangway bellows.
-    for (let k = 0; k < cars.length - 1; k++) {
-      const mx = (cars[k].center + cars[k + 1].center) * 0.5;
-      addBox(hardware, mx, 0, 0, 0.15, 0.45, 0.45, HW.rubber, HW.rubber, HW.rubber, HW.dark, 0);
-      [-0.238, 0.238].forEach(function (z) {
-        addBox(hardware, mx, 0, z, 0.11, 0.48, 0.035, [0.045, 0.052, 0.062], [0.030, 0.034, 0.041], HW.rubber, HW.rubber, 0);
-        addBox(hardware, mx - 0.045, 0, z, 0.025, 0.48, 0.042, [0.06, 0.068, 0.08], [0.038, 0.043, 0.052], HW.rubber, HW.rubber, 0);
-        addBox(hardware, mx + 0.045, 0, z, 0.025, 0.48, 0.042, [0.06, 0.068, 0.08], [0.038, 0.043, 0.052], HW.rubber, HW.rubber, 0);
-      });
-    }
-
-    // Single-arm pantograph on the centre car; contact strip meets overhead wire at local y=0.73.
-    (function () {
-      const c = cars[2].center, px = c + 0.04;
-      [-0.14, 0.14].forEach(function (dx) {
-        [-0.11, 0.11].forEach(function (dz) {
-          addBox(hardware, px + dx, 0.365, dz, 0.055, 0.042, 0.055, HW.steelHi, HW.steel, HW.mid, HW.dark, 0);
-        });
-      });
-      const arm = [0.17, 0.205, 0.245], armHi = [0.34, 0.39, 0.45];
-      addBar(hardware, [px - 0.13, 0.386, -0.03], [px + 0.10, 0.565, -0.03], 0.011, arm, 0);
-      addBar(hardware, [px - 0.13, 0.386, 0.03], [px + 0.10, 0.565, 0.03], 0.011, arm, 0);
-      addBar(hardware, [px + 0.10, 0.565, -0.03], [px - 0.035, 0.722, -0.022], 0.010, armHi, 0);
-      addBar(hardware, [px + 0.10, 0.565, 0.03], [px - 0.035, 0.722, 0.022], 0.010, armHi, 0);
-      addBar(hardware, [px + 0.10, 0.565, -0.04], [px + 0.10, 0.565, 0.04], 0.012, arm, 0);
-      addBar(hardware, [px - 0.16, 0.386, 0], [px + 0.03, 0.468, 0], 0.009, arm, 0);
-      addBar(hardware, [px + 0.03, 0.468, 0], [px + 0.10, 0.565, 0], 0.008, arm, 0);
-      addBar(hardware, [px - 0.035, 0.726, -0.17], [px - 0.035, 0.726, 0.17], 0.013, armHi, 0);
-      addBar(hardware, [px - 0.058, 0.730, -0.15], [px - 0.058, 0.730, 0.15], 0.010, [0.50, 0.55, 0.62], 0);
-      addBar(hardware, [px - 0.035, 0.726, -0.17], [px - 0.088, 0.705, -0.205], 0.008, armHi, 0);
-      addBar(hardware, [px - 0.035, 0.726, 0.17], [px - 0.088, 0.705, 0.205], 0.008, armHi, 0);
-    })();
-
-    // --- 1c. Emissive geometry: windows, interior silhouettes, cyan strips, head/tail lamps ---
-    const CYAN = [0.28, 2.30, 2.10];
-    const CYAN_FAR = [0.15, 1.35, 1.24];
-    const WIN_VB = 0.250, WIN_VT = 0.313;
-    const DOOR_VB = 0.252, DOOR_VT = 0.311;
-    const WIN_START = 0.228, WIN_W = 0.080, WIN_GAP = 0.036, WIN_COUNT = 5, DOOR_HALF = 0.026;
-    const DOOR_CENTERS = [0.14, 0.86];
-    const glow = new Builder(false, true);
-    const halos = [];
-
-    function pickWindowColor(rng, isDoor) {
-      const r = rng();
-      if (r < (isDoor ? 0.34 : 0.15)) return null;
-      let br = 0.56 + rng() * 0.72;
-      const c = rng();
-      let col;
-      if (c < 0.58) col = [1.98, 1.29, 0.67];
-      else if (c < 0.80) col = [2.22, 1.60, 0.88];
-      else if (c < 0.92) col = [1.72, 0.98, 0.40];
-      else col = [1.80, 1.78, 1.62];
-      if (isDoor) br *= 0.82;
-      return [col[0] * br, col[1] * br, col[2] * br];
-    }
-
-    function addPanel(b, car, side, u0, u1, v0, v1, zExtra, color) {
-      const a = bodyPoint(car, side, u0, v0, zExtra);
-      const b2 = bodyPoint(car, side, u1, v0, zExtra);
-      const c = bodyPoint(car, side, u1, v1, zExtra);
-      const d = bodyPoint(car, side, u0, v1, zExtra);
-      b.quad(a, b2, c, d, null, null, null, null, color, color, color, color);
-    }
-
-    function addRoundedWindow(b, car, side, uL, uR, vB, vT, color, zExtra) {
-      const cu = (uR - uL) * 0.15, cv = (vT - vB) * 0.15;
-      const pts = [
-        [uL + cu, vB], [uR - cu, vB], [uR, vB + cv], [uR, vT - cv],
-        [uR - cu, vT], [uL + cu, vT], [uL, vT - cv], [uL, vB + cv],
-      ];
-      const pc = bodyPoint(car, side, (uL + uR) * 0.5, (vB + vT) * 0.5, zExtra + 0.0008);
-      const cc = [color[0] * 1.12, color[1] * 1.12, color[2] * 1.12];
-      const ce = [color[0] * 0.92, color[1] * 0.92, color[2] * 0.92];
-      for (let k = 0; k < pts.length; k++) {
-        const a = pts[k], b2 = pts[(k + 1) % pts.length];
-        const pa = bodyPoint(car, side, a[0], a[1], zExtra);
-        const pb = bodyPoint(car, side, b2[0], b2[1], zExtra);
-        b.tri(pc, pa, pb, 0, 0, 0, 0, 0, 0, cc, ce, ce);
-      }
-    }
-
-    function addWindowSlot(car, side, uL, uR, vB, vT, color, isDoor, rng, haloK) {
-      const zMain = 0.0072, zOver = 0.0118;
-      const wU = uR - uL, hV = vT - vB;
-      if (!color) {
-        // Unlit glass: deep blue reflection + a faint sky streak.
-        addRoundedWindow(glow, car, side, uL, uR, vB, vT, [0.010, 0.019, 0.038], zMain);
-        addPanel(glow, car, side, uL + wU * 0.12, uR - wU * 0.12, vB + hV * 0.60, vB + hV * 0.68,
-          zMain + 0.003, [0.028, 0.052, 0.086]);
-        return;
-      }
-      addRoundedWindow(glow, car, side, uL, uR, vB, vT, color, zMain);
-      // Warm ceiling-light strip across the top of the pane.
-      addPanel(glow, car, side, uL + wU * 0.10, uR - wU * 0.10, vT - hV * 0.13, vT - hV * 0.04,
-        zMain + 0.0028, [Math.min(3.6, color[0] * 1.32), Math.min(3.6, color[1] * 1.32), Math.min(3.6, color[2] * 1.32)]);
-      // Seat backs and headrests as dark occluding silhouettes.
-      const sil = [0.017, 0.013, 0.010];
-      const iu = wU * 0.09;
-      addPanel(glow, car, side, uL + iu, uR - iu, vB + hV * 0.055, vB + hV * 0.255, zOver, sil);
-      [-0.20, 0.19].forEach(function (off) {
-        const uc = (uL + uR) * 0.5 + off * wU;
-        addPanel(glow, car, side, uc - wU * 0.065, uc + wU * 0.065, vB + hV * 0.20, vB + hV * 0.39,
-          zOver + 0.0005, [0.024, 0.019, 0.014]);
-      });
-      // Occasional standing passenger silhouette breaks the repetition.
-      if (rng && rng() < 0.26) {
-        const uc = uL + wU * (0.32 + 0.36 * rng());
-        addPanel(glow, car, side, uc - wU * 0.055, uc + wU * 0.055, vB + hV * 0.22, vT - hV * 0.12,
-          zOver + 0.0009, [0.014, 0.011, 0.009]);
-        addPanel(glow, car, side, uc - wU * 0.034, uc + wU * 0.034, vT - hV * 0.26, vT - hV * 0.09,
-          zOver + 0.0011, [0.014, 0.011, 0.009]);
-      }
-      if (side > 0) {
-        const pc = bodyPoint(car, side, (uL + uR) * 0.5, (vB + vT) * 0.5, 0.052);
-        halos.push({
-          x: pc[0], y: pc[1], z: pc[2],
-          w: wU * (car.x1 - car.x0) * 2.45 + 0.15,
-          h: hV * 0.62 + 0.28,
-          c: [color[0] * haloK, color[1] * haloK, color[2] * haloK],
-        });
-      }
-    }
-
-    cars.forEach(function (car) {
+      // end gangway dark connector
+      if (kind !== 'front') boxN(B, -8.82, -8.46, 1.1, 3.05, -1.1, 1.1, [0.012, 0.016, 0.022]);
+      if (kind !== 'rear') boxN(B, 8.46, 8.82, 1.1, 3.05, -1.1, 1.1, [0.012, 0.016, 0.022]);
+      // side windows / doors / stripes
       [1, -1].forEach(function (side) {
-        const rng = makeRand(9001 + car.ci * 977 + (side > 0 ? 13 : 71));
-        DOOR_CENTERS.forEach(function (uc) {
-          addWindowSlot(car, side, uc - DOOR_HALF, uc + DOOR_HALF, DOOR_VB, DOOR_VT,
-            pickWindowColor(rng, true), true, rng, 0.085);
-        });
-        for (let k = 0; k < WIN_COUNT; k++) {
-          const uL = WIN_START + k * (WIN_W + WIN_GAP);
-          addWindowSlot(car, side, uL, uL + WIN_W, WIN_VB, WIN_VT,
-            pickWindowColor(rng, false), false, rng, 0.105);
+        var zo = side * 1.455;
+        var zz0 = side > 0 ? zo - 0.01 : zo - 0.02;
+        var zz1 = side > 0 ? zo + 0.02 : zo + 0.01;
+        // vermilion waist stripe
+        boxN(B, -8.5, 8.5, 1.43, 1.66, Math.min(zo - 0.025, zo + 0.025), Math.max(zo - 0.025, zo + 0.025), stripe);
+        // windows: 6 bays
+        for (var i = 0; i < 6; i++) {
+          var wx = -7.55 + i * 2.62;
+          var ww = 1.62;
+          // door seam
+          var dx = wx + ww / 2 + 0.5;
+          boxN(B, dx - 0.025, dx + 0.025, 0.86, 3.14, Math.min(side * 1.46, side * 1.48), Math.max(side * 1.46, side * 1.48), dark);
+          boxN(B, wx - ww / 2, wx + ww / 2, 1.86, 2.84, Math.min(zo, zo + side * 0.03), Math.max(zo, zo + side * 0.03), warm);
+          // window dividers
+          boxN(B, wx - 0.045, wx + 0.045, 1.86, 2.84, Math.min(zo + side * 0.028, zo + side * 0.038), Math.max(zo + side * 0.028, zo + side * 0.038), [0.03, 0.025, 0.02]);
+          // door window
+          boxN(B, dx - 0.34, dx + 0.34, 1.9, 2.78, Math.min(zo, zo + side * 0.03), Math.max(zo, zo + side * 0.03), warmDim);
         }
+        // saloon lit bottom edge strip
+        boxN(B, -8.3, 8.3, 2.86, 2.96, Math.min(zo, zo + side * 0.03), Math.max(zo, zo + side * 0.03), [0.62, 0.42, 0.19]);
+        // handrail / roof gutter line
+        boxN(B, -8.5, 8.5, 3.14, 3.2, Math.min(zo, zo + side * 0.02), Math.max(zo, zo + side * 0.02), [0.3, 0.35, 0.41]);
       });
-    });
-
-    // Cyan LED light strip under the blue window band + sweeping nose strip.
-    function addBodyStrip(car, side) {
-      const col = side > 0 ? CYAN : CYAN_FAR;
-      const v0 = 0.2245 - 0.0030, v1 = 0.2245 + 0.0030;
-      const N = 12;
-      // Extend right up to the nose base on end cars so body and nose strips stay continuous.
-      const uStart = car.isRear ? 0.0 : 0.032;
-      const uEnd = car.isFront ? 1.0 : 0.968;
-      for (let k = 0; k < N; k++) {
-        const u0 = uStart + (uEnd - uStart) * k / N;
-        const u1 = uStart + (uEnd - uStart) * (k + 1) / N;
-        const a = bodyPoint(car, side, u0, v0, 0.0072);
-        const b = bodyPoint(car, side, u1, v0, 0.0072);
-        const c = bodyPoint(car, side, u1, v1, 0.0072);
-        const d = bodyPoint(car, side, u0, v1, 0.0072);
-        glow.quad(a, b, c, d, null, null, null, null, col, col, col, col);
+      // roof equipment
+      var acPositions = kind === 'mid' ? [-5.4, 2.2] : [-5.0, 3.0];
+      acPositions.forEach(function (ax) {
+        boxN(B, ax - 1.55, ax + 1.55, 3.42, 3.88, -0.95, 0.95, [0.11, 0.13, 0.16], [0.15, 0.18, 0.21]);
+        // fans
+        [ax - 0.72, ax + 0.72].forEach(function (fx) {
+          cylY(B, fx, 3.88, 0, 0.36, 0.36, 0.035, 10, [0.035, 0.045, 0.055]);
+          discY(B, fx, 3.92, 0, 0.3, 10, [0.016, 0.022, 0.03]);
+        });
+        // brackets
+        boxN(B, ax - 1.6, ax + 1.6, 3.36, 3.42, -0.99, -0.92, [0.06, 0.075, 0.09]);
+        boxN(B, ax - 1.6, ax + 1.6, 3.36, 3.42, 0.92, 0.99, [0.06, 0.075, 0.09]);
+      });
+      // roof seams / maintenance grooves
+      for (var gx = -7.5; gx <= 7.5; gx += 2.5) {
+        boxN(B, gx - 0.03, gx + 0.03, 3.38, 3.405, -1.0, 1.0, [0.08, 0.1, 0.12]);
       }
-    }
-
-    function noseStripD(t) {
-      const om = Math.max(0, 1 - t);
-      const c = 0.2215 * Math.pow(om, 1.35);
-      const hwv = 0.0535 * (1 - 0.25 * t);
-      return c + hwv + 0.0015 * om;
-    }
-
-    function addNoseStrip(car) {
-      if (!car.noseDir) return;
-      const t0 = 0.012, t1 = 0.94, N = 22;
-      [1, -1].forEach(function (side) {
-        const col = side > 0 ? [0.27, 2.25, 2.08] : [0.15, 1.35, 1.24];
-        for (let k = 0; k < N; k++) {
-          const ta = t0 + (t1 - t0) * k / N;
-          const tb = t0 + (t1 - t0) * (k + 1) / N;
-          const da = noseStripD(ta), db = noseStripD(tb);
-          const va0 = side > 0 ? 0.5 - (da + 0.0032) : 0.5 + (da + 0.0032);
-          const va1 = side > 0 ? 0.5 - (da - 0.0032) : 0.5 + (da - 0.0032);
-          const vb0 = side > 0 ? 0.5 - (db + 0.0032) : 0.5 + (db + 0.0032);
-          const vb1 = side > 0 ? 0.5 - (db - 0.0032) : 0.5 + (db - 0.0032);
-          const pA = noseSurface(car, ta, va0, 0.0065);
-          const pB = noseSurface(car, tb, vb0, 0.0065);
-          const pC = noseSurface(car, tb, vb1, 0.0065);
-          const pD = noseSurface(car, ta, va1, 0.0065);
-          glow.quad(pA, pB, pC, pD, null, null, null, null, col, col, col, col);
-        }
-      });
-    }
-
-    function addNosePatch(car, ta, tb, va, vb, extra, color) {
-      const a = noseSurface(car, ta, va, extra);
-      const b = noseSurface(car, tb, va, extra);
-      const c = noseSurface(car, tb, vb, extra);
-      const d = noseSurface(car, ta, vb, extra);
-      glow.quad(a, b, c, d, null, null, null, null, color, color, color, color);
-    }
-
-    cars.forEach(function (car) {
-      addBodyStrip(car, 1);
-      addBodyStrip(car, -1);
-      addNoseStrip(car);
-    });
-
-    // Nose lamps: cool-white headlights on the front, lacquer-red tail lamps on the rear.
-    cars.forEach(function (car) {
-      if (!car.noseDir) return;
-      const isFront = car.noseDir > 0;
-      const lampCol = isFront ? [3.5, 3.65, 4.0] : [3.6, 0.17, 0.12];
-      addNosePatch(car, 0.775, 0.905, 0.336, 0.370, 0.0065, lampCol);
-      addNosePatch(car, 0.775, 0.905, 1 - 0.370, 1 - 0.336, 0.0065, lampCol);
-      // Small inner projector lamps.
-      addNosePatch(car, 0.805, 0.875, 0.378, 0.392, 0.0065, lampCol);
-      addNosePatch(car, 0.805, 0.875, 1 - 0.392, 1 - 0.378, 0.0065, lampCol);
-
-      const hp = noseSurface(car, 0.84, 0.354, 0.030);
-      if (isFront) {
-        halos.push({ x: hp[0], y: hp[1], z: hp[2], w: 0.72, h: 0.62, c: [0.50, 0.60, 0.76] });
-        halos.push({
-          x: car.noseBaseX + NOSE_LEN * 0.95 + 0.28, y: -0.09, z: 0.17,
-          w: 1.70, h: 0.54, c: [0.20, 0.26, 0.36],
+      // pantograph on mid car (index 2)
+      if (kind === 'mid') {
+        var px = 0.2;
+        [-0.5, 0.5].forEach(function (pz) {
+          cylY(B, px - 0.55, 3.38, pz, 0.11, 0.1, 0.26, 6, [0.38, 0.42, 0.46]);
+          cylY(B, px + 0.55, 3.38, pz, 0.11, 0.1, 0.26, 6, [0.38, 0.42, 0.46]);
         });
-        halos.push({
-          x: car.noseBaseX + NOSE_LEN * 0.93, y: -0.11, z: 0.22,
-          w: 1.05, h: 0.72, c: [0.28, 0.36, 0.50],
+        beam(B, [px - 0.55, 3.66, -0.5], [px + 0.3, 4.12, -0.18], 0.035, [0.18, 0.21, 0.25]);
+        beam(B, [px - 0.55, 3.66, 0.5], [px + 0.3, 4.12, 0.18], 0.035, [0.18, 0.21, 0.25]);
+        beam(B, [px + 0.3, 4.12, -0.18], [px + 0.62, 4.32, -0.62], 0.03, [0.22, 0.26, 0.3]);
+        beam(B, [px + 0.3, 4.12, 0.18], [px + 0.62, 4.32, 0.62], 0.03, [0.22, 0.26, 0.3]);
+        beam(B, [px + 0.62, 4.32, -0.7], [px + 0.62, 4.32, 0.7], 0.04, [0.3, 0.34, 0.38]);
+        // roof cable boxes
+        boxN(B, -2.9, -2.4, 3.38, 3.66, -0.35, 0.35, [0.18, 0.22, 0.26]);
+      }
+      // ends
+      if (kind === 'front') {
+        // dark wrap windshield, destination screen, headlights
+        boxN(B, 8.5, 8.55, 2.0, 3.08, -1.12, 1.12, glass);
+        boxN(B, 8.52, 8.58, 2.52, 2.95, -0.5, 0.5, [0.006, 0.01, 0.016]);
+        boxN(B, 8.54, 8.6, 2.84, 3.04, -0.62, 0.62, amber);
+        // headlights pairs
+        [-0.92, 0.92].forEach(function (hz) {
+          boxN(B, 8.5, 8.6, 1.1, 1.42, hz - 0.25, hz + 0.25, head);
+          boxN(B, 8.51, 8.59, 0.94, 1.02, hz - 0.28, hz + 0.28, [0.9, 0.65, 0.32]);
         });
+        // cowcatcher / lower skirt
+        boxN(B, 8.5, 8.68, 0.42, 0.82, -1.05, 1.05, [0.045, 0.055, 0.07]);
+        // wipers
+        boxN(B, 8.56, 8.6, 2.1, 2.65, -0.3, -0.26, [0.008, 0.01, 0.014]);
+        boxN(B, 8.56, 8.6, 2.1, 2.65, 0.26, 0.3, [0.008, 0.01, 0.014]);
+      } else if (kind === 'rear') {
+        boxN(B, -8.55, -8.5, 2.0, 3.08, -1.12, 1.12, glass);
+        [-0.9, 0.9].forEach(function (hz) {
+          boxN(B, -8.58, -8.5, 1.12, 1.34, hz - 0.18, hz + 0.18, tail);
+        });
+        boxN(B, -8.68, -8.5, 0.42, 0.82, -1.05, 1.05, [0.045, 0.055, 0.07]);
       } else {
-        halos.push({ x: hp[0], y: hp[1], z: hp[2], w: 0.56, h: 0.46, c: [0.62, 0.07, 0.05] });
-        halos.push({
-          x: car.noseBaseX - NOSE_LEN * 0.95 - 0.12, y: -0.10, z: 0.16,
-          w: 0.95, h: 0.55, c: [0.42, 0.05, 0.04],
+        // middle cars have dark end windows/gangway only
+        [-8.52, 8.52].forEach(function (ex) {
+          boxN(B, Math.min(ex, ex + 0.04), Math.max(ex, ex + 0.04), 1.5, 2.95, -1.05, 1.05, [0.015, 0.02, 0.028]);
         });
       }
-    });
+      return B.geometry();
+    }
 
-    // Rear-end tail lamps on the coupling cap.
+    var trainMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    var carGeos = { front: buildCarGeometry('front'), mid: buildCarGeometry('mid'), rear: buildCarGeometry('rear') };
+    var CAR_LEN = 17.0, CAR_PITCH = 17.5, CAR_BOGIE = 6.1, CAR_COUNT = 5;
+    var cars = [];
+    for (var ci = 0; ci < CAR_COUNT; ci++) {
+      var kind = ci === 0 ? 'front' : ci === CAR_COUNT - 1 ? 'rear' : 'mid';
+      var mesh = new T.Mesh(carGeos[kind], trainMat);
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      mesh.name = 'train-car-' + ci;
+      mesh.castShadow = false; mesh.receiveShadow = false;
+      root.add(mesh);
+      cars.push(mesh);
+    }
+    // train light glow points
+    var trainGlowGeo = new T.BufferGeometry();
+    var trainGlowPos = new Float32Array(4 * 3), trainGlowCol = new Float32Array(4 * 3);
+    var tgPos = new T.BufferAttribute(trainGlowPos, 3), tgCol = new T.BufferAttribute(trainGlowCol, 3);
+    tgPos.setUsage(T.DynamicDrawUsage); tgCol.setUsage(T.DynamicDrawUsage);
+    trainGlowGeo.setAttribute('position', tgPos);
+    trainGlowGeo.setAttribute('color', tgCol);
+    var trainGlowMat = new T.PointsMaterial({
+      map: glowTex, size: 1.15, sizeAttenuation: true, vertexColors: true,
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false
+    });
+    var trainGlow = new T.Points(trainGlowGeo, trainGlowMat);
+    trainGlow.frustumCulled = false; trainGlow.renderOrder = 5; trainGlow.name = 'train-lights';
+    root.add(trainGlow);
+
+    var tmpPos = new T.Vector3(), tmpF = [0, 0, 0], tmpR = [0, 0, 0], tmpMid = [0, 0, 0], tmpFwd = [0, 0, 0];
+    var tmpMat = new T.Matrix4();
+    function placeCar(mesh, sCenter) {
+      var pf = L.sampleRail(sCenter + CAR_BOGIE);
+      var pr = L.sampleRail(sCenter - CAR_BOGIE);
+      tmpF[0] = pf.X; tmpF[1] = L.railTop; tmpF[2] = pf.z;
+      tmpR[0] = pr.X; tmpR[1] = L.railTop; tmpR[2] = pr.z;
+      tmpMid[0] = (tmpF[0] + tmpR[0]) / 2;
+      tmpMid[1] = L.railTop;
+      tmpMid[2] = (tmpF[2] + tmpR[2]) / 2;
+      var fx = tmpF[0] - tmpR[0], fz = tmpF[2] - tmpR[2];
+      var fl = Math.sqrt(fx * fx + fz * fz) || 1;
+      fx /= fl; fz /= fl;
+      // basis columns: X=forward, Y=up, Z=forward x up = (-fz, 0, fx)? Check: (fx,0,fz)x(0,1,0) = (-fz,0,fx)
+      var zx = -fz, zz = fx;
+      tmpMat.set(
+        fx, 0, zx, tmpMid[0],
+        0, 1, 0, tmpMid[1],
+        fz, 0, zz, tmpMid[2],
+        0, 0, 0, 1
+      );
+      mesh.matrix.copy(tmpMat);
+      mesh.matrixWorldNeedsUpdate = true;
+      return { x: tmpMid[0], z: tmpMid[2], fx: fx, fz: fz };
+    }
+
+    // -------------------------------------------------- Road traffic
+    var vehicles = [];
     (function () {
-      const car = cars[0];
-      const xt = car.noseBaseX - NOSE_LEN - 0.016;
-      [-0.19, 0.19].forEach(function (zc) {
-        const col = [3.3, 0.15, 0.11];
-        glow.quad([xt, -0.052, zc - 0.055], [xt, 0.012, zc - 0.055], [xt, 0.012, zc + 0.055], [xt, -0.052, zc + 0.055],
-          null, null, null, null, col, col, col, col);
-      });
-    })();
-
-    // Car-level warm interior wash + cyan under-band wash (additive halos).
-    cars.forEach(function (car) {
-      const len = car.x1 - car.x0;
-      const midx = (car.x0 + car.x1) * 0.5;
-      const wc = bodyPoint(car, 1, 0.5, 0.282, 0.055);
-      halos.push({ x: midx, y: wc[1], z: wc[2], w: len * 0.97, h: 0.50, c: [0.052, 0.032, 0.014] });
-      const sc = bodyPoint(car, 1, 0.5, 0.2245, 0.048);
-      halos.push({ x: midx, y: sc[1], z: sc[2], w: len * 0.99, h: 0.32, c: [0.018, 0.17, 0.15] });
-      if (car.noseDir) {
-        [[0.42, 0.46, 0.24, [0.018, 0.155, 0.14]], [0.72, 0.30, 0.20, [0.014, 0.12, 0.11]]].forEach(function (spec) {
-          const t = spec[0], d = noseStripD(t);
-          const np = noseSurface(car, t, 0.5 - d, 0.032);
-          halos.push({ x: np[0], y: np[1], z: np[2], w: spec[1], h: spec[2], c: spec[3] });
-        });
-      }
-    });
-
-    // --- 1d. Additive bloom quads (halos / lens glow / headlight beam) ---
-    const bloom = new Builder(true, true);
-    function addSpriteQuad(b, cx, cy, cz, w, h, color) {
-      const p0 = [cx - w * 0.5, cy - h * 0.5, cz];
-      const p1 = [cx + w * 0.5, cy - h * 0.5, cz];
-      const p2 = [cx + w * 0.5, cy + h * 0.5, cz];
-      const p3 = [cx - w * 0.5, cy + h * 0.5, cz];
-      b.quad(p0, p1, p2, p3, [0, 0], [1, 0], [1, 1], [0, 1], color, color, color, color);
-    }
-    for (let i = 0; i < halos.length; i++) {
-      const h = halos[i];
-      addSpriteQuad(bloom, h.x, h.y, h.z, h.w, h.h, h.c);
-    }
-
-    // --- 1e. Train meshes ---
-    const trainRoot = new T.Group();
-    trainRoot.name = 'transit-train';
-    scene.add(trainRoot);
-
-    const shellMat = new T.MeshBasicMaterial({
-      map: atlas.tex, color: 0x8597b0,
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const shellMesh = new T.Mesh(shell.geometry(), shellMat);
-    shellMesh.name = 'transit:train-shell';
-    trainRoot.add(shellMesh);
-
-    const hardwareMat = new T.MeshBasicMaterial({
-      vertexColors: true,
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const hardwareMesh = new T.Mesh(hardware.geometry(), hardwareMat);
-    hardwareMesh.name = 'transit:train-hardware';
-    trainRoot.add(hardwareMesh);
-
-    const glowMat = new T.MeshBasicMaterial({
-      color:0xa9b8cd,
-      vertexColors: true,
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const glowMesh = new T.Mesh(glow.geometry(), glowMat);
-    glowMesh.name = 'transit:train-glow';
-    trainRoot.add(glowMesh);
-
-    const glowTex = createGlowTexture();
-    const bloomMat = new T.MeshBasicMaterial({
-      map: glowTex,
-      vertexColors: true,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      side: T.DoubleSide,
-    });
-    const bloomMesh = new T.Mesh(bloom.geometry(), bloomMat);
-    bloomMesh.name = 'transit:train-bloom';
-    bloomMesh.renderOrder = 4;
-    trainRoot.add(bloomMesh);
-
-    const initialTrainX = (typeof state.trainX === 'number' ? state.trainX : -9) * 4;
-    trainRoot.position.set(initialTrainX, TRAIN_Y, TRAIN_Z);
-
-    // ═════════════════════════════════════════════════════════════════════
-    // 2. CURVED INTERCHANGE — geometry, arc-length table, structure
-    // ═════════════════════════════════════════════════════════════════════
-    const ROAD = {
-      y: -4.25,
-      halfW: 1.65,
-      deckDrop: 0.30,
-      rx: 13.0,
-      rz: 17.0,
-      cx: -7.0,
-      cz: -14.0,
-      u0: -1.95,
-      u1: Math.PI * 0.5 + 1.80,
-    };
-    const ARC_N = 256;
-
-    function frameAtU(u, out) {
-      const f = out || {};
-      f.u = u;
-      // Continue tangentially beneath the apartment and behind the west buildings.
-      u = clamp(u, 0, Math.PI / 2);
-      f.x = ROAD.cx + ROAD.rx * Math.cos(u);
-      f.z = ROAD.cz - ROAD.rz * Math.sin(u);
-      let tx = -ROAD.rx * Math.sin(u), tz = -ROAD.rz * Math.cos(u);
-      f.x += tx * (f.u - u);
-      f.z += tz * (f.u - u);
-      const tl = Math.sqrt(tx * tx + tz * tz) || 1;
-      f.tx = tx / tl; f.tz = tz / tl;
-      let lx = ROAD.rz * Math.cos(u), lz = -ROAD.rx * Math.sin(u);
-      const ll = Math.sqrt(lx * lx + lz * lz) || 1;
-      f.lx = lx / ll; f.lz = lz / ll;
-      return f;
-    }
-
-    const arcU = new Float64Array(ARC_N + 1);
-    const arcCum = new Float64Array(ARC_N + 1);
-    let totalArc = 0;
-    for (let i = 0; i <= ARC_N; i++) {
-      arcU[i] = ROAD.u0 + (ROAD.u1 - ROAD.u0) * (i / ARC_N);
-      if (i > 0) {
-        const fa = frameAtU(arcU[i - 1]), fb = frameAtU(arcU[i]);
-        totalArc += Math.hypot(fb.x - fa.x, fb.z - fa.z);
-      }
-      arcCum[i] = totalArc;
-    }
-    function sToU(s) {
-      // Static deck geometry must include the final point. Vehicles wrap before this lookup.
-      s = clamp(s, 0, 1);
-      const target = s * totalArc;
-      let lo = 0, hi = ARC_N;
-      while (lo + 1 < hi) {
-        const mid = (lo + hi) >> 1;
-        if (arcCum[mid] <= target) lo = mid; else hi = mid;
-      }
-      const seg = arcCum[hi] - arcCum[lo] || 1;
-      const t = (target - arcCum[lo]) / seg;
-      return arcU[lo] + (arcU[hi] - arcU[lo]) * t;
-    }
-
-    const concreteTex = createConcreteTexture();
-    const struct = new Builder(true, true);
-    const TILE = 1.9;
-
-    // Concrete palette (vertex colors multiply the cement texture in linear space).
-    const C = {
-      top: [0.90, 0.93, 0.98],
-      up: [0.84, 0.88, 0.94],
-      low: [0.42, 0.47, 0.55],
-      bot: [0.21, 0.25, 0.32],
-      deckTop: [0.52, 0.56, 0.62],
-      deckUp: [0.78, 0.82, 0.88],
-      deckLow: [0.36, 0.41, 0.49],
-      deckBot: [0.18, 0.22, 0.29],
-      barrierTop: [1.02, 1.06, 1.12],
-      barrierUp: [0.95, 0.99, 1.05],
-      barrierLow: [0.44, 0.49, 0.57],
-      pierTop: [0.80, 0.84, 0.90],
-      pierLow: [0.24, 0.29, 0.37],
-      steelDark: [0.060, 0.074, 0.095],
-      steelMid: [0.16, 0.19, 0.235],
-      steelRailTop: [1.25, 1.34, 1.45],
-      steelSide: [0.17, 0.20, 0.24],
-      railLow: [0.06, 0.075, 0.095],
-      wire: [0.46, 0.52, 0.60],
-      railStrip: [0.55, 0.63, 0.72],
-    };
-
-    // --- 2a. Elevated rail viaduct (deck, piers, rails, barriers, catenary) ---
-    const VIA_LEN = 88;
-    const VIA_Z = TRAIN_Z;
-    addBox(struct, 0, -1.93, VIA_Z, VIA_LEN, 0.26, 1.42, C.deckTop, C.deckUp, C.deckLow, C.deckBot, TILE);
-    // Slab track bed.
-    addBox(struct, 0, -1.79, VIA_Z, VIA_LEN, 0.028, 1.08, C.deckTop, C.deckLow, C.deckBot, C.deckBot, TILE);
-    // Two polished rails.
-    [-0.216, 0.216].forEach(function (dz) {
-      addBox(struct, 0, RAIL_TOP - 0.03, VIA_Z + dz, VIA_LEN, 0.06, 0.042,
-        C.steelRailTop, C.steelSide, C.railLow, C.railLow, TILE);
-      addBox(struct, 0, RAIL_TOP + 0.002, VIA_Z + dz, VIA_LEN, 0.008, 0.020,
-        [1.7, 1.82, 1.96], C.railStrip, C.railStrip, C.railStrip, 0);
-    });
-    // Low sound-barrier walls with steel handrail + posts.
-    const wallTopY = -1.69;
-    [-0.70, 0.70].forEach(function (dz) {
-      addBox(struct, 0, (RAIL_TOP - 0.06 + wallTopY) * 0.5, VIA_Z + dz, VIA_LEN, wallTopY - (RAIL_TOP - 0.06), 0.07,
-        C.barrierTop, C.barrierUp, C.barrierLow, C.deckBot, TILE);
-      addBox(struct, 0, wallTopY + 0.025, VIA_Z + dz, VIA_LEN, 0.028, 0.032,
-        C.railStrip, C.steelSide, C.steelDark, C.steelDark, 0.8);
-    });
-    for (let x = -44; x <= 44; x += 4.4) {
-      [-0.70, 0.70].forEach(function (dz) {
-        addBox(struct, x, wallTopY + 0.035, VIA_Z + dz, 0.036, 0.185, 0.045,
-          C.steelMid, C.steelMid, C.steelDark, C.steelDark, 0);
-      });
-    }
-    // Pier columns + flared cap beams every 10 m.
-    for (let x = -40; x <= 40; x += 10) {
-      addBox(struct, x, -2.34, VIA_Z, 1.22, 0.52, 1.30, C.pierTop, C.deckUp, C.deckLow, C.deckBot, TILE);
-      addBox(struct, x, -16.2, VIA_Z, 0.56, 28.24, 0.98, C.pierTop, [0.70, 0.75, 0.82], C.pierLow, C.deckBot, 2.5);
-      // Chamfered knee blocks under the cap.
-      [-0.56, 0.56].forEach(function (dx) {
-        addBox(struct, x + dx, -2.72, VIA_Z, 0.20, 0.26, 0.86, C.deckUp, C.deckLow, C.deckBot, C.deckBot, TILE);
-      });
-    }
-    // Overhead catenary portals, contact/messenger wires and droppers.
-    const WIRE_Y = -0.62;
-    for (let x = -36; x <= 36; x += 9) {
-      [-0.74, 0.74].forEach(function (dz) {
-        addBox(struct, x, -1.08, VIA_Z + dz, 0.044, 1.44, 0.044,
-          C.steelMid, C.steelMid, C.steelDark, C.steelDark, 0.9);
-      });
-      addBox(struct, x, -0.385, VIA_Z, 0.05, 0.06, 1.56, C.steelMid, C.steelMid, C.steelDark, C.steelDark, 0.9);
-      addBar(struct, [x, -0.43, VIA_Z + 0.72], [x, WIRE_Y, VIA_Z + 0.02], 0.010, C.steelDark, 1.2);
-      addBar(struct, [x, -0.43, VIA_Z - 0.72], [x, WIRE_Y, VIA_Z - 0.02], 0.010, C.steelDark, 1.2);
-      addBar(struct, [x, WIRE_Y, VIA_Z], [x, -0.53, VIA_Z], 0.007, C.steelDark, 1.2);
-    }
-    addBox(struct, 0, WIRE_Y, VIA_Z, VIA_LEN, 0.012, 0.012, C.wire, C.wire, C.wire, C.wire, 0);
-    addBox(struct, 0, -0.53, VIA_Z, VIA_LEN, 0.010, 0.010, C.wire, C.wire, C.wire, C.wire, 0);
-    for (let x = -31.5; x <= 40; x += 4.5) {
-      addBar(struct, [x, -0.53, VIA_Z], [x, WIRE_Y, VIA_Z], 0.0055, C.steelDark, 1.2);
-    }
-
-    // --- 2b. Curved expressway deck, parapet barriers and piers ---
-    const ROAD_SEGS = 156;
-    const deckBotY = ROAD.y - ROAD.deckDrop;
-    const deckTopY = ROAD.y - 0.012;
-    const barrierH = 0.27;
-    const barrierBaseY = ROAD.y - 0.005;
-    const barrierTopY = barrierBaseY + barrierH;
-
-    function roadFrameS(s) { return frameAtU(sToU(s)); }
-    function roadPos(f, lat, y) {
-      return [f.x + f.lx * lat, y, f.z + f.lz * lat];
-    }
-
-    // Sample the curve once for all ribbon extrusions.
-    const roadFrames = [];
-    for (let i = 0; i <= ROAD_SEGS; i++) roadFrames.push(roadFrameS(i / ROAD_SEGS));
-
-    for (let i = 0; i < ROAD_SEGS; i++) {
-      const f0 = roadFrames[i], f1 = roadFrames[i + 1];
-      const s0 = i / ROAD_SEGS, s1 = (i + 1) / ROAD_SEGS;
-      const len0 = s0 * totalArc, len1 = s1 * totalArc;
-      const lw = ROAD.halfW;
-
-      // Deck side walls.
-      [-1, 1].forEach(function (side) {
-        const lat = side * lw;
-        const a0 = roadPos(f0, lat, deckTopY), a1 = roadPos(f1, lat, deckTopY);
-        const b0 = roadPos(f0, lat, deckBotY), b1 = roadPos(f1, lat, deckBotY);
-        struct.quad(a0, b0, b1, a1,
-          [len0 / TILE, deckTopY / TILE], [len0 / TILE, deckBotY / TILE],
-          [len1 / TILE, deckBotY / TILE], [len1 / TILE, deckTopY / TILE],
-          C.deckUp, C.deckLow, C.deckLow, C.deckUp);
-      });
-      // Deck underside.
-      const u0 = roadPos(f0, -lw, deckBotY), u1 = roadPos(f1, -lw, deckBotY);
-      const u2 = roadPos(f1, lw, deckBotY), u3 = roadPos(f0, lw, deckBotY);
-      struct.quad(u0, u1, u2, u3,
-        [len0 / TILE, 0], [len1 / TILE, 0], [len1 / TILE, 2 * lw / TILE], [len0 / TILE, 2 * lw / TILE],
-        C.deckBot, C.deckBot, C.deckBot, C.deckBot);
-      // Hidden/unhidden top slab edge under the road overlay.
-      const t0 = roadPos(f0, -lw, deckTopY), t1 = roadPos(f1, -lw, deckTopY);
-      const t2 = roadPos(f1, lw, deckTopY), t3 = roadPos(f0, lw, deckTopY);
-      struct.quad(t0, t1, t2, t3,
-        [len0 / TILE, 0], [len1 / TILE, 0], [len1 / TILE, 2 * lw / TILE], [len0 / TILE, 2 * lw / TILE],
-        C.deckLow, C.deckLow, C.deckLow, C.deckLow);
-
-      // Parapet barriers: inner face, outer face, top capless cap + steel rail.
-      [-1, 1].forEach(function (side) {
-        const latC = side * (lw - 0.052);
-        const inner = latC - side * 0.042;
-        const outer = latC + side * 0.042;
-        const iT0 = roadPos(f0, inner, barrierTopY), iT1 = roadPos(f1, inner, barrierTopY);
-        const iB0 = roadPos(f0, inner, barrierBaseY), iB1 = roadPos(f1, inner, barrierBaseY);
-        const oT0 = roadPos(f0, outer, barrierTopY), oT1 = roadPos(f1, outer, barrierTopY);
-        const oB0 = roadPos(f0, outer, barrierBaseY), oB1 = roadPos(f1, outer, barrierBaseY);
-        // outer face
-        struct.quad(oT0, oB0, oB1, oT1,
-          [len0 / TILE, barrierTopY / TILE], [len0 / TILE, barrierBaseY / TILE],
-          [len1 / TILE, barrierBaseY / TILE], [len1 / TILE, barrierTopY / TILE],
-          C.barrierUp, C.barrierLow, C.barrierLow, C.barrierUp);
-        // inner face
-        struct.quad(iT0, iT1, iB1, iB0,
-          [len0 / TILE, barrierTopY / TILE], [len1 / TILE, barrierTopY / TILE],
-          [len1 / TILE, barrierBaseY / TILE], [len0 / TILE, barrierBaseY / TILE],
-          C.barrierUp, C.barrierUp, C.barrierLow, C.barrierLow);
-        // top face
-        struct.quad(oT0, oT1, iT1, iT0,
-          [len0 / TILE, 0], [len1 / TILE, 0], [len1 / TILE, 0.09 / TILE], [len0 / TILE, 0.09 / TILE],
-          C.barrierTop, C.barrierTop, C.barrierTop, C.barrierTop);
-        // steel guard rail on top of the parapet
-        const grIn = latC - 0.016, grOut = latC + 0.016;
-        const gy = barrierTopY + 0.016;
-        const g0 = roadPos(f0, grIn, gy), g1 = roadPos(f1, grIn, gy);
-        const g2 = roadPos(f1, grOut, gy), g3 = roadPos(f0, grOut, gy);
-        struct.quad(g0, g1, g2, g3,
-          [len0 / TILE, 0], [len1 / TILE, 0], [len1 / TILE, 0.03 / TILE], [len0 / TILE, 0.03 / TILE],
-          C.railStrip, C.railStrip, C.railStrip, C.railStrip);
-      });
-    }
-
-    // Span piers under the curved deck (round columns + transverse cap beams).
-    const PIER_FRACS = Array.from({ length: 14 }, (_,i) => (i+.5)/14);
-    const CAP_Y = ROAD.y - .42;
-    PIER_FRACS.forEach(function (sFr) {
-      const f = roadFrameS(sFr);
-      const axL = [f.lx, 0, f.lz];
-      const axT = [f.tx, 0, f.tz];
-      addOrientedBox(struct, [f.x, CAP_Y, f.z], axL, AX_Y, axT, 1.30, 0.14, 0.38,
-        C.pierTop, C.pierTop, C.pierLow, C.deckBot, TILE);
-      addCylinderY(struct, f.x, f.z, CAP_Y - .02, -30.4, 0.37, 14, C.barrierLow, C.pierTop, C.pierLow, C.pierTop, 2.4);
-    });
-
-    // Lamp posts + overhead sign gantry (structure part). Points are added below.
-    const roadLampSpecs = [];
-    const LAMP_S = [0.055, 0.17, 0.285, 0.40, 0.515, 0.63, 0.745, 0.86, 0.955];
-    LAMP_S.forEach(function (sPos, idx) {
-      const f = roadFrameS(sPos);
-      const side = idx % 2 === 0 ? 1 : -1;
-      const lat = side * (ROAD.halfW - 0.052);
-      const base = [f.x + f.lx * lat, barrierTopY, f.z + f.lz * lat];
-      const top = [base[0], base[1] + 0.92, base[2]];
-      const end = [top[0] - f.lx * side * 0.42, top[1] + 0.055, top[2] - f.lz * side * 0.42];
-      addBar(struct, base, top, 0.023, C.steelDark, 1.2);
-      addBar(struct, top, end, 0.019, C.steelDark, 1.2);
-      addOrientedBox(struct, [end[0], end[1] - 0.02, end[2]], [f.lx, 0, f.lz], AX_Y, [f.tx, 0, f.tz],
-        0.11, 0.022, 0.055, C.steelMid, C.steelMid, C.steelDark, C.steelDark, 0);
-      const warm = idx % 3 !== 2;
-      roadLampSpecs.push({
-        p: [end[0], end[1] - 0.042, end[2]],
-        c: warm ? [2.85, 1.62, 0.68] : [1.55, 1.86, 2.22],
-      });
-    });
-
-    // Overhead green direction signs at s ≈ 0.56.
-    const SIGN_S = 0.58;
-    const gantryF = roadFrameS(SIGN_S);
-    const gantryAxL = [gantryF.lx, 0, gantryF.lz];
-    const gantryAxT = [gantryF.tx, 0, gantryF.tz];
-    const GANTRY_Y = ROAD.y + 1.26;
-    [-1, 1].forEach(function (side) {
-      const lat = side * (ROAD.halfW - 0.052);
-      const pB = [gantryF.x + gantryF.lx * lat, barrierTopY, gantryF.z + gantryF.lz * lat];
-      const pT = [pB[0], GANTRY_Y + 0.02, pB[2]];
-      addBar(struct, pB, pT, 0.034, C.steelMid, 1.2);
-    });
-    addBar(struct,
-      [gantryF.x - gantryF.lx * 1.62, GANTRY_Y, gantryF.z - gantryF.lz * 1.62],
-      [gantryF.x + gantryF.lx * 1.62, GANTRY_Y, gantryF.z + gantryF.lz * 1.62],
-      0.034, C.steelMid, 1.2);
-
-    const signPanels = [
-      { lat: -0.72, width: 1.02, height: 0.36, u0: 0.0, u1: 0.5 },
-      { lat: 0.78, width: 1.02, height: 0.36, u0: 0.5, u1: 1.0 },
-    ];
-    const SIGN_Y = GANTRY_Y - 0.075 - 0.18;
-    const signBuilder = new Builder(true, false);
-    signPanels.forEach(function (sp) {
-      // Dark backing box behind the printed face.
-      const backCenter = [
-        gantryF.x + gantryF.lx * sp.lat - gantryF.tx * 0.035,
-        SIGN_Y,
-        gantryF.z + gantryF.lz * sp.lat - gantryF.tz * 0.035,
-      ];
-      addOrientedBox(struct, backCenter, gantryAxL, AX_Y, gantryAxT, sp.width * 0.5 + 0.02, sp.height * 0.5 + 0.02, 0.025,
-        C.steelDark, C.steelDark, C.steelDark, C.steelDark, 0);
-      const c = [
-        gantryF.x + gantryF.lx * sp.lat,
-        SIGN_Y,
-        gantryF.z + gantryF.lz * sp.lat,
-      ];
-      const hw = sp.width * 0.5, hh = sp.height * 0.5;
-      const bl = [c[0] - gantryF.lx * hw, c[1] - hh, c[2] - gantryF.lz * hw];
-      const br = [c[0] + gantryF.lx * hw, c[1] - hh, c[2] + gantryF.lz * hw];
-      const tr = [c[0] + gantryF.lx * hw, c[1] + hh, c[2] + gantryF.lz * hw];
-      const tl = [c[0] - gantryF.lx * hw, c[1] + hh, c[2] - gantryF.lz * hw];
-      signBuilder.quad(bl, br, tr, tl,
-        [sp.u0, 0], [sp.u1, 0], [sp.u1, 1], [sp.u0, 1], null, null, null, null);
-      // Cool floodlight fixtures above each sign.
-      roadLampSpecs.push({
-        p: [c[0], c[1] + hh + 0.09, c[2] - gantryF.tx * 0.10 + 0.0],
-        c: [1.55, 1.78, 2.05],
-      });
-    });
-
-    const structMat = new T.MeshBasicMaterial({
-      map: concreteTex, color: 0x475576,
-      vertexColors: true,
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const structMesh = new T.Mesh(struct.geometry(), structMat);
-    structMesh.name = 'transit:concrete-structure';
-    scene.add(structMesh);
-
-    const signMat = new T.MeshBasicMaterial({
-      map: createSignTexture(),
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const signMesh = new T.Mesh(signBuilder.geometry(), signMat);
-    signMesh.name = 'transit:highway-signs';
-    scene.add(signMesh);
-
-    // ═════════════════════════════════════════════════════════════════════
-    // 3. WET ROAD SURFACE + DYNAMIC REFLECTION OVERLAY
-    // ═════════════════════════════════════════════════════════════════════
-    const roadTex = createRoadTexture();
-    const roadBuilder = new Builder(true, false);
-    const ACROSS_N = 3;
-    for (let i = 0; i < ROAD_SEGS; i++) {
-      const f0 = roadFrames[i], f1 = roadFrames[i + 1];
-      const s0 = i / ROAD_SEGS, s1 = (i + 1) / ROAD_SEGS;
-      for (let j = 0; j < ACROSS_N; j++) {
-        const a0 = j / ACROSS_N, a1 = (j + 1) / ACROSS_N;
-        const lat0 = (a0 * 2 - 1) * ROAD.halfW, lat1 = (a1 * 2 - 1) * ROAD.halfW;
-        const p00 = roadPos(f0, lat0, ROAD.y), p10 = roadPos(f0, lat1, ROAD.y);
-        const p11 = roadPos(f1, lat1, ROAD.y), p01 = roadPos(f1, lat0, ROAD.y);
-        // Top-facing winding (lateral × tangent = +Y).
-        roadBuilder.quad(p00, p10, p11, p01,
-          [s0, a0], [s0, a1], [s1, a1], [s1, a0], null, null, null, null);
-      }
-    }
-    const roadGeo = roadBuilder.geometry();
-    const roadMat = new T.MeshBasicMaterial({
-      map: roadTex,
-      side: T.DoubleSide,
-      fog: true,
-    });
-    const roadMesh = new T.Mesh(roadGeo, roadMat);
-    roadMesh.name = 'transit:wet-road';
-    scene.add(roadMesh);
-
-    // Additive wet-reflection ribbon (slightly lifted to avoid z-fighting).
-    const roadReflectBuilder = new Builder(true, false);
-    const REFLECT_LIFT = 0.014;
-    for (let i = 0; i < ROAD_SEGS; i++) {
-      const f0 = roadFrames[i], f1 = roadFrames[i + 1];
-      const s0 = i / ROAD_SEGS, s1 = (i + 1) / ROAD_SEGS;
-      for (let j = 0; j < ACROSS_N; j++) {
-        const a0 = j / ACROSS_N, a1 = (j + 1) / ACROSS_N;
-        const lat0 = (a0 * 2 - 1) * ROAD.halfW, lat1 = (a1 * 2 - 1) * ROAD.halfW;
-        const p00 = roadPos(f0, lat0, ROAD.y + REFLECT_LIFT), p10 = roadPos(f0, lat1, ROAD.y + REFLECT_LIFT);
-        const p11 = roadPos(f1, lat1, ROAD.y + REFLECT_LIFT), p01 = roadPos(f1, lat0, ROAD.y + REFLECT_LIFT);
-        roadReflectBuilder.quad(p00, p10, p11, p01,
-          [s0, a0], [s0, a1], [s1, a1], [s1, a0], null, null, null, null);
-      }
-    }
-    const roadReflectUniforms = {
-      uTime: { value: 0 },
-      uWet: { value: 1 },
-    };
-    const roadReflectMat = new T.ShaderMaterial({
-      uniforms: roadReflectUniforms,
-      vertexShader: [
-        'varying vec2 vUv;',
-        'void main() {',
-        '  vUv = uv;',
-        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
-        '}',
-      ].join('\n'),
-      fragmentShader: [
-        'varying vec2 vUv;',
-        'uniform float uTime;',
-        'uniform float uWet;',
-        'float hash21(vec2 p) {',
-        '  p = fract(p * vec2(123.34, 456.21));',
-        '  p += dot(p, p + 45.32);',
-        '  return fract(p.x * p.y);',
-        '}',
-        'float noise2(vec2 p) {',
-        '  vec2 i = floor(p);',
-        '  vec2 f = fract(p);',
-        '  f = f * f * (3.0 - 2.0 * f);',
-        '  float a = hash21(i);',
-        '  float b = hash21(i + vec2(1.0, 0.0));',
-        '  float c = hash21(i + vec2(0.0, 1.0));',
-        '  float d = hash21(i + vec2(1.0, 1.0));',
-        '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
-        '}',
-        'float fbm2(vec2 p) {',
-        '  float s = 0.0;',
-        '  float a = 0.5;',
-        '  for (int i = 0; i < 3; i++) {',
-        '    s += a * noise2(p);',
-        '    p = p * 2.07 + vec2(13.1, 7.7);',
-        '    a *= 0.5;',
-        '  }',
-        '  return s;',
-        '}',
-        'float laneBand(float across, float center, float width, float along) {',
-        '  float wob = sin(along * 63.0 + across * 27.0) * 0.006;',
-        '  wob += (noise2(vec2(along * 90.0, across * 22.0 + 2.0)) - 0.5) * 0.022;',
-        '  float d = across - center - wob;',
-        '  return exp(-(d * d) / (width * width));',
-        '}',
-        'void main() {',
-        '  float along = vUv.x;',
-        '  float across = vUv.y;',
-        '  float t = uTime;',
-        '  float n1 = fbm2(vec2(along * 170.0 - t * 0.55, across * 32.0));',
-        '  float n2 = fbm2(vec2(along * 64.0 + t * 0.22, across * 17.0 + 4.7));',
-        '  float fine = noise2(vec2(along * 520.0 - t * 3.2, across * 118.0));',
-        '  float puddle = smoothstep(0.34, 0.70, fbm2(vec2(along * 15.0, across * 8.0 + 2.0)));',
-        '  float wLane = laneBand(across, 0.17, 0.074, along) + laneBand(across, 0.345, 0.074, along) * 0.9;',
-        '  float rLane = laneBand(across, 0.655, 0.074, along) * 0.9 + laneBand(across, 0.83, 0.074, along);',
-        '  float pulseW = 0.52 + 0.48 * sin(along * 96.0 - t * 2.6 + n1 * 7.0);',
-        '  float pulseR = 0.52 + 0.48 * sin(along * 82.0 + t * 2.3 + across * 8.0 + n2 * 7.0);',
-        '  float dashW = smoothstep(0.42, 0.74, noise2(vec2(along * 58.0 - t * 1.8, 1.3)));',
-        '  float dashR = smoothstep(0.42, 0.74, noise2(vec2(along * 54.0 + t * 1.6, 7.9)));',
-        '  float shimmer = 0.30 + 0.70 * smoothstep(0.22, 0.86, n1 * 0.56 + fine * 0.62);',
-        '  vec3 col = vec3(0.0);',
-        '  col += vec3(0.58, 0.72, 0.88) * wLane * (0.28 + 0.72 * pulseW * dashW) * shimmer * 0.46;',
-        '  col += vec3(1.00, 0.10, 0.055) * rLane * (0.28 + 0.72 * pulseR * dashR) * shimmer * 0.52;',
-        '  float pn = smoothstep(0.50, 0.80, fbm2(vec2(along * 26.0 + 13.0, across * 5.0)));',
-        '  vec3 neon = mix(vec3(0.07, 0.66, 0.62), vec3(0.92, 0.46, 0.10), smoothstep(0.30, 0.72, n2));',
-        '  col += neon * puddle * (pn * 0.58 + n1 * 0.24) * 0.22 * shimmer;',
-        '  col += vec3(0.42, 0.54, 0.66) * fine * puddle * 0.075;',
-        '  float edge = smoothstep(0.03, 0.10, across) * (1.0 - smoothstep(0.90, 0.97, across));',
-        '  float ends = smoothstep(0.0, 0.065, along) * (1.0 - smoothstep(0.935, 1.0, along));',
-        '  float medianCut = 0.28 + 0.72 * smoothstep(0.012, 0.055, abs(across - 0.5));',
-        '  col *= edge * ends * medianCut * mix(0.35, 1.0, clamp(uWet, 0.0, 1.0));',
-        '  gl_FragColor = vec4(col, 1.0);',
-        '}',
-      ].join('\n'),
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-      fog: false,
-    });
-    const roadReflectMesh = new T.Mesh(roadReflectBuilder.geometry(), roadReflectMat);
-    roadReflectMesh.name = 'transit:wet-road-reflections';
-    roadReflectMesh.renderOrder = 2;
-    scene.add(roadReflectMesh);
-
-    // ═════════════════════════════════════════════════════════════════════
-    // 4. DYNAMIC TRAFFIC — 4 lanes, dense red/white lights, instanced bodies
-    // ═════════════════════════════════════════════════════════════════════
-    const LANES = [
-      { across: 0.170, dir: -1, speed: 0.060, count: 31, white: true },
-      { across: 0.345, dir: -1, speed: 0.067, count: 32, white: true },
-      { across: 0.655, dir: 1, speed: 0.058, count: 32, white: false },
-      { across: 0.830, dir: 1, speed: 0.064, count: 31, white: false },
-    ];
-    const BODY_COLORS = [
-      [0.66, 0.69, 0.72], [0.86, 0.86, 0.85], [0.30, 0.33, 0.37], [0.065, 0.075, 0.095],
-      [0.30, 0.055, 0.045], [0.05, 0.085, 0.16], [0.12, 0.19, 0.16], [0.42, 0.37, 0.30],
-      [0.78, 0.76, 0.70], [0.14, 0.15, 0.17],
-    ];
-    const vehicles = [];
-    (function () {
-      const rnd = makeRand(77123);
-      LANES.forEach(function (lane, li) {
-        for (let k = 0; k < lane.count; k++) {
-          const s0 = (k + li * 0.19 + 0.04) / lane.count + (rnd() - 0.5) * 0.012;
-          vehicles.push({
-            lane: li,
-            white: lane.white,
-            across: lane.across,
-            dir: lane.dir,
-            speed: lane.speed * .39,
-            s0: s0 - Math.floor(s0),
-            scaleX: 0.90 + rnd() * 0.24,
-            scaleY: 0.92 + rnd() * 0.20,
-            color: BODY_COLORS[Math.floor(rnd() * BODY_COLORS.length)],
-            whiteWarm: rnd() < 0.24,
-            power: 0.82 + rnd() * 0.36,
-            phase: rnd() * Math.PI * 2,
-            brake: 0.80 + rnd() * 0.20,
-          });
+      var rnd = mulberry(4410);
+      function addMainLane(offset, dir, count, speed, phase) {
+        for (var i = 0; i < count; i++) {
+          var s0 = (i + phase) / count;
+          vehicles.push({ type: 'main', offset: offset, dir: dir, count: count, idx: i, speed: speed, s0: s0, dMin: 10, dMax: 142, len: 4.4 });
         }
-      });
+      }
+      function addCrossLane(offset, dir, count, speed, phase) {
+        for (var i = 0; i < count; i++) {
+          var s0 = (i + phase) / count;
+          vehicles.push({ type: 'cross', offset: offset, dir: dir, count: count, idx: i, speed: speed, s0: s0, dMin: -55, dMax: 55, len: 4.4 });
+        }
+      }
+      // offsets in metres from centreline; left-hand traffic
+      addMainLane(-1.25, 1, 4, 5.4, 0.15);   // away from camera, inner left
+      addMainLane(-3.45, 1, 3, 4.6, 0.55);   // away, outer left
+      addMainLane(1.25, -1, 4, 5.0, 0.35);   // toward camera, inner right
+      addMainLane(3.45, -1, 3, 4.3, 0.75);   // toward, outer right
+      addCrossLane(-2.4, 1, 3, 4.8, 0.2);    // moving +X on D<50 side
+      addCrossLane(2.4, -1, 3, 4.5, 0.6);    // moving -X on D>50 side
     })();
 
-    // Low-poly two-box car geometry with baked gloss (roof > 1 for HDR highlights).
-    const carBodyBuilder = new Builder(false, true);
-    addOrientedBox(carBodyBuilder, [0, 0.058, 0], AX_X, AX_Y, AX_Z, 0.21, 0.042, 0.085,
-      [1.20, 1.26, 1.34], [0.66, 0.69, 0.74], [0.27, 0.29, 0.33], [0.055, 0.065, 0.08], 0);
-    addOrientedBox(carBodyBuilder, [-0.018, 0.118, 0], AX_X, AX_Y, AX_Z, 0.112, 0.036, 0.074,
-      [1.80, 1.92, 2.04], [0.24, 0.27, 0.32], [0.075, 0.086, 0.105], [0.04, 0.05, 0.06], 0);
-    const carBodyGeo = carBodyBuilder.geometry();
-    const carBodyMat = new T.MeshBasicMaterial({
-      vertexColors: true,
-      fog: true,
+    // Car geometry: local +X = front
+    var carGeo = (function () {
+      var B = new Batch(false, true);
+      var body = [0.018, 0.024, 0.034], bodyTop = [0.036, 0.045, 0.06], glass = [0.006, 0.009, 0.014];
+      var head = [3.2, 2.5, 1.6], tail = [3.1, 0.075, 0.045], amber = [1.3, 0.62, 0.13];
+      // lower body (length 4.4, width 1.8)
+      boxN(B, -2.2, 2.2, 0.34, 0.94, -0.9, 0.9, body, bodyTop);
+      // upper cabin
+      boxN(B, -1.25, 1.15, 0.94, 1.48, -0.78, 0.78, body, [0.028, 0.036, 0.048]);
+      // windows bands
+      boxN(B, -1.08, 0.98, 1.06, 1.38, -0.79, -0.77, glass);
+      boxN(B, -1.08, 0.98, 1.06, 1.38, 0.77, 0.79, glass);
+      boxN(B, 1.15, 1.17, 1.04, 1.38, -0.68, 0.68, glass);
+      boxN(B, -1.27, -1.25, 1.04, 1.38, -0.68, 0.68, glass);
+      // roof lamp (taxi)
+      boxN(B, -0.25, 0.25, 1.48, 1.64, -0.16, 0.16, amber);
+      // headlights
+      [-0.6, 0.6].forEach(function (z) { boxN(B, 2.2, 2.24, 0.62, 0.78, z - 0.18, z + 0.18, head); });
+      // tail lights
+      [-0.62, 0.62].forEach(function (z) { boxN(B, -2.24, -2.2, 0.62, 0.78, z - 0.18, z + 0.18, tail); });
+      // wheels
+      [[-1.38, -0.86], [-1.38, 0.86], [1.38, -0.86], [1.38, 0.86]].forEach(function (p) {
+        boxN(B, p[0] - 0.34, p[0] + 0.34, 0.0, 0.66, p[1] - 0.1, p[1] + 0.1, [0.004, 0.005, 0.006]);
+      });
+      // bumpers
+      boxN(B, 2.2, 2.28, 0.3, 0.46, -0.86, 0.86, [0.01, 0.014, 0.018]);
+      boxN(B, -2.28, -2.2, 0.3, 0.46, -0.86, 0.86, [0.01, 0.014, 0.018]);
+      return B.geometry();
+    })();
+    var carMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    var trafficMesh = new T.InstancedMesh(carGeo, carMat, vehicles.length);
+    trafficMesh.name = 'transit-traffic';
+    trafficMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    trafficMesh.frustumCulled = false;
+    root.add(trafficMesh);
+
+    // Traffic glow points (head + tail per vehicle)
+    var TRAFFIC_PTS = vehicles.length * 4;
+    var trafPos = new Float32Array(TRAFFIC_PTS * 3), trafCol = new Float32Array(TRAFFIC_PTS * 3);
+    var trafPosAttr = new T.BufferAttribute(trafPos, 3), trafColAttr = new T.BufferAttribute(trafCol, 3);
+    trafPosAttr.setUsage(T.DynamicDrawUsage); trafColAttr.setUsage(T.DynamicDrawUsage);
+    var trafGeo = new T.BufferGeometry();
+    trafGeo.setAttribute('position', trafPosAttr); trafGeo.setAttribute('color', trafColAttr);
+    var trafMat = new T.PointsMaterial({
+      map: glowTex, size: 0.78, sizeAttenuation: true, vertexColors: true,
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false
     });
-    const trafficBodies = new T.InstancedMesh(carBodyGeo, carBodyMat, vehicles.length);
-    trafficBodies.name = 'transit:traffic-bodies';
-    trafficBodies.castShadow = false;
-    trafficBodies.receiveShadow = false;
-    trafficBodies.frustumCulled = false;
-    trafficBodies.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    const tmpColor = new T.Color();
-    for (let i = 0; i < vehicles.length; i++) {
-      const c = vehicles[i].color;
-      tmpColor.setRGB(c[0], c[1], c[2]);
-      trafficBodies.setColorAt(i, tmpColor);
-    }
-    if (trafficBodies.instanceColor) trafficBodies.instanceColor.needsUpdate = true;
-    scene.add(trafficBodies);
+    var trafficGlow = new T.Points(trafGeo, trafMat);
+    trafficGlow.name = 'transit-traffic-lights';
+    trafficGlow.frustumCulled = false; trafficGlow.renderOrder = 5;
+    root.add(trafficGlow);
 
-    // Traffic lamp sprites: 3 HDR points per vehicle.
-    const TRAFFIC_PTS_PER_CAR = 3;
-    const trafficCount = vehicles.length * TRAFFIC_PTS_PER_CAR;
-    const trafficPos = new Float32Array(trafficCount * 3);
-    const trafficCol = new Float32Array(trafficCount * 3);
-    const trafficGeo = new T.BufferGeometry();
-    const trafficPosAttr = new T.BufferAttribute(trafficPos, 3);
-    const trafficColAttr = new T.BufferAttribute(trafficCol, 3);
-    trafficPosAttr.setUsage(T.DynamicDrawUsage);
-    trafficColAttr.setUsage(T.DynamicDrawUsage);
-    trafficGeo.setAttribute('position', trafficPosAttr);
-    trafficGeo.setAttribute('color', trafficColAttr);
-    const trafficMat = new T.PointsMaterial({
-      map: glowTex,
-      size: 0.39,
-      sizeAttenuation: true,
-      vertexColors: true,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      toneMapped: true,
-    });
-    const trafficLights = new T.Points(trafficGeo, trafficMat);
-    trafficLights.name = 'transit:traffic-lights';
-    trafficLights.frustumCulled = false;
-    trafficLights.renderOrder = 5;
-    scene.add(trafficLights);
-
-    // Static road lamps + sign floods (second points draw call, larger sprites).
-    const lampCount = roadLampSpecs.length;
-    const lampPos = new Float32Array(lampCount * 3);
-    const lampCol = new Float32Array(lampCount * 3);
-    for (let i = 0; i < lampCount; i++) {
-      const sp = roadLampSpecs[i];
-      lampPos[i * 3] = sp.p[0]; lampPos[i * 3 + 1] = sp.p[1]; lampPos[i * 3 + 2] = sp.p[2];
-      lampCol[i * 3] = sp.c[0]; lampCol[i * 3 + 1] = sp.c[1]; lampCol[i * 3 + 2] = sp.c[2];
-    }
-    const lampGeo = new T.BufferGeometry();
-    lampGeo.setAttribute('position', new T.BufferAttribute(lampPos, 3));
-    lampGeo.setAttribute('color', new T.BufferAttribute(lampCol, 3));
-    const lampMat = new T.PointsMaterial({
-      map: glowTex,
-      size: 0.58,
-      sizeAttenuation: true,
-      vertexColors: true,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      toneMapped: true,
-    });
-    const roadLamps = new T.Points(lampGeo, lampMat);
-    roadLamps.name = 'transit:road-lamps';
-    roadLamps.frustumCulled = false;
-    roadLamps.renderOrder = 5;
-    scene.add(roadLamps);
-
-    // Per-frame traffic simulation.
-    const carDummy = new T.Object3D();
-    const scratchFrame = {};
-
-    function lamp(index, x, y, z, red, green, blue) {
-      trafficPos[index] = x;
-      trafficPos[index + 1] = y;
-      trafficPos[index + 2] = z;
-      trafficCol[index] = red;
-      trafficCol[index + 1] = green;
-      trafficCol[index + 2] = blue;
-    }
-
+    var carDummy = new T.Object3D();
     function updateTraffic(time) {
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[i];
-        const raw = v.s0 + v.dir * v.speed * time;
-        const s = raw - Math.floor(raw);
-        const fade = smoothstep(0.0, 0.045, s) * (1 - smoothstep(0.955, 1.0, s));
-        const u = sToU(s);
-        const f = frameAtU(u, scratchFrame);
-        const lat = (v.across * 2 - 1) * ROAD.halfW;
-        const px = f.x + f.lx * lat;
-        const pz = f.z + f.lz * lat;
-        const py = ROAD.y - 0.012;
-
-        // Travel direction vector.
-        const dx = v.dir * f.tx, dz = v.dir * f.tz;
-        const heading = Math.atan2(-dz, dx);
-
-        // Body matrix (shrinks to zero at the fogged wrap ends).
-        carDummy.position.set(px, py, pz);
-        carDummy.rotation.set(0, heading, 0);
-        const sc = Math.max(0.0001, fade);
-        carDummy.scale.set(v.scaleX * sc, v.scaleY * sc, sc);
-        carDummy.updateMatrix();
-        trafficBodies.setMatrixAt(i, carDummy.matrix);
-
-        // Lamp sprites. fwdOff runs from body centre toward the front (+travel direction).
-        const base = i * TRAFFIC_PTS_PER_CAR * 3;
-        const glowY = ROAD.y + 0.108;
-        const latHalf = 0.050;
-        const fwdOff = 0.219 * v.scaleX * v.dir;
-        const fx = f.tx * fwdOff, fz = f.tz * fwdOff;
-        if (v.white) {
-          // Approaching lanes: twin cool/warm headlights + low wet-road mirror glint.
-          const wr = v.whiteWarm ? 3.05 : 2.72;
-          const wg = v.whiteWarm ? 2.45 : 2.95;
-          const wb = v.whiteWarm ? 1.75 : 3.22;
-          const k = v.power * fade;
-          lamp(base + 0, px + fx + f.lx * latHalf, glowY, pz + fz + f.lz * latHalf, wr * k, wg * k, wb * k);
-          lamp(base + 3, px + fx - f.lx * latHalf, glowY, pz + fz - f.lz * latHalf, wr * k, wg * k, wb * k);
-          lamp(base + 6, px + fx, ROAD.y + 0.022, pz + fz, wr * k * 0.30, wg * k * 0.30, wb * k * 0.34);
+      for (var i = 0; i < vehicles.length; i++) {
+        var v = vehicles[i];
+        var span = v.dMax - v.dMin;
+        var travel = ((v.s0 + time * v.speed / span) % 1 + 1) % 1;
+        var t = travel;
+        var x, z, ry;
+        var fade = Math.min(1, t * 14) * Math.min(1, (1 - t) * 14);
+        if (v.type === 'main') {
+          var D = v.dir > 0 ? v.dMin + t * span : v.dMax - t * span;
+          x = L.mainX(D) + v.offset;
+          z = -D;
+          var dirx = L.mainDX() * v.dir * 6, dirz = -v.dir * 6;
+          ry = Math.atan2(-dirz, dirx);
         } else {
-          // Receding lanes: twin lacquer-red tail lamps at the rear + high-mount brake lamp.
-          const flick = 0.90 + 0.10 * Math.sin(time * 1.7 + v.phase);
-          const k = v.power * v.brake * flick * fade;
-          const rr = 3.35, rg = 0.15, rb = 0.095;
-          lamp(base + 0, px - fx + f.lx * latHalf, glowY, pz - fz + f.lz * latHalf, rr * k, rg * k, rb * k);
-          lamp(base + 3, px - fx - f.lx * latHalf, glowY, pz - fz - f.lz * latHalf, rr * k, rg * k, rb * k);
-          lamp(base + 6, px - fx, glowY + 0.085, pz - fz, rr * k * 0.82, rg * k * 0.82, rb * k * 0.82);
+          var X = v.dir > 0 ? v.dMin + t * span : v.dMax - t * span;
+          x = X;
+          z = -(50 + v.offset);
+          ry = v.dir > 0 ? 0 : PI;
+        }
+        carDummy.position.set(x, 0.0, z);
+        carDummy.rotation.set(0, ry, 0);
+        var sc = Math.max(0.0001, fade);
+        carDummy.scale.set(sc, sc, sc);
+        carDummy.updateMatrix();
+        trafficMesh.setMatrixAt(i, carDummy.matrix);
+        // glow points: front and rear
+        var c = Math.cos(ry), s = Math.sin(ry);
+        // rotate local (lx,lz) to world local_x = lx*c + lz*s? Object3D rotation Y: x'=x*c+z*s, z'=-x*s+z*c
+        var base = i * 12;
+        var lights = [
+          [2.35, 0.72, -0.22, 1.1, 0.86, 0.58, 1], [2.35, 0.72, 0.22, 1.1, 0.86, 0.58, 1],
+          [-2.35, 0.7, -0.24, 1.05, 0.1, 0.07, 1], [-2.35, 0.7, 0.24, 1.05, 0.1, 0.07, 1]
+        ];
+        for (var l = 0; l < 4; l++) {
+          var li = lights[l];
+          var wxp = x + (li[0] * c + li[2] * s) * sc, wzp = z + (-li[0] * s + li[2] * c) * sc;
+          var o = base + l * 3;
+          trafPos[o] = wxp; trafPos[o + 1] = 0.7; trafPos[o + 2] = wzp;
+          trafCol[o] = li[3] * fade; trafCol[o + 1] = li[4] * fade; trafCol[o + 2] = li[5] * fade;
         }
       }
-      trafficBodies.instanceMatrix.needsUpdate = true;
-      trafficPosAttr.needsUpdate = true;
-      trafficColAttr.needsUpdate = true;
+      trafficMesh.instanceMatrix.needsUpdate = true;
+      trafPosAttr.needsUpdate = true;
+      trafColAttr.needsUpdate = true;
     }
 
-    // ═════════════════════════════════════════════════════════════════════
-    // 5. SINGLE ANIMATION CALLBACK — train clock + traffic + wet shimmer
-    // ═════════════════════════════════════════════════════════════════════
-    let wetSmoothed = 1.0;
+    // ---------------------------------------------------- Pedestrians
+    function buildPersonGeo() {
+      var B = new Batch(false, true);
+      var coat = [0.14, 0.17, 0.22], skin = [0.4, 0.33, 0.28], leg = [0.07, 0.08, 0.1];
+      // legs
+      boxN(B, -0.11, -0.02, 0.0, 0.82, -0.07, 0.07, leg);
+      boxN(B, 0.02, 0.11, 0.0, 0.82, -0.07, 0.07, leg);
+      // torso
+      boxN(B, -0.19, 0.19, 0.78, 1.42, -0.13, 0.13, coat, [0.19, 0.23, 0.29]);
+      // head
+      cylY(B, 0, 1.42, 0, 0.13, 0.11, 0.25, 8, skin);
+      // arm hints
+      boxN(B, -0.26, -0.19, 0.86, 1.36, -0.08, 0.08, mulC(coat, 0.8));
+      boxN(B, 0.19, 0.26, 0.86, 1.36, -0.08, 0.08, mulC(coat, 0.8));
+      return B.geometry();
+    }
+    function buildUmbrellaGeo() {
+      var B = new Batch(false, true);
+      // 10-sided canopy approximated by cone from center y 2.16 radius .52 to bottom edge y 1.96
+      var segs = 10, r = 0.52, yc = 2.17, ye = 1.95;
+      for (var i = 0; i < segs; i++) {
+        var a0 = i / segs * PI * 2, a1 = (i + 1) / segs * PI * 2;
+        B.tri([0, yc, 0], [r * cos(a1), ye, r * sin(a1)], [r * cos(a0), ye, r * sin(a0)], null, null, null, [0.8, 0.85, 0.95]);
+        // underside darker
+        B.tri([0, yc - 0.02, 0], [r * cos(a0) * 0.96, ye - 0.015, r * sin(a0) * 0.96], [r * cos(a1) * 0.96, ye - 0.015, r * sin(a1) * 0.96], null, null, null, [0.3, 0.34, 0.4]);
+      }
+      // shaft
+      boxN(B, -0.02, 0.02, 1.18, 2.2, -0.02, 0.02, [0.3, 0.33, 0.36]);
+      return B.geometry();
+    }
+    var pedRnd = mulberry(6621);
+    var peds = [];
+    // static waiting crowds around corners and shop fronts
+    function addPed(x, d, ry, tint, umbTint, moving) {
+      peds.push({ x: x, d: d, ry: ry || rr(pedRnd, 0, PI * 2), tint: tint, umb: umbTint, move: moving || null });
+    }
+    var umbCols = [
+      [0.035, 0.045, 0.065], [0.018, 0.022, 0.032], [0.05, 0.06, 0.08], [0.012, 0.014, 0.02],
+      [0.075, 0.085, 0.1], [0.095, 0.09, 0.085], [0.025, 0.035, 0.05]
+    ];
+    var coatCols = [[0.06, 0.07, 0.085], [0.035, 0.045, 0.055], [0.08, 0.07, 0.055], [0.025, 0.03, 0.04], [0.05, 0.04, 0.05], [0.06, 0.065, 0.05]];
+    function staticCrowd(cx, cd, rx, rd, n) {
+      for (var i = 0; i < n; i++) {
+        var x = cx + rr(pedRnd, -rx, rx), d = cd + rr(pedRnd, -rd, rd);
+        addPed(x, d, rr(pedRnd, 0, PI * 2), coatCols[(pedRnd() * coatCols.length) | 0], umbCols[(pedRnd() * umbCols.length) | 0]);
+      }
+    }
+    staticCrowd(-5.2, 42.2, 2.7, 1.1, 6);
+    staticCrowd(-5.0, 57.6, 3.0, 1.0, 5);
+    staticCrowd(9.2, 42.0, 1.6, 1.0, 4);
+    staticCrowd(10.2, 58.0, 1.3, 1.0, 4);
+    staticCrowd(-4.0, 62.5, 1.4, 4.0, 4);
+    staticCrowd(-2.5, 30.0, 1.6, 6.0, 4);
+    staticCrowd(8.8, 30.5, 1.3, 7.0, 4);
+    staticCrowd(-2.0, 75.5, 1.8, 5.0, 4);
+    staticCrowd(11.4, 74.0, 1.2, 4.0, 3);
+    staticCrowd(-10.0, 59.0, 4.0, 0.7, 3);
+    staticCrowd(14.0, 44.0, 2.0, 1.0, 2);
+    // moving pedestrians crossing zebra crossings / walking sidewalks
+    function addMovingPed(pathFn, speed, period, offset, umbIdx) {
+      peds.push({
+        tint: coatCols[umbIdx % coatCols.length], umb: umbCols[umbIdx % umbCols.length],
+        move: { fn: pathFn, speed: speed, period: period, offset: offset }
+      });
+    }
+    addMovingPed(function (t) { return { x: L.mainX(42.2) - 4.2 + t * 8.4, d: 42.22 + Math.sin(t * 12) * 0.15, ry: PI / 2 }; }, 1 / 7, 1, 0.0, 0);
+    addMovingPed(function (t) { return { x: L.mainX(42.2) + 4.2 - t * 8.4, d: 42.45, ry: -PI / 2 }; }, 1 / 7.5, 1, 0.45, 1);
+    addMovingPed(function (t) { return { x: L.mainX(57.8) - 4.0 + t * 8.0, d: 57.82, ry: PI / 2 }; }, 1 / 7.2, 1, 0.2, 2);
+    addMovingPed(function (t) { return { x: L.mainX(57.8) + 4.0 - t * 8.0, d: 57.6, ry: -PI / 2 }; }, 1 / 8, 1, 0.7, 3);
+    addMovingPed(function (t) { return { x: -7.3 + Math.sin(t * 8) * 0.1, d: 45.8 + t * 8.2, ry: PI }; }, 1 / 7.5, 1, 0.3, 4);
+    addMovingPed(function (t) { return { x: 11.3, d: 54.2 - t * 8.2, ry: 0 }; }, 1 / 7, 1, 0.55, 5);
+    addMovingPed(function (t) {
+      var d = 62 + t * 14;
+      return { x: L.mainX(d) - 6.2 + Math.sin(t * PI) * 0.3, d: d, ry: PI };
+    }, 1 / 16, 1, 0.1, 1);
+    addMovingPed(function (t) {
+      var d = 78 - t * 14;
+      return { x: L.mainX(d) + 6.4, d: d, ry: 0 };
+    }, 1 / 15, 1, 0.4, 2);
+
+    var pedGeo = buildPersonGeo();
+    var umbGeo = buildUmbrellaGeo();
+    var pedMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    var umbMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    var pedMesh = new T.InstancedMesh(pedGeo, pedMat, peds.length);
+    var umbMesh = new T.InstancedMesh(umbGeo, umbMat, peds.length);
+    pedMesh.name = 'transit-pedestrians'; umbMesh.name = 'transit-umbrellas';
+    [pedMesh, umbMesh].forEach(function (m) {
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      m.frustumCulled = false;
+      root.add(m);
+    });
+    // per-instance colors
+    var tmpColor = new T.Color();
+    for (var pi = 0; pi < peds.length; pi++) {
+      var p = peds[pi];
+      tmpColor.setRGB(p.tint[0] * 1.1, p.tint[1] * 1.1, p.tint[2] * 1.1);
+      pedMesh.setColorAt(pi, tmpColor);
+      tmpColor.setRGB(p.umb[0] * 1.05, p.umb[1] * 1.05, p.umb[2] * 1.12);
+      umbMesh.setColorAt(pi, tmpColor);
+    }
+    if (pedMesh.instanceColor) pedMesh.instanceColor.needsUpdate = true;
+    if (umbMesh.instanceColor) umbMesh.instanceColor.needsUpdate = true;
+
+    function updatePeds(time) {
+      for (var i = 0; i < peds.length; i++) {
+        var p = peds[i];
+        var x = p.x, d = p.d, ry = p.ry, bob = 0;
+        if (p.move) {
+          var raw = (time * p.move.speed + p.move.offset) % 1;
+          var tt = raw < 0 ? raw + 1 : raw;
+          // fade at ends? just wrap; teleport happens behind corners/far enough
+          var res = p.move.fn(tt);
+          x = res.x; d = res.d; ry = res.ry;
+          bob = Math.sin(time * 7 + i) * 0.025;
+        }
+        carDummy.position.set(x, 0.13 + bob, -d);
+        carDummy.rotation.set(0, ry, 0);
+        carDummy.scale.set(1, 1, 1);
+        carDummy.updateMatrix();
+        pedMesh.setMatrixAt(i, carDummy.matrix);
+        umbMesh.setMatrixAt(i, carDummy.matrix);
+      }
+      pedMesh.instanceMatrix.needsUpdate = true;
+      umbMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // --------------------------------------------------- Animation loop
+    var speed = 20.0; // design m/s
+    var passPhase = (-1.2 + 9) / 18;
+    var trainVisualHidden = false;
     updateTraffic(0);
+    updatePeds(0);
 
     ctx.animateCallbacks.push(function (time, dt, st) {
-      const trainX = st && typeof st.trainX === 'number' ? st.trainX : (-9 + ((time / 14) % 1) * 18);
-      trainRoot.position.x = trainX * 4;
-      trainRoot.position.y = TRAIN_Y;
-      trainRoot.position.z = TRAIN_Z;
-
-      if (dt > 0) updateTraffic(time);
-
-      roadReflectUniforms.uTime.value = time;
-      const targetWet = st && st.rainActive === false ? 0.42 : 1.0;
-      if (dt > 0) wetSmoothed += (targetWet - wetSmoothed) * Math.min(1, dt * 2.2);
-      roadReflectUniforms.uWet.value = wetSmoothed;
+      var trainX = st && typeof st.trainX === 'number' ? st.trainX : (-9 + ((time / 14) % 1) * 18);
+      var phase = (trainX + 9) / 18;
+      var sHead = (phase - passPhase) * 14 * speed;
+      for (var i = 0; i < CAR_COUNT; i++) {
+        var sCenter = sHead - (CAR_LEN / 2) - i * CAR_PITCH;
+        placeCar(cars[i], sCenter);
+      }
+      // headlights / tail lights points
+      var pf = L.sampleRail(sHead + 0.2);
+      var pr = L.sampleRail(sHead - CAR_COUNT * CAR_PITCH + CAR_PITCH - CAR_LEN / 2 + 0.2);
+      // front direction from sampleRail tangent
+      var tF = L.sampleRail(sHead);
+      var fx = tF.tx, fz = tF.tz;
+      var frontX = pf.X + fx * 8.8, frontZ = pf.z + fz * 8.8;
+      var rearX = pr.X - fx * 8.8, rearZ = pr.z - fz * 8.8;
+      // side vector
+      var sx = -fz, sz = fx;
+      var yL = L.railTop + 1.28;
+      var pts = [
+        [frontX + sx * 0.92, yL, frontZ + sz * 0.92, 3.8, 3.0, 2.0],
+        [frontX - sx * 0.92, yL, frontZ - sz * 0.92, 3.8, 3.0, 2.0],
+        [rearX + sx * 0.9, yL, rearZ + sz * 0.9, 3.6, 0.12, 0.07],
+        [rearX - sx * 0.9, yL, rearZ - sz * 0.9, 3.6, 0.12, 0.07]
+      ];
+      for (var q = 0; q < 4; q++) {
+        trainGlowPos[q * 3] = pts[q][0]; trainGlowPos[q * 3 + 1] = pts[q][1]; trainGlowPos[q * 3 + 2] = pts[q][2];
+        trainGlowCol[q * 3] = pts[q][3]; trainGlowCol[q * 3 + 1] = pts[q][4]; trainGlowCol[q * 3 + 2] = pts[q][5];
+      }
+      tgPos.needsUpdate = true; tgCol.needsUpdate = true;
+      if (dt > 0) { updateTraffic(time); updatePeds(time); }
     });
 
-    // Hard guarantees: no shadow pass, no per-module lights.
-    [shellMesh, hardwareMesh, glowMesh, bloomMesh, structMesh, signMesh,
-      roadMesh, roadReflectMesh, trafficBodies, trafficLights, roadLamps].forEach(function (obj) {
-      obj.castShadow = false;
-      obj.receiveShadow = false;
-    });
-
-    return { name: 'transit', drawCallBudget: 11 };
+    return { name: 'transit' };
   }
 
   window.CyberRoomParts = window.CyberRoomParts || {};

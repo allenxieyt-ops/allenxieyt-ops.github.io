@@ -36,7 +36,7 @@
 
   const scene = new T.Scene();
   scene.background = new T.Color(0x030814);
-  scene.fog = new T.FogExp2(0x305581, 0.0135);
+  scene.fog = new T.FogExp2(0x0c1b2c, 0.0082);
 
   const camera = new T.PerspectiveCamera(48, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.04, 210);
   const envRT = craft.createRoomEnv(T, renderer);
@@ -167,7 +167,7 @@
     { id: 'desk', label: '02', pos: new T.Vector3(-0.13, 1.55, -.05), target: new T.Vector3(-1.44, 1.00, -1.05), mapXY: worldToMap(-1.66, -0.49), rainBias: 0, rayStrength: 0 },
     { id: 'console', label: '03', pos: new T.Vector3(0.27, 1.36, 0.04), target: new T.Vector3(2.06, 1.24, 0.34), mapXY: worldToMap(2.06, 0.34), rainBias: 0, rayStrength: 0 },
     { id: 'guitar', label: '04', pos: new T.Vector3(0.23, 0.92, 0.48), target: new T.Vector3(1.53, 0.63, -1.03), mapXY: worldToMap(1.43, -1.12), rainBias: 0, rayStrength: 0 },
-    { id: 'window', label: '05', pos: new T.Vector3(-0.12, 1.44, -1.38), target: new T.Vector3(0.18, 1.20, -7), mapXY: worldToMap(0, -1.86), rainBias: 0.18, rayStrength: 0 },
+    { id: 'window', label: '05', pos: new T.Vector3(-0.12, 1.44, -1.38), target: new T.Vector3(0.25, 0.22, -7), mapXY: worldToMap(0, -1.86), rainBias: 0.18, rayStrength: 0 },
   ];
 
   function addStation(spec) {
@@ -290,16 +290,12 @@
   // Layer 0 is the main view, 1 supplies floor reflections and 2 caches the skyline.
   const post = typeof parts.post === 'function' ? parts.post(ctx) : null;
 
-  ['tokyo', 'ring', 'spire', 'transit', 'district', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
+  ['tokyo', 'city', 'transit', 'desk', 'rack', 'guitar', 'decor'].forEach((name) => {
     if (typeof parts[name] !== 'function') {
       console.error('[CyberRoom] Missing part', name);
     } else {
       try {
-        const first = scene.children.length;
         const res = parts[name](ctx);
-        if (name === 'spire' || name === 'ring') {
-          scene.children.slice(first).forEach(group => group.traverse(obj => obj.layers.enable(1)));
-        }
         if (res) moduleHooks.push(res);
       } catch (err) {
         console.error(`[CyberRoom] Failed to init part "${name}":`, err);
@@ -741,6 +737,8 @@
     setHdr,
     cycleEssay,
     toggleSit,
+    setClock: (v) => { clock = Number(v) || 0; lastTs = 0; requestFrame(); },
+    setOrbit: (y, p) => { yawOffset = Number(y) || 0; pitchOffset = Number(p) || 0; requestFrame(); },
     perf: () => {
       const pState = post ? post.getState() : { hdrEnabled: false, supported: false };
       return {

@@ -135,7 +135,7 @@
       id: 'balcony',
       label: '06',
       pos: [0, 1.11, -3.41],
-      target: [0.85, 1.14, -15],
+      target: [0, -3.258, -15.41],
       yawLimit: 2 * Math.PI,
       pitchLimit: 0.63,
       rainBias: 0.22,
@@ -177,51 +177,34 @@
     sky.wrapS = T.MirroredRepeatWrapping;
     sky.repeat.x = 4;
     sky.offset.x = 0.5;
-    const horizon = new T.CylinderGeometry(122, 122, 154, 128, 1, true);
-    addSolid(
+    const horizon = addSolid(
       city,
-      horizon,
-      new T.MeshBasicMaterial({ map: sky, color: 0x8f9ebc, side: T.BackSide, fog: false }),
+      new T.CylinderGeometry(122, 122, 154, 128, 1, true),
+      new T.MeshBasicMaterial({ map: sky, color: 0x1f2c44, side: T.BackSide, fog: false }),
       0,
       19,
       0,
       still,
     );
-    // Extend the sky above the horizon without vertically stretching the city lights.
     const dome = new T.CylinderGeometry(122, 122, 110, 128, 1, true);
     const skyUV = dome.attributes.uv;
     for (let i = 0; i < skyUV.count; i++) skyUV.setY(i, 1);
-    addSolid(
+    const domeMesh = addSolid(
       city,
       dome,
-      new T.MeshBasicMaterial({ map: sky, color: 0x8f9ebc, side: T.BackSide, fog: false }),
+      new T.MeshBasicMaterial({ map: sky, color: 0x1f2c44, side: T.BackSide, fog: false }),
       0,
       151,
       0,
       still,
     );
-    const streets = texture('ground');
-    streets.wrapS = streets.wrapT = T.MirroredRepeatWrapping;
-    streets.repeat.set(5, 5);
-    addSolid(
-      city,
-      new T.PlaneGeometry(250, 250),
-      new T.MeshBasicMaterial({ map: streets, color: 0xaaaaca }),
-      0,
-      -28.6,
-      0,
-      { ...still, rx: -Math.PI / 2 },
-    );
+    horizon.layers.enable(1);
+    domeMesh.layers.enable(1);
     ctx.walnut = texture('walnut');
     walnut.map = ctx.walnut;
     walnut.color.set(0xb0896a);
-    const facade = texture('glass');
     ctx.skyGlass = texture('offices');
     ctx.skyGlass.wrapS = ctx.skyGlass.wrapT = T.RepeatWrapping;
-    facade.wrapS = facade.wrapT = T.RepeatWrapping;
-    const atlas = texture('ads');
-    const cladding = new T.MeshBasicMaterial({ map: facade });
-    const curtain = new T.MeshBasicMaterial({ map: ctx.skyGlass, color: 0xafbad2 });
     const glowMap = document.createElement('canvas');
     glowMap.width = glowMap.height = 128;
     const glowCtx = glowMap.getContext('2d');
@@ -237,286 +220,6 @@
     glowCtx.fillStyle = halo;
     glowCtx.fillRect(0, 0, 128, 128);
     const flareTexture = new T.CanvasTexture(glowMap);
-    const spills = [],
-      spillColors = [];
-    function spill(x, y, z, w, h, color, opacity) {
-      spills.push(matrix(x, y, z, w, h, 1));
-      spillColors.push(new T.Color(color).multiplyScalar(opacity));
-    }
-    spill(13.2, 3, -41, 20, 13, 0x45caff, 0.23);
-    spill(12.6, 13, -41, 10, 15, 0x43bfff, 0.22);
-    spill(-6, 3.6, -20, 10, 12, 0xff308a, 0.117);
-    spill(-5, -2, -19, 8, 10, 0xff3186, 0.11);
-    spill(12.5, 1, -20, 8, 14, 0xff489d, 0.11);
-    spill(2, -0.3, -21, 25, 5, 0x74ccff, 0.087);
-    spill(2, -4.1, -19, 5, 2.7, 0xff3934, 0.19);
-    const slabs = [],
-      equipment = [],
-      signs = [],
-      edge = [];
-    const graphite = new T.MeshBasicMaterial({ color: 0x101932 });
-    function office(x, z, w, d, top, rot, ad) {
-      const h = 30 + top;
-      const geo = new T.BoxGeometry(w, h, d, ad ? 36 : 1);
-      // Bow the front of the curtain wall and carry the same radius into each screen rail.
-      const bow = (u) => (ad ? 0.86 * (1 - ((2 * u) / w) ** 2) : 0);
-      if (ad) {
-        const p = geo.attributes.position;
-        for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) p.setZ(i, p.getZ(i) + bow(p.getX(i)));
-      }
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) {
-        uv.setXY(
-          i,
-          (uv.getX(i) * (i < 8 ? d : w)) / 6.2 + Math.abs(x) * 0.21,
-          (uv.getY(i) * h) / 5.9 + Math.abs(z) * 0.39,
-        );
-      }
-      const tower = addSolid(city, geo, ad || x < -10 ? curtain : cladding, x, top - h / 2, z, {
-        ...still,
-        ry: rot,
-      });
-      const cos = Math.cos(rot),
-        sin = Math.sin(rot);
-      const local = (u, y, v, a, b, c) => matrix(x + u * cos + v * sin, y, z - u * sin + v * cos, a, b, c, rot);
-      function ledge(y, width, offset, thickness, group) {
-        const count = 20,
-          step = width / count;
-        for (let j = 0; j < count; j++) {
-          const u = (j + 0.5) * step - width / 2;
-          const slope = (bow(u + step / 2) - bow(u - step / 2)) / step;
-          const m = local(u, y, d / 2 + bow(u) + offset, 1, 1, 1);
-          m.multiply(new T.Matrix4().makeRotationY(-Math.atan(slope)));
-          m.scale(new T.Vector3(step * Math.hypot(1, slope) + 0.008, thickness, 0.054));
-          group.push(m);
-        }
-      }
-      for (let y = top; y > -16; y -= 3.96) {
-        slabs.push(local(0, y, 0, w + 0.08, 0.08, d + 0.08));
-        if (ad) ledge(y, w, 0.02, 0.069, slabs);
-      }
-      if (ad) {
-        for (let j = -10; j <= 10; j++) {
-          const u = (j * w) / 21;
-          slabs.push(local(u, top - h / 2, d / 2 + bow(u), 0.023, h, 0.075));
-        }
-        ledge(top - 0.17, w, 0.08, 0.041, edge);
-        ledge(top - 12.04, w, 0.08, 0.043, edge);
-      }
-      for (let i = -3; i <= 3; i++) slabs.push(local((i * w) / 6, top - h / 2, d / 2, 0.035, h, 0.085));
-      equipment.push(local(0, top + 0.22, 0, w * 0.76, 0.44, d * 0.76));
-      for (let i = 0; i < 6; i++) {
-        slabs.push(local(0, top + 0.065 + i * 0.064, d * 0.38, w * 0.76, 0.03, 0.052));
-        slabs.push(local(-w * 0.38, top + 0.065 + i * 0.064, 0, 0.052, 0.03, d * 0.76));
-      }
-      for (const side of [-1, 1]) {
-        slabs.push(local(0, top + 0.24, side * d * 0.47, w * 0.94, 0.023, 0.023));
-        for (let i = -5; i <= 5; i++)
-          slabs.push(local(i * w * 0.094, top + 0.12, side * d * 0.47, 0.023, 0.24, 0.023));
-        equipment.push(local(side * w * 0.41, top + 0.14, 0, 0.09, 0.14, d * 0.48));
-      }
-      for (let i = 0; i < 18; i++) slabs.push(local(-w * 0.48, top - i * 0.106, d * 0.48, 0.23, 0.018, 0.022));
-      for (const dx of [-0.11, 0.11])
-        slabs.push(local(-w * 0.48 + dx, top - 0.81, d * 0.48, 0.022, 2.06, 0.022));
-      for (let i = -2; i <= 2; i++) {
-        equipment.push(local((i * w) / 7, top + 0.67, 0.12, w / 10, 0.49, d * 0.35));
-        slabs.push(local((i * w) / 7, top + 0.94, 0.12, w / 11, 0.055, d * 0.28));
-      }
-      if (!ad) return;
-      for (let j = -6; j <= 6; j++) {
-        const u = (j * w) / 14;
-        slabs.push(local(u, top - 10, d / 2 + bow(u) + 0.015, 0.015, 20, 0.032));
-      }
-      const [panel, y, width, height] = ad;
-      const screenGeo = new T.PlaneGeometry(width, height, 36, 1);
-      const pixels = screenGeo.attributes.position;
-      for (let i = 0; i < pixels.count; i++) pixels.setZ(i, bow(pixels.getX(i)));
-      const panelMat = new T.MeshBasicMaterial({ map: atlas });
-      panelMat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          `
-          #include <map_fragment>
-          vec2 grid = vMapUv * vec2(144.,108.);
-          vec2 line = abs(fract(grid)-.5);
-          float coverage = 1.-smoothstep(.35,1.2,fwidth(grid.y));
-          diffuseColor.rgb *= 1.-coverage*.39*smoothstep(.30,.50,max(line.x,line.y));
-          diffuseColor.rgb += vec3(.008,.016,.038);
-        `,
-        );
-      };
-      const coords = screenGeo.attributes.uv;
-      for (let i = 0; i < coords.count; i++) coords.setX(i, panel / 2 + 0.004 + 0.492 * coords.getX(i));
-      const screen = new T.Mesh(screenGeo, panelMat);
-      screen.position.set(0, y - tower.position.y, d / 2 + 0.18);
-      tower.add(screen);
-      signs.push(screen);
-      slabs.push(local(0, y, d / 2 + 0.1, width + 0.21, height + 0.24, 0.14));
-      for (const side of [-1, 1]) {
-        ledge(y + side * (height / 2 + 0.04), width + 0.18, 0.19, 0.04, edge);
-        ledge(y + side * (height / 2 + 0.14), width + 0.22, 0.14, 0.13, slabs);
-        slabs.push(local(side * width * 0.52, y, d / 2 + 0.15 + bow(width * 0.52), 0.05, height + 0.3, 0.08));
-      }
-      // Vertical maintenance tracks along the digital facade.
-      for (let i = -2; i <= 2; i++)
-        slabs.push(local((i * width) / 5, y, d / 2 + 0.19 + bow((i * width) / 5), 0.014, height, 0.01));
-    }
-    office(-7.95, -24.7, 6.45, 5.5, 13.8, 0.16, [0, 4.45, 4.18, 7.16]);
-    office(14.1, -25.3, 5.7, 5.5, 7.1, -0.69, [1, 2.44, 4.1, 7.05]);
-    office(-15.9, -21.8, 5.3, 5.5, 6.7, 0.19);
-    office(18.3, -14, 5.8, 5.9, 11.6, -0.26);
-    office(-18.6, -10.4, 6.6, 6.7, 1.7, 0.22);
-    office(11.8, -29.8, 3.8, 3.5, -2.24, -0.27);
-    office(-1.8, -24.55, 3.6, 3.4, 2.0, 0.35);
-    office(-10, -10, 4.8, 5, -3.55, 0.35);
-    office(12, -9, 5, 6, -2.25, -0.41);
-    // Two distinct stepped silhouettes on the far bank, framed between the LED towers.
-    const trimBands=[], litBands=[];
-    function arcTower(x,z,top,radius,faces,twist) {
-      const levels=[[-28,1], [top-5,1], [top-4.94,.88], [top-1.15,.88], [top-1.1,.7], [top,.7]];
-      const p=[], uv=[], index=[];
-      for (const [y,scale] of levels){
-        for(let i=0;i<=faces;i++){
-          const a=(i/faces)*Math.PI*2+twist*(y-top);
-          p.push(x+radius*scale*Math.sin(a), y, z+radius*scale*Math.cos(a));
-          uv.push(i/faces*2,(y+28)/7);
-        }
-      }
-      for(let k=0;k<levels.length-1;k++) for(let i=0;i<faces;i++){
-        const a=k*(faces+1)+i,b=a+faces+1;
-        index.push(a,a+1,b,b,a+1,b+1);
-      }
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-      geo.setIndex(index);
-      addSolid(city,geo,cladding,0,0,0,still);
-      for(const [y,scale] of levels.slice(1)) {
-        const r=radius*scale+.028;
-        trimBands.push(matrix(x,y,z,r,.092,r));
-      }
-      for(const s of [-1,1]){
-        equipment.push(matrix(x+s*.42,top+.24,z,.46,.5,.53));
-        slabs.push(matrix(x+s*.42,top+.7,z,.028,1.16,.028));
-        litBands.push(matrix(x+s*.42,top+1.3,z,.086,.11,.086));
-      }
-      spill(x+.42,top+1.3,z+.04,.96,.96,0xff1545,.54);
-    }
-    arcTower(-4.74,-33.75,6.3,1.42,20,.011);
-    arcTower(4.37,-34.4,8.2,1.60,8,-.046);
-    addInstanced(city,new T.CylinderGeometry(1,1,1,24),new T.MeshBasicMaterial({color:0x416486}),trimBands,still);
-    addInstanced(city,unit,new T.MeshBasicMaterial({color:new T.Color(4,.028,.06)}),litBands,still);
-    // Lower mixed-use blocks frame the expressway without hiding the tower.
-    office(-4.76,-26.42,2.36,2.7,-4.2,.32);
-    office(2.65,-21.9,2.94,2.15,-6.55,.32);
-    office(21.4,-4.1,4.12,4.4,-3.84,.32);
-    // Raised rail-side walkways with individual glazed bays and a service spine.
-    for(const [x,z,y,length,angle] of [[-11.52,-23.19,1.6,7.76,.34],[-.18,-34.07,2.88,7.55,.071]]){
-      for(const dy of [-.24,.24]) slabs.push(matrix(x,y+dy,z,length,.074,.63,angle));
-      const cs=Math.cos(angle), sn=Math.sin(angle);
-      for(let u=-length/2;u<length/2;u+=.25){
-        equipment.push(matrix(x+u*cs,y,z-u*sn,.03,.48,.58,angle));
-        if(u+.23<length/2){
-          const t=u+.125;
-          const v=(Math.cos(17*t)>.22);
-          (v?edge:slabs).push(matrix(x+t*cs,y+.04,z-t*sn,.21,.22,.31,angle));
-        }
-      }
-    }
-    // Weatherproof fan decks with intake rings, recessed rotor blades and safety grilles.
-    const collars=[],wells=[], louvers=[];
-    for(const [x,z,w,rot,top] of [[-10,-10,4.8,.35,-3.55],[12,-9,5,-.41,-2.25],[-1.8,-24.55,3.6,.35,2],[11.8,-29.8,3.8,-.27,-2.24]]){
-      // Drainage curb, conduit loops and an array of heat-exchanger fins.
-      const local=(u,y,v,a,b,c)=>matrix(x+Math.cos(rot)*u+Math.sin(rot)*v,top+y,z-Math.sin(rot)*u+Math.cos(rot)*v,a,b,c,rot);
-      for(const s of [-1,1]){
-        for(let j=0;j<3;j++)louvers.push(local(0,.13+j*.078,s*1.83,w*.91,.052,.045));
-        for(let i=-6;i<=6;i++)slabs.push(local(i*w/14,.17,s*1.83,.035,.34,.038));
-      }
-      for(let j=-2;j<=2;j++){
-        for(let f=-5;f<=5;f++){
-          const u=j*w/7+f*w*.008;
-          louvers.push(local(u,.684,.12+1.05*.84,.011,.33,.03));
-          louvers.push(local(j*w/7+w*.051,.684,.12+f*.153,.018,.33,.024));
-        }
-        const a=x+Math.cos(rot)*j*w/7, b=z-Math.sin(rot)*j*w/7, r=w*.039;
-        for(const k of [-1,1]){
-          const ax=a+Math.sin(rot)*(.12+k*.34),az=b+Math.cos(rot)*(.12+k*.34);
-          collars.push(matrix(ax,top+.992,az,r,1,r));
-          wells.push(matrix(ax,top+.972,az,r,.022,r));
-          for(let v=-3;v<=3;v++){
-            const t=v*r*.24;
-            louvers.push(matrix(ax+t,top+1.01,az,.011,.012,2*Math.sqrt(r*r-t*t)));
-          }
-        }
-        for(let n=0;n<5;n++) slabs.push(matrix(a+Math.sin(rot)*1.07,top+.53+.079*n,b+Math.cos(rot)*1.07,w*.087,.026,.025,rot));
-      }
-    }
-    const zinc = new T.MeshBasicMaterial({color:0x586478});
-    addInstanced(city,new T.TorusGeometry(1,.064,5,22).rotateX(Math.PI/2),zinc,
-      collars.map(m=>m.scale(new T.Vector3(1,.2,1))),still);
-    addInstanced(city,new T.CylinderGeometry(1,1,1,22),graphite,wells,still);
-    addInstanced(city,unit,new T.MeshBasicMaterial({color:0x43586a}),louvers,still);
-    // Mechanical penthouses, exhaust boxes, cable trays, safety rails and access ladders.
-    addInstanced(city, unit, graphite, slabs, still);
-    addInstanced(city, unit, new T.MeshBasicMaterial({ color: 0x27344c }), equipment, still);
-    addInstanced(city, unit, new T.MeshBasicMaterial({ color: new T.Color(2.1, 0.04, 0.62) }), edge, still);
-    const beacons = [],
-      poles = [];
-    function blade(x, y, z, label, color, w, h) {
-      const mat = new T.MeshBasicMaterial({ map: craft.makeKanjiSignTexture(T, label, color) });
-      mat.color.setScalar(1.32);
-      addSolid(city, new T.PlaneGeometry(w, h), mat, x, y, z, { ...still, ry: Math.atan2(-x, -z) });
-    }
-    blade(-5.27, -0.85, -21.6, '夜行線', '#ff2a89', 0.69, 3.54);
-    blade(-2.94, -1.1, -22.1, '東京電鉄', '#56deff', 0.62, 3.25);
-    blade(10.33, -4.4, -27.13, '星空酒場', '#ff3f97', 0.77, 4);
-    blade(12.33, -1, -21.4, '未来百貨', '#40dbff', 0.73, 3.64);
-    for (const [x, z, y] of [
-      [-2, -24.55, 2],
-      [11.8, -29.8, -2.24],
-      [-15.9, -21.8, 6.7],
-      [14.1, -25.3, 7.1],
-    ]) {
-      for (let i = 0; i < 3; i++) {
-        const h = 1.1 + (i === 1 ? 0.75 : 0.12);
-        beacons.push(matrix(x + i * 0.46, y + h, z, 0.086, 0.11, 0.086));
-        poles.push(matrix(x + i * 0.46, y + h / 2, z, 0.033, h, 0.033));
-      }
-    }
-    addInstanced(city, unit, graphite, poles, still);
-    addInstanced(city, unit, new T.MeshBasicMaterial({ color: new T.Color(5, 0.01, 0.06) }), beacons, still);
-    for (const [x, y, z] of [
-      [-1.54, 3.85, -24.55],
-      [10.86, 2.21, -29.8],
-      [14.56, 8.95, -25.3],
-    ])
-      spill(x, y, z + 0.05, 1.12, 1.12, 0xff143d, 0.85);
-    // Camera-facing halos share one draw, including in the reflected view.
-    const haze = new T.MeshBasicMaterial({
-      map: flareTexture,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    });
-    haze.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-        vec4 mvPosition=modelViewMatrix * instanceMatrix[3];
-        mvPosition.xy += position.xy * vec2(instanceMatrix[0].x,instanceMatrix[1].y);
-        gl_Position = projectionMatrix * mvPosition;
-      `,
-      );
-    };
-    const pools = addInstanced(city, new T.PlaneGeometry(), haze, spills, still);
-    spillColors.forEach((c, i) => pools.setColorAt(i, c));
-    city.traverse((obj) => obj.layers.enable(1));
-    // Keep the two animated LEDs out of the skyline cache.
-    signs.forEach(s => { s.userData.liveAd = true; });
-    ctx.animateCallbacks.push((t) =>
-      signs.forEach((s, i) => s.material.color.setScalar(0.73 + 0.05 * Math.sin(t + i))),
-    );
 
     // Mirror only the exterior layer, at a fraction of the screen resolution.
     const mirror = new T.PerspectiveCamera();
